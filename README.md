@@ -24,12 +24,10 @@
 
 ## Статистика
 
-| Docker Hub | Загрузки (pulls) | Звёзды |
-|---|---|---|
-| [nginxions](https://hub.docker.com/r/opensophy/nginxions) | ![Docker pulls](https://img.shields.io/docker/pulls/opensophy/nginxions?logo=docker&label=pulls) | ![Docker stars](https://img.shields.io/docker/stars/opensophy/nginxions?label=stars) |
-| [nginxions-openappsec](https://hub.docker.com/r/opensophy/nginxions-openappsec) | ![Docker pulls](https://img.shields.io/docker/pulls/opensophy/nginxions-openappsec?logo=docker&label=pulls) | ![Docker stars](https://img.shields.io/docker/stars/opensophy/nginxions-openappsec?label=stars) |
-
-[![GitHub stars](https://img.shields.io/github/stars/opensophy-projects/NginxionS?logo=github)](https://github.com/opensophy-projects/NginxionS/stargazers)
+| Docker Hub | Загрузки (pulls) |
+|---|---|
+| [nginxions](https://hub.docker.com/r/opensophy/nginxions) | ![Docker pulls](https://img.shields.io/docker/pulls/opensophy/nginxions?logo=docker&label=pulls) |
+| [nginxions-openappsec](https://hub.docker.com/r/opensophy/nginxions-openappsec) | ![Docker pulls](https://img.shields.io/docker/pulls/opensophy/nginxions-openappsec?logo=docker&label=pulls) |
 
 Счётчики обновляются автоматически через Shields.io. Pulls — загрузки образов, включая повторные загрузки и CI, а не число уникальных установок.
 
