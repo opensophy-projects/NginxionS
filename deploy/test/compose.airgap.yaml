@@ -57,6 +57,8 @@ services:
       - ./test/smoke.sh:/smoke.sh:ro
       # its groups (SMOKE_GROUPS: all, or a list such as "waf crowdsec")
       - ./test/smoke:/smoke.d:ro
+      # The WAF smoke test compares the generated policy checksum with the agent's applied version.
+      - appsec-localconfig:/waf-policy:ro
       # phase 5: an example of open-appsec imported through WAF -> Policy
       - ../nginxions/backend/nginxions/waf/objects/examples/example.yaml:/examples/v1beta2-example.yaml:ro
       # migration: a backup of Nginx Proxy Manager 2.16 (with WAF rules of open-appsec-npm)

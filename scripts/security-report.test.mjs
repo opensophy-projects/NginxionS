@@ -97,6 +97,37 @@ const scans = (scan) => ({
 	"grype-published-nginxions-develop.json": grype,
 });
 
+test("ZAP SQL injection is classified as a false positive only for the reviewed instances", (t) => {
+	const reviewed = {
+		method: "PUT",
+		uri: "https://nginxions:81/api/nginx/proxy-hosts/42",
+		param: "advanced_config",
+		evidence: "",
+	};
+	const scan = (instances) => ({
+		"zap-api.json": {
+			site: [{ alerts: [{ pluginid: "40018", name: "SQL Injection", riskcode: "3", confidence: "2", instances }] }],
+		},
+	});
+	const run = (instances, now = "2026-11-30") => runReport(t, scan(instances), { scope: "dast", now });
+	const accepted = run([reviewed]);
+	assert.equal(accepted.status, 0, accepted.stdout);
+	assert.deepEqual(accepted.findings.map(({ verdict }) => verdict), ["false-positive"]);
+
+	for (const unreviewed of [
+		{ ...reviewed, param: "forward_host" },
+		{ ...reviewed, method: "POST" },
+		{ ...reviewed, uri: "https://nginxions:81/api/nginx/proxy-hosts/42/enable" },
+		{ ...reviewed, evidence: "unexpected database evidence" },
+	]) {
+		const report = run([reviewed, unreviewed]);
+		assert.equal(report.status, 1, report.stdout);
+		assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["blocking"]);
+	}
+
+	assert.equal(run([reviewed], "2027-02-02").status, 1);
+});
+
 test("Grype exceptions match only the reviewed advisory, exact Alpine package and version without a fix", (t) => {
 	const sqlite = (id, name = "sqlite-libs", version = "3.53.4-r0", versions = []) => ({
 		artifact: { name, version, type: "apk" },

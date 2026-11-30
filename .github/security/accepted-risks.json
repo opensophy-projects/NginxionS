@@ -167,6 +167,19 @@
 		},
 		{
 			"kind": "false-positive",
+			"tool": "zap-api",
+			"id": "40018",
+			"zapFinding": {
+				"method": "PUT",
+				"uriPattern": "^https://nginxions:81/api/nginx/proxy-hosts/[1-9][0-9]*$",
+				"param": "advanced_config",
+				"evidence": ""
+			},
+			"reason": "ZAP infers SQL injection from different response bodies and reports no SQL evidence. The PUT schema validates advanced_config as a string, Objection patch binds it as a value, and the response returns the stored Nginx configuration and its nginx -t status.",
+			"until": "2027-02-01"
+		},
+		{
+			"kind": "false-positive",
 			"tool": "gixy",
 			"id": "try_files_is_evil_too",
 			"where": "conf.d/default.conf",
