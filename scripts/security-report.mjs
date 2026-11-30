@@ -280,6 +280,7 @@ const zap = (doc, { target }) =>
 				title: `${a.alert ?? a.name} (${a.count ?? a.instances?.length ?? 1})`,
 				severity: ["info", "low", "medium", "high"][Number(a.riskcode)] ?? "info",
 				confidence: Number(a.confidence),
+				zapInstances: a.instances ?? [],
 				location: `${target}: ${a.instances?.[0]?.method ?? ""} ${a.instances?.[0]?.uri ?? site["@name"]}`.trim(),
 				url: `https://www.zaproxy.org/docs/alerts/${a.pluginid}/`,
 			})),
@@ -635,6 +636,16 @@ const acceptance = (check, f) =>
 				r.grypePackage.version === f.grypePackage.version)) &&
 			(!r.kicsFinding ||
 				(f.kicsFinding && Object.entries(r.kicsFinding).every(([key, value]) => f.kicsFinding[key] === value))) &&
+			// ZAP groups instances of the same rule. Each one must match the reviewed finding.
+			(!r.zapFinding ||
+				(f.zapInstances?.length &&
+					f.zapInstances.every(
+						(instance) =>
+							instance.method === r.zapFinding.method &&
+							instance.param === r.zapFinding.param &&
+							(instance.evidence ?? "") === r.zapFinding.evidence &&
+							new RegExp(r.zapFinding.uriPattern).test(instance.uri),
+					))) &&
 			(!r.runtimeContainer || (f.runtimeContainer === r.runtimeContainer && !severe(f.severity))) &&
 			(!r.where || f.location.includes(r.where) || f.title.includes(r.where)),
 	);
