@@ -1,1 +1,302 @@
-The content has been copied to your clipboard. Please paste it here to complete the file creation.
+{
+  "repo_notes": [
+    {
+      "content": ""
+    }
+  ],
+  "pages": [
+    {
+      "title": "Overview",
+      "purpose": "What NginxionS is (fork with embedded open-appsec WAF and CrowdSec), local-first/air-gapped philosophy, container topology, repo layout. Links to child pages.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Architecture & Topology",
+      "purpose": "Container topology (nginxions, openappsec, nginxions-control, postgres, crowdsec, clamav), internal networks, loopback ports, shared volumes, database-as-source-of-truth.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Installation & Offline Distribution",
+      "purpose": "install.sh/uninstall.sh/install-lib.sh lifecycle, directory locking, image receipts, offline bundle generation and air-gap acceptance.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Configuration & Environment",
+      "purpose": "deploy/.env, compose files (prod/dev/test), environment variable inventory, seccomp profiles, dev container workflow.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Roadmap, ADRs and Project Governance",
+      "purpose": "Phased roadmap, architecture decision records, contributing, security policy, license, code of conduct.",
+      "parent": "Overview",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Backend Control Plane",
+      "purpose": "Overview of the Node.js/Express backend: app bootstrap, NPMplus-inherited routes, nginxions API surface, PostgreSQL models/migrations. Links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "API Routing & Endpoint Reference",
+      "purpose": "The /api/nginxions router groups, handle() wrapper, rate limiters, service auth, legacy NPMplus routes and JSON schema validation.",
+      "parent": "Backend Control Plane",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Authentication, RBAC and Service Tokens",
+      "purpose": "JWT decode, roles/permissions/domain scopes, OIDC, service tokens, users, audit log writes.",
+      "parent": "Backend Control Plane",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Hosts, Nginx Config Generation and Runtime",
+      "purpose": "Proxy/redirect/dead hosts, streams, access lists, template rendering, nginx reload, rootfs conf.d files, Lua modules and block pages.",
+      "parent": "Backend Control Plane",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Control Plane Isolation (nginxions-control)",
+      "purpose": "JSON-RPC over Unix socket, command whitelist, shared secret, docker socket proxy, client/server implementation.",
+      "parent": "Backend Control Plane",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Events, Analytics and Audit Pipeline",
+      "purpose": "Agent log tailing, normalization, ingestion into partitioned PostgreSQL tables, traffic/analytics aggregation, exports, notifications.",
+      "parent": "Backend Control Plane",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "WAF Subsystem (open-appsec Integration)",
+      "purpose": "Overview of how the ML-WAF is configured, applied and observed from the panel. Links to policy, agent, learning children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Policy Generation & Security Objects",
+      "purpose": "local_policy.yaml generation, policy objects/schemas, previews/versions/export-import, expert YAML fragments, simulate and trial flows.",
+      "parent": "WAF Subsystem (open-appsec Integration)",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Agent Settings, Metrics and File Security",
+      "purpose": "Agent settings, fail-open/fail-close, model files, metrics collection, ClamAV file scanning, virtual patching (IPS).",
+      "parent": "WAF Subsystem (open-appsec Integration)",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Learning Pipeline & Model Training",
+      "purpose": "Learning queue, labels, snapshots, signed profiles, smartsync aggregation, Python model training/evaluation pipeline.",
+      "parent": "WAF Subsystem (open-appsec Integration)",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "open-appsec Vendored Components",
+      "purpose": "Overview of the vendored C++/Go upstream tree (agent, attachment, smartsync services) and NginxionS-specific patches. Links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Agent Core & WAAP Engine",
+      "purpose": "Agent core (messaging, rest, debug, shmem IPC), WAAP inspection library, signatures, telemetry, orchestration and declarative policy utils, external deps.",
+      "parent": "open-appsec Vendored Components",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Local Policy Management Generator",
+      "purpose": "local_policy_mgmt_gen components: practice/trigger/exception/custom-response/access-control sections and CRD parsing, and how NginxionS YAML maps onto them.",
+      "parent": "open-appsec Vendored Components",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Nginx Attachment Module",
+      "purpose": "ngx_http_cp_attachment_module, hooks, shared-memory IPC with the agent, compression and metrics intakers.",
+      "parent": "open-appsec Vendored Components",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Go Services: smartsync, shared-files, tuning",
+      "purpose": "Go microservices for learning confidence, shared file storage, tuning queries/Postgres, and their NginxionS adapters/tests.",
+      "parent": "open-appsec Vendored Components",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Security Services: CrowdSec, PKI and Certificates",
+      "purpose": "Overview of threat-intel and certificate subsystems. Links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "CrowdSec Integration",
+      "purpose": "LAPI, bouncer, hub snapshots, decisions/alerts, blocklists, cluster ban sharing, offline seeds and config application.",
+      "parent": "Security Services: CrowdSec, PKI and Certificates",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Native PKI & mTLS",
+      "purpose": "Root/intermediate CAs, trust domains, client/server cert issuance, CRL/OCSP endpoints, mTLS host bindings, short-lived renewal.",
+      "parent": "Security Services: CrowdSec, PKI and Certificates",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "ACME & Certificate Management",
+      "purpose": "Certbot/Lego clients, DNS providers, EAB, custom CSR, certificate registry and UI.",
+      "parent": "Security Services: CrowdSec, PKI and Certificates",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Multi-Node Clustering",
+      "purpose": "Manager/node topology, pull model with mTLS, autonomy during partitions. Links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Node Registration, Heartbeat and Commands",
+      "purpose": "Join codes, CSR-based mTLS enrollment, heartbeats, telemetry forwarding, node commands, drain/revoke, member client transport pinning.",
+      "parent": "Multi-Node Clustering",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Config Packages, Rollouts and Cluster Learning",
+      "purpose": "Signed package building, canary rollouts and rollback, relay, learning-model distribution, cluster learning aggregation, nginxions-cluster.conf.",
+      "parent": "Multi-Node Clustering",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Frontend Admin UI",
+      "purpose": "Overview of React/TypeScript panel: router, shell, design tokens, API client, i18n. Links to children.",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "UI Shell, Design System and Routing",
+      "purpose": "Shell/Sidebar/Controls, menu definitions, CSS modules and tokens, shared UI primitives (Dropdown, InfoTip, Lists, FileButton).",
+      "parent": "Frontend Admin UI",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    },
+    {
+      "title": "Pages & API Client",
+      "purpose": "api.ts typed bindings, localization dictionaries, and major pages: Hosts, Services, WafAgent, WafEvents, WafAnalytics, Nodes, Roles, AuditLog, RequestLog, Geoip, Migration.",
+      "parent": "Frontend Admin UI",
+      "page_notes": [
+        {
+          "content": ""
+        }
+      ]
+    }
+  ]
+}
