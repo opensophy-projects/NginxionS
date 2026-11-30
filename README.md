@@ -17,30 +17,37 @@
 [![Local-first](https://img.shields.io/badge/local--first-без%20облака-2ea44f)](#принципы)
 [![RU/EN](https://img.shields.io/badge/интерфейс-RU%20%7C%20EN-555)](#возможности)
 
-[**Документация**](https://opensophy.com/) · [**Возможности**](#возможности) · [**Контакты**](#безопасность-и-контакты)
+[**Документация (DeepWiki)**](https://deepwiki.com/opensophy-projects/NginxionS/1-overview) · [**Быстрая установка**](#быстрая-установка) · [**Возможности**](#возможности) · [**Контакты**](#безопасность-и-контакты)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="readme/overview-dark.webp">
-  <img src="readme/overview.webp" alt="Обзор NginxionS" width="100%">
-</picture>
 
 </div>
 
+## Статистика
+
+| Docker Hub | Загрузки (pulls) | Звёзды |
+|---|---|---|
+| [nginxions](https://hub.docker.com/r/opensophy/nginxions) | ![Docker pulls](https://img.shields.io/docker/pulls/opensophy/nginxions?logo=docker&label=pulls) | ![Docker stars](https://img.shields.io/docker/stars/opensophy/nginxions?label=stars) |
+| [nginxions-openappsec](https://hub.docker.com/r/opensophy/nginxions-openappsec) | ![Docker pulls](https://img.shields.io/docker/pulls/opensophy/nginxions-openappsec?logo=docker&label=pulls) | ![Docker stars](https://img.shields.io/docker/stars/opensophy/nginxions-openappsec?label=stars) |
+
+[![GitHub stars](https://img.shields.io/github/stars/opensophy-projects/NginxionS?logo=github)](https://github.com/opensophy-projects/NginxionS/stargazers)
+
+Счётчики обновляются автоматически через Shields.io. Pulls — загрузки образов, включая повторные загрузки и CI, а не число уникальных установок.
+
 ## Возможности
 
-| | Что умеет | Как выглядит |
-|---|---|---|
-| **Хосты** | Прокси, редиректы, потоки TCP/UDP и 404-хосты в одной таблице: TLS, WAF, mTLS и доступ каждого хоста видны сразу. Локации, списки доступа, HTTP/2 и HTTP/3, HSTS, проверка доступности upstream, история изменений. | <img src="readme/hosts.webp" width="420" alt="Хосты"> |
-| **WAF на машинном обучении** | open-appsec по хостам и локациям: режимы «обучение», «обнаружение» и «блокировка», визуальный редактор политики и YAML, исключения, ограничение частоты запросов, своя страница блокировки. Модель в комплекте. | <img src="readme/waf-policy.webp" width="420" alt="Политика WAF"> |
-| **Обучение агента** | Разметка ложных срабатываний прямо из событий, готовность каждого хоста к режиму блокировки, отмена решений. Настройки агента и fail-open — в интерфейсе. | <img src="readme/waf-agent.webp" width="420" alt="Агент open-appsec"> |
-| **CrowdSec** | Баны и капча на nginx, сценарии по журналам доступа и событиям WAF, решения, алерты, машины и баунсеры, hub без интернета, блок-листы, белые списки, AppSec. | <img src="readme/crowdsec.webp" width="420" alt="CrowdSec"> |
-| **События** | Атаки open-appsec, баны CrowdSec и отказы mTLS в одной ленте: фильтры, карточка события, экспорт, бан источника или исключение из события в один клик. | <img src="readme/events.webp" width="420" alt="События"> |
-| **Аналитика** | Запросы, посетители, производительность, безопасность, кэш и серверы за хостами; периоды от «сейчас» до 30 дней, фильтры по любой строке, журнал запросов. | <img src="readme/analytics.webp" width="420" alt="Аналитика"> |
-| **Сертификаты** | Единый реестр: ACME от любого центра (Let's Encrypt, ZeroSSL, Google Trust Services, SSL.com, свой ACME-сервер), HTTP- и DNS-проверка, свой CSR, клиенты certbot и lego; свои сертификаты; напоминания об истечении. | <img src="readme/certificates.webp" width="420" alt="Сертификаты"> |
-| **Свой PKI** | Корневые и промежуточные центры сертификации, серверные и клиентские сертификаты, отзыв, CRL и OCSP, короткоживущие сертификаты с автопродлением, выдача в PEM, PKCS#12, по ссылке и QR. | <img src="readme/pki.webp" width="420" alt="PKI"> |
-| **mTLS** | Защита хоста клиентскими сертификатами одним переключателем: сертификаты доступа по хостам, отзыв действует за минуту, своя страница отказа. | <img src="readme/mtls.webp" width="420" alt="mTLS"> |
-| **Роли и аудит** | Встроенные и свои роли, права по разделам и по конкретным хостам, OIDC-группы, двухфакторная аутентификация, журнал аудита всех действий. | <img src="readme/roles.webp" width="420" alt="Роли"> |
-| **Уведомления и система** | Email, webhook с подписью HMAC и Telegram по правилам; состояние контейнеров стека, настройки без правки env, GeoIP. | <img src="readme/login.webp" width="420" alt="Вход"> |
+| Возможность | Что умеет |
+|---|---|
+| **Хосты** | Прокси, редиректы, потоки TCP/UDP и 404-хосты в одной таблице: TLS, WAF, mTLS и доступ каждого хоста видны сразу. Локации, списки доступа, HTTP/2 и HTTP/3, HSTS, проверка доступности upstream, история изменений. |
+| **WAF на машинном обучении** | open-appsec по хостам и локациям: режимы «обучение», «обнаружение» и «блокировка», визуальный редактор политики и YAML, исключения, ограничение частоты запросов, своя страница блокировки. Модель в комплекте. |
+| **Обучение агента** | Разметка ложных срабатываний прямо из событий, готовность каждого хоста к режиму блокировки, отмена решений. Настройки агента и fail-open — в интерфейсе. |
+| **CrowdSec** | Баны и капча на nginx, сценарии по журналам доступа и событиям WAF, решения, алерты, машины и баунсеры, hub без интернета, блок-листы, белые списки, AppSec. |
+| **События** | Атаки open-appsec, баны CrowdSec и отказы mTLS в одной ленте: фильтры, карточка события, экспорт, бан источника или исключение из события в один клик. |
+| **Аналитика** | Запросы, посетители, производительность, безопасность, кэш и серверы за хостами; периоды от «сейчас» до 30 дней, фильтры по любой строке, журнал запросов. |
+| **Сертификаты** | Единый реестр: ACME от любого центра (Let's Encrypt, ZeroSSL, Google Trust Services, SSL.com, свой ACME-сервер), HTTP- и DNS-проверка, свой CSR, клиенты certbot и lego; свои сертификаты; напоминания об истечении. |
+| **Свой PKI** | Корневые и промежуточные центры сертификации, серверные и клиентские сертификаты, отзыв, CRL и OCSP, короткоживущие сертификаты с автопродлением, выдача в PEM, PKCS#12, по ссылке и QR. |
+| **mTLS** | Защита хоста клиентскими сертификатами одним переключателем: сертификаты доступа по хостам, отзыв действует за минуту, своя страница отказа. |
+| **Роли и аудит** | Встроенные и свои роли, права по разделам и по конкретным хостам, OIDC-группы, двухфакторная аутентификация, журнал аудита всех действий. |
+| **Уведомления и система** | Email, webhook с подписью HMAC и Telegram по правилам; состояние контейнеров стека, настройки без правки env, GeoIP. |
 
 ## Принципы
 
@@ -60,59 +67,49 @@
 `deploy/.env`. См. [архитектуру](CODE_OF_CONDUCT.md#3-архитектура-nginxions),
 [структуру репозитория](CODE_OF_CONDUCT.md#4-дерево-файлов) и [правила разработки](CONTRIBUTING.md).
 
-## Установка
+## Быстрая установка
 
-### Ручное развертывание через Docker Compose
+**Требования:** Linux x86_64, Git, около 10 ГБ свободного места, порты 80/TCP, 443/TCP и UDP, 81/TCP. Docker Engine 28+ и Compose 2.23+. Docker 28+ необходим для изоляции опубликованного на localhost порта панели от соседних машин локальной сети.
 
-На Linux x86_64 с Git, свободными портами 80, 443 и 81 и примерно 10 ГБ на диске:
+Выберите один из двух способов. По умолчанию используется тег `develop` из `deploy/.env`.
 
-```bash
-git clone https://github.com/opensophy-projects/NginxionS nginxions &&
-  cd nginxions
-```
+### Вариант 1 — установщик
 
-Создайте файл окружения, скопировав пример:
+На сервере выполните одну команду (с правами sudo):
 
 ```bash
-cp deploy/.env.example deploy/.env
+git clone --depth 1 -b work https://github.com/opensophy-projects/NginxionS.git nginxions && sudo bash nginxions/scripts/install.sh
 ```
 
-Отредактируйте `deploy/.env` под ваши нужды (порты, привязка адресов, версии образов).
-Для работы без интернета см. раздел «Офлайн-установка» ниже.
+Установщик проверит версии Docker и Compose, предложит установить недостающие компоненты на Debian/Ubuntu с systemd, подготовит `/opt/nginxions` и дождётся готовности сервисов. На других дистрибутивах установите Docker заранее. Перед запуском с sudo можно изучить [исходный код установщика](scripts/install.sh).
 
-Запустите стек:
+### Вариант 2 — вручную через Docker Compose
+
+Если Docker и Compose уже установлены, выполните одну команду:
 
 ```bash
-docker compose -f deploy/compose.yaml up -d
+git clone --depth 1 -b work https://github.com/opensophy-projects/NginxionS.git nginxions && cd nginxions && docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
 ```
 
-Проверьте, что все контейнеры перешли в состояние `healthy`:
+Файл `deploy/.env` уже входит в репозиторий. Пароли сервисов генерируются автоматически. Проверка состояния:
 
 ```bash
-docker compose -f deploy/compose.yaml ps
+docker compose --env-file deploy/.env -f deploy/compose.yaml ps -a
 ```
 
-Панель (порт `81`) по умолчанию слушает только `127.0.0.1` сервера, из интернета её не видно. Откройте её через
-SSH-туннель и зарегистрируйте администратора:
+Рабочие сервисы должны быть healthy, а одноразовый `nginxions-init` — завершиться с кодом 0. Первый запуск зависит от скорости загрузки образов.
+
+### Вход в панель
+
+Панель по умолчанию доступна только на `127.0.0.1:81` сервера. На своём компьютере откройте SSH-туннель (замените SERVER на адрес сервера):
 
 ```bash
-ssh -L 8181:127.0.0.1:81 user@<адрес-сервера>   # затем в браузере https://localhost:8181
+ssh -N -L 127.0.0.1:8181:127.0.0.1:81 user@SERVER
 ```
 
-Чтобы открыть панель в сети управления или VPN, задайте `NGINXIONS_ADMIN_BIND_IP=10.0.0.5` в
-`/opt/nginxions/deploy/.env` и перезапустите контейнеры:
+Откройте [https://localhost:8181](https://localhost:8181) и зарегистрируйте администратора.
 
-```bash
-docker compose -f deploy/compose.yaml up -d
-```
-
-Пароли сервисов генерируются автоматически при первом запуске `nginxions-init`. Если нужно задать их вручную — отредактируйте `deploy/.env` перед запуском.
-
-Для ручного обновления используйте:
-
-```bash
-docker compose -f deploy/compose.yaml up -d --pull always
-```
+Для доступа из сети управления или VPN задайте `NGINXIONS_ADMIN_BIND_IP=10.0.0.5` в `deploy/.env` (для установщика — `/opt/nginxions/deploy/.env`) и повторите запуск Compose из соответствующего каталога. Не публикуйте панель на всех интерфейсах без необходимости.
 
 ### Офлайн-установка
 
@@ -142,48 +139,33 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 
 Для удалённого доступа через SSH используйте туннель, как при обычной установке.
 
-### Обновление и откат
+### Обновление
 
-Для обновления стека из текущего репозитория:
+Для ручной установки из каталога клона:
 
 ```bash
-docker compose -f deploy/compose.yaml up -d --pull always
+git pull --ff-only && docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
 ```
 
-Если обновление не уда itself, можно откатить к предыдущему состоянию через остановку контейнеров и запуск с флагом `--pull never`, используя сохранённые образы и томы.
+Для установки скриптом файлы развёртывания находятся в `/opt/nginxions`, а не в клоне. Для обновления образов с текущими файлами:
+
+```bash
+sudo docker compose --env-file /opt/nginxions/deploy/.env -f /opt/nginxions/deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
+```
+
+Перед обновлением сделайте резервную копию и проверьте [примечания к релизам](https://github.com/opensophy-projects/NginxionS/releases): новые версии могут требовать изменения файлов развёртывания. Именованные тома и секреты сохраняются при обычном `up`. Не удаляйте тома при обновлении.
 
 ### Удаление
 
-Для удаления NginxionS остановите контейнеры и удалите тома:
+Для установки скриптом:
 
 ```bash
-docker compose -f deploy/compose.yaml down -v
+sudo /opt/nginxions/uninstall.sh
 ```
 
-Это остановит и удалит все контейнеры стека вместе с данными в_volume `nginxions-data`, `postgres-data` и прочее.
-При необходимости тома можно удалить вручную:
+Для ручной установки и полного удаления данных см. [docs/UNINSTALL.md](docs/UNINSTALL.md). Удаление томов необратимо.
 
-```bash
-docker volume rm nginxions_nginxions-data nginxions_postgres-data nginxions_appsec-data nginxions_crowdsec-data nginxions_clamav-db
-```
-
-Для полного удаления также очистите кэш и офлайн-архивы на машине.
-
-## Возможности
-
-| | Что умеет | Как выглядит |
-|---|---|---|
-| **Хосты** | Прокси, редиректы, потоки TCP/UDP и 404-хосты в одной таблице: TLS, WAF, mTLS и доступ каждого хоста видны сразу. Локации, списки доступа, HTTP/2 и HTTP/3, HSTS, проверка доступности upstream, история изменений. | <img src="readme/hosts.webp" width="420" alt="Хосты"> |
-| **WAF на машинном обучении** | open-appsec по хостам и локациям: режимы «обучение», «обнаружение» и «блокировка», визуальный редактор политики и YAML, исключения, ограничение частоты запросов, своя страница блокировки. Модель в комплекте. | <img src="readme/waf-policy.webp" width="420" alt="Политика WAF"> |
-| **Обучение агента** | Разметка ложных срабатываний прямо из событий, готовность каждого хоста к режиму блокировки, отмена решений. Настройки агента и fail-open — в интерфейсе. | <img src="readme/waf-agent.webp" width="420" alt="Агент open-appsec"> |
-| **CrowdSec** | Баны и капча на nginx, сценарии по журналам доступа и событиям WAF, решения, алерты, машины и баунсеры, hub без интернета, блок-листы, белые списки, AppSec. | <img src="readme/crowdsec.webp" width="420" alt="CrowdSec"> |
-| **События** | Атаки open-appsec, баны CrowdSec и отказы mTLS в одной ленте: фильтры, карточка события, экспорт, бан источника или исключение из события в один клик. | <img src="readme/events.webp" width="420" alt="События"> |
-| **Аналитика** | Запросы, посетители, производительность, безопасность, кэш и серверы за хостами; периоды от «сейчас» до 30 дней, фильтры по любой строке, журнал запросов. | <img src="readme/analytics.webp" width="420" alt="Аналитика"> |
-| **Сертификаты** | Единый реестр: ACME от любого центра (Let's Encrypt, ZeroSSL, Google Trust Services, SSL.com, свой ACME-сервер), HTTP- и DNS-проверка, свой CSR, клиенты certbot и lego; свои сертификаты; напоминания об истечении. | <img src="readme/certificates.webp" width="420" alt="Сертификаты"> |
-| **Свой PKI** | Корневые и промежуточные центры сертификации, серверные и клиентские сертификаты, отзыв, CRL и OCSP, короткоживущие сертификаты с автопродлением, выдача в PEM, PKCS#12, по ссылке и QR. | <img src="readme/pki.webp" width="420" alt="PKI"> |
-| **mTLS** | Защита хоста клиентскими сертификатами одним переключателем: сертификаты доступа по хостам, отзыв действует за минуту, своя страница отказа. | <img src="readme/mtls.webp" width="420" alt="mTLS"> |
-| **Роли и аудит** | Встроенные и свои роли, права по разделам и по конкретным хостам, OIDC-группы, двухфакторная аутентификация, журнал аудита всех действий. | <img src="readme/roles.webp" width="420" alt="Роли"> |
-| **Уведомления и система** | Email, webhook с подписью HMAC и Telegram по правилам; состояние контейнеров стека, настройки без правки env, GeoIP. | <img src="readme/login.webp" width="420" alt="Вход"> |
+Подробности: [DeepWiki](https://deepwiki.com/opensophy-projects/NginxionS/1-overview) · [Офлайн-установка](docs/OFFLINE.md) · [Решение проблем](docs/TROUBLESHOOTING.md).
 
 ## Безопасность и контакты
 
