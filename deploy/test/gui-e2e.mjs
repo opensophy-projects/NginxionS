@@ -189,8 +189,19 @@ async function panelRestarted(previousAgentStart, settingsApplied = () => true) 
 }
 
 const go = async (path) => {
-	await page.goto(ADMIN + path, { waitUntil: "networkidle", timeout: 45000 });
-	await page.waitForTimeout(500);
+	// The page and its assets are served through the same proxy as the API: a restart of the agent (a policy of the
+	// previous scenario, a learning profile) can leave the page without its JavaScript — a blank page with no control
+	// to click. Reload it instead of failing the scenario on a control that was never drawn.
+	for (let attempt = 0; attempt < 3; attempt++) {
+		await page.goto(ADMIN + path, { waitUntil: "networkidle", timeout: 45000 });
+		await page.waitForTimeout(500);
+		const drawn = await page
+			.evaluate(() => (document.getElementById("root")?.childElementCount ?? 0) > 0)
+			.catch(() => false);
+		if (drawn) return;
+		await page.waitForTimeout(1000 + attempt * 2000);
+	}
+	throw new Error(`the interface did not render: ${ADMIN}${path}`);
 };
 /** a toast, an alert or the form shows an error: its text */
 const shownError = () =>
@@ -1391,7 +1402,9 @@ for (const s of scenarios) {
 		// the first line, and for a timeout of Playwright the element it waited for
 		const lines = String(err.message || err).split("\n");
 		const waited = lines.find((l) => /waiting for/.test(l))?.trim();
-		r.error = [lines[0], waited].filter(Boolean).join(" — ").slice(0, 500);
+		// the errors of the page itself (a failed chunk, a 5xx of the API) explain a control that is not there
+		const page = pageErrors.length ? `page: ${pageErrors.join("; ")}` : "";
+		r.error = [lines[0], waited, page].filter(Boolean).join(" — ").slice(0, 500);
 		console.log(`FAIL: ${r.error}`);
 		await page.screenshot({ path: `${OUT}/${s.name}.png`, fullPage: true }).catch(() => {});
 	}
