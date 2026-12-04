@@ -79,6 +79,63 @@ test("service token API and RBAC with PostgreSQL", { skip: !postgres }, async (t
 	assert.equal(login.res.status, 200);
 	assert.equal(login.data.id, admin.id);
 
+	await t.test("NGINX resource routes reject malformed IDs before looking up or modifying records", async () => {
+		for (const resource of [
+			"proxy-hosts",
+			"redirection-hosts",
+			"dead-hosts",
+			"access-lists",
+			"streams",
+			"certificates",
+		]) {
+			for (const id of ["1suffix", "2147483648"]) {
+				const { res } = await request(`/nginx/${resource}/${id}`, { cookie, method: "DELETE" });
+				assert.equal(res.status, 400, `${resource}/${id}`);
+			}
+		}
+		assert.equal((await request("/nginx/streams/1suffix/enable", { cookie, method: "POST" })).res.status, 400);
+		assert.equal((await request("/nginx/streams?query=port%00", { cookie })).res.status, 400);
+	});
+
+	await t.test("invalid ACME, stream and default-site requests leave the database unchanged", async () => {
+		await db("setting").insert({
+			id: "default-site",
+			name: "Default Site",
+			description: "Test",
+			value: "444",
+			meta: {},
+		});
+		const initial = await db("setting").where({ id: "default-site" }).first();
+		const before = await db("stream").select("id");
+		const acme = await request("/nginx/certificates", {
+			cookie,
+			method: "POST",
+			body: { provider: "letsencrypt" },
+		});
+		assert.equal(acme.res.status, 400);
+		assert.equal(acme.data.debug, undefined);
+		const stream = await request("/nginx/streams", {
+			cookie,
+			method: "POST",
+			body: {
+				incoming_port: 9123,
+				forwarding_host: "localhost",
+				forwarding_port: 8080,
+				certificate_id: "new",
+			},
+		});
+		assert.equal(stream.res.status, 400);
+		assert.deepEqual(await db("stream").select("id"), before);
+		for (const body of [
+			{ value: "html", meta: {} },
+			{ value: "redirect", meta: { redirect: "invalid URL" } },
+			{ value: "404", meta: { html: "a\0b" } },
+		]) {
+			assert.equal((await request("/settings/default-site", { cookie, method: "PUT", body })).res.status, 400);
+		}
+		assert.deepEqual(await db("setting").where({ id: "default-site" }).first(), initial);
+	});
+
 	const hosts = "/nginx/proxy-hosts";
 	const tokens = "/nginxions/rbac/service-tokens";
 	const roles = "/nginxions/rbac/roles";

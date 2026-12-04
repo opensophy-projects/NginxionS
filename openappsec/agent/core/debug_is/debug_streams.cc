@@ -149,8 +149,10 @@ DebugFileStream::openDebugFile()
 void
 DebugFileStream::closeDebugFile()
 {
+    if (!file.is_open()) return;
+    file.clear();
     file.close();
-    if (file.is_open() || file.failbit) {
+    if (file.fail()) {
         cerr << "Failed in closing debug file. File path: " << file_name << endl;
         return;
     }

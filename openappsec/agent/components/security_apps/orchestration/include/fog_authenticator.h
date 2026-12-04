@@ -89,7 +89,7 @@ public:
     };
 
     FogAuthenticator() = default;
-    ~FogAuthenticator() = default;
+    virtual ~FogAuthenticator() = default;
 
     virtual void init();
 

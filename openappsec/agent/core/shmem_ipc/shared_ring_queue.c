@@ -23,99 +23,38 @@ static const uint16_t skip_buff_mgmt_magic = 0xfffd;
 static const uint32_t max_write_size = 0xfffc;
 const uint16_t max_num_of_data_segments = sizeof(DataSegment)/sizeof(uint16_t);
 
-// Structure to hold parameters for each queue
 typedef struct {
+    SharedRingQueue *mapping;
     char location_name[MAX_ONE_WAY_QUEUE_NAME_LENGTH];
     uint16_t num_of_data_segments;
+    uint16_t stride;
     int32_t memory_size;
     int32_t fd;
-    int in_use;
 } QueueParams;
 
 #define MAX_QUEUES 4
 static QueueParams g_queue_params[MAX_QUEUES];
-static int g_queue_params_initialized = 0;
 uint16_t g_effective_segment_size = 0;
 uint16_t g_effective_entry_size = 0;
 int g_effective_size_initialized = 0;
 
-static void
-initializeQueueParams()
-{
-    int i;
-    if (!g_queue_params_initialized) {
-        for (i = 0; i < MAX_QUEUES; i++) {
-            g_queue_params[i].in_use = 0;
-            g_queue_params[i].location_name[0] = '\0';
-            g_queue_params[i].num_of_data_segments = 0;
-            g_queue_params[i].memory_size = -1;
-            g_queue_params[i].fd = -1;
-        }
-        g_queue_params_initialized = 1;
-    }
-}
-
 static QueueParams *
-getQueueParams(const char *location_name)
+getQueueParams(const SharedRingQueue *mapping)
 {
-    int i;
-    initializeQueueParams();
-
-    for (i = 0; i < MAX_QUEUES; i++) {
-        if (g_queue_params[i].in_use && strcmp(g_queue_params[i].location_name, location_name) == 0) {
-            return &g_queue_params[i];
-        }
+    for (unsigned int i = 0; i < MAX_QUEUES; ++i) {
+        if (g_queue_params[i].mapping == mapping) return &g_queue_params[i];
     }
     return NULL;
 }
 
-static QueueParams *
-addQueueParams(const char *location_name, uint16_t num_of_data_segments, int32_t memory_size, int32_t fd)
+static int
+parseSegmentSize(const char *text)
 {
-    int i;
-    initializeQueueParams();
-
-    for (i = 0; i < MAX_QUEUES; i++) {
-        if (g_queue_params[i].in_use && strcmp(g_queue_params[i].location_name, location_name) == 0) {
-            g_queue_params[i].num_of_data_segments = num_of_data_segments;
-            g_queue_params[i].memory_size = memory_size;
-            g_queue_params[i].fd = fd;
-            return &g_queue_params[i];
-        }
-    }
-
-    // Find empty slot
-    for (i = 0; i < MAX_QUEUES; i++) {
-        if (!g_queue_params[i].in_use) {
-            g_queue_params[i].in_use = 1;
-            snprintf(g_queue_params[i].location_name, MAX_ONE_WAY_QUEUE_NAME_LENGTH, "%s", location_name);
-            g_queue_params[i].num_of_data_segments = num_of_data_segments;
-            g_queue_params[i].memory_size = memory_size;
-            g_queue_params[i].fd = fd;
-            return &g_queue_params[i];
-        }
-    }
-
-    writeDebug(WarningLevel, "addQueueParams: No available slots for queue %s", location_name);
-    return NULL;
-}
-
-static void
-removeQueueParams(const char *location_name)
-{
-    int i;
-    initializeQueueParams();
-
-    for (i = 0; i < MAX_QUEUES; i++) {
-        if (g_queue_params[i].in_use && strcmp(g_queue_params[i].location_name, location_name) == 0) {
-            g_queue_params[i].in_use = 0;
-            g_queue_params[i].location_name[0] = '\0';
-            g_queue_params[i].num_of_data_segments = 0;
-            g_queue_params[i].memory_size = -1;
-            g_queue_params[i].fd = -1;
-            return;
-        }
-    }
+    char *end;
+    if (text == NULL || !isdigit((unsigned char)*text)) return 0;
+    long size = strtol(text, &end, 10);
+    if (*end != '\0' || size < SHARED_MEMORY_SEGMENT_ENTRY_SIZE_BC || size > SHARED_MEMORY_SEGMENT_ENTRY_SIZE) return 0;
+    return (int)size;
 }
 
 static int
@@ -129,20 +68,20 @@ isLargerDataSegmentSupported()
 
     char *effective_size_str = getenv("EFFECTIVE_SHM_SEGMENT_SIZE");
     if (effective_size_str != NULL) {
-        int effective_size = atoi(effective_size_str);
+        int effective_size = parseSegmentSize(effective_size_str);
         writeDebug(TraceLevel, "Found EFFECTIVE_SHM_SEGMENT_SIZE in environment: %d", effective_size);
         return (effective_size > SHARED_MEMORY_SEGMENT_ENTRY_SIZE_BC) ? 1 : 0;
     }
 
-    if (stat(ATTACHMENT_METADATA_FILE_PATH, &st) != 0) {
-        // No metadata file means an old attachment that never wrote it — use BC size for safety.
-        writeDebug(WarningLevel, "Attachment metadata file not found, defaulting to BC segment size: %s", ATTACHMENT_METADATA_FILE_PATH);
+    int fd = open(ATTACHMENT_METADATA_FILE_PATH, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0) return 0;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size > 4096) {
+        close(fd);
         return 0;
     }
-
-    file = fopen(ATTACHMENT_METADATA_FILE_PATH, "r");
+    file = fdopen(fd, "r");
     if (file == NULL) {
-        writeDebug(WarningLevel, "Failed to open attachment metadata file, defaulting to BC segment size: %s", ATTACHMENT_METADATA_FILE_PATH);
+        close(fd);
         return 0;
     }
 
@@ -157,9 +96,9 @@ isLargerDataSegmentSupported()
             char *key = line;
             char *value = eq_pos + 1;
 
-            if (strlen(key) > 0 && strlen(value) > 0) {
+            if (strcmp(key, "EFFECTIVE_SHM_SEGMENT_SIZE") == 0 && parseSegmentSize(value) != 0) {
                 writeDebug(TraceLevel, "Setting environment variable from metadata file: %s=%s", key, value);
-                setenv(key, value, 1);
+                setenv("EFFECTIVE_SHM_SEGMENT_SIZE", value, 1);
             }
         }
     }
@@ -169,7 +108,7 @@ isLargerDataSegmentSupported()
 
     effective_size_str = getenv("EFFECTIVE_SHM_SEGMENT_SIZE");
     if (effective_size_str != NULL) {
-        int effective_size = atoi(effective_size_str);
+        int effective_size = parseSegmentSize(effective_size_str);
         writeDebug(TraceLevel, "Found EFFECTIVE_SHM_SEGMENT_SIZE from metadata: %d", effective_size);
         return (effective_size > SHARED_MEMORY_SEGMENT_ENTRY_SIZE_BC) ? 1 : 0;
     }
@@ -185,7 +124,7 @@ getEffectiveSegmentSize()
 
         char *effective_size_str = getenv("EFFECTIVE_SHM_SEGMENT_SIZE");
         if (effective_size_str != NULL) {
-            int effective_size = atoi(effective_size_str);
+            int effective_size = parseSegmentSize(effective_size_str);
             if (effective_size > 0) {
                 g_effective_segment_size = (uint16_t)effective_size;
                 writeDebug(
@@ -211,19 +150,6 @@ getEffectiveSegmentSize()
     return g_effective_segment_size;
 }
 
-static uint16_t
-getEffectiveEntrySize()
-{
-    if (g_effective_entry_size) {
-        return g_effective_entry_size;
-    }
-
-    g_effective_entry_size = isLargerDataSegmentSupported() ?
-        SHARED_MEMORY_SEGMENT_ENTRY_SIZE : SHARED_MEMORY_SEGMENT_ENTRY_SIZE_BC;
-
-    return g_effective_entry_size;
-}
-
 static uint32_t
 getEffectiveSharedRingQueueSize()
 {
@@ -232,10 +158,8 @@ getEffectiveSharedRingQueueSize()
 }
 
 static char *
-getDataSegmentAddress(SharedRingQueue *queue, uint16_t segment_idx)
+getDataSegmentAddress(SharedRingQueue *queue, uint16_t segment_idx, uint16_t effective_segment_size)
 {
-    uint16_t effective_segment_size = getEffectiveSegmentSize();
-
     if (effective_segment_size == SHARED_MEMORY_SEGMENT_ENTRY_SIZE) {
         return queue->data_segment[segment_idx].data;
     } else {
@@ -245,10 +169,9 @@ getDataSegmentAddress(SharedRingQueue *queue, uint16_t segment_idx)
 }
 
 static int
-getNumOfDataSegmentsNeeded(uint16_t data_size)
+getNumOfDataSegmentsNeeded(uint16_t data_size, uint16_t effective_entry_size)
 {
-    uint16_t effective_entry_size = getEffectiveEntrySize();
-    int res = (data_size + effective_entry_size - 1) / effective_entry_size;
+    int res = data_size == 0 ? 1 : (data_size + effective_entry_size - 1) / effective_entry_size;
     writeDebug(
         TraceLevel, "Checking amount of segments needed. Res: %d, data size: %u, effective segment size: %u",
         res,
@@ -259,10 +182,10 @@ getNumOfDataSegmentsNeeded(uint16_t data_size)
 }
 
 static int
-isThereEnoughMemoryInQueue(SharedRingQueue *queue, uint16_t write_pos, uint16_t read_pos, uint8_t num_of_elem_to_push)
+isThereEnoughMemoryInQueue(SharedRingQueue *queue, uint16_t write_pos, uint16_t read_pos, uint16_t num_of_elem_to_push)
 {
     int res;
-    QueueParams *params = getQueueParams(queue->shared_location_name);
+    QueueParams *params = getQueueParams(queue);
     uint16_t num_of_data_segments;
 
     if (params == NULL) return 0;
@@ -299,7 +222,7 @@ isThereEnoughMemoryInQueue(SharedRingQueue *queue, uint16_t write_pos, uint16_t 
 static int
 isGetPossitionSucceccful(SharedRingQueue *queue, uint16_t *read_pos, uint16_t *write_pos)
 {
-    QueueParams *params = getQueueParams(queue->shared_location_name);
+    QueueParams *params = getQueueParams(queue);
 
     if (params == NULL) return 0;
     if (params->num_of_data_segments == 0) return 0;
@@ -309,8 +232,8 @@ isGetPossitionSucceccful(SharedRingQueue *queue, uint16_t *read_pos, uint16_t *w
 
     if (queue->num_of_data_segments != params->num_of_data_segments) return 0;
     if (queue->size_of_memory != params->memory_size) return 0;
-    if (*read_pos > params->num_of_data_segments) return 0;
-    if (*write_pos > params->num_of_data_segments) return 0;
+    if (*read_pos >= params->num_of_data_segments) return 0;
+    if (*write_pos >= params->num_of_data_segments) return 0;
 
     return 1;
 }
@@ -322,18 +245,14 @@ resetRingQueue(SharedRingQueue *queue, uint16_t num_of_data_segments)
     unsigned int idx;
     QueueParams *params;
 
+    params = getQueueParams(queue);
+    if (params == NULL || num_of_data_segments != params->num_of_data_segments) return;
     queue->read_pos = 0;
     queue->write_pos = 0;
     queue->num_of_data_segments = num_of_data_segments;
 
-    // Update queue params if exists
-    params = getQueueParams(queue->shared_location_name);
-    if (params != NULL) {
-        params->num_of_data_segments = num_of_data_segments;
-    }
-
     buffer_mgmt = (uint16_t *)queue->mgmt_segment.data;
-    for (idx = 0; idx < queue->num_of_data_segments; idx++) {
+    for (idx = 0; idx < num_of_data_segments; idx++) {
         buffer_mgmt[idx] = empty_buff_mgmt_magic;
     }
 }
@@ -355,12 +274,14 @@ createSharedRingQueue(const char *shared_location_name, uint16_t num_of_data_seg
     g_effective_size_initialized = 0;
     g_effective_entry_size = 0;
 
-    if (num_of_data_segments > max_num_of_data_segments) {
+    if (shared_location_name == NULL || strnlen(shared_location_name, MAX_ONE_WAY_QUEUE_NAME_LENGTH) == MAX_ONE_WAY_QUEUE_NAME_LENGTH) return NULL;
+    const uint16_t capacity = getEffectiveSegmentSize() / sizeof(uint16_t);
+    if (!num_of_data_segments || num_of_data_segments > capacity) {
         writeDebug(
             WarningLevel,
             "createSharedRingQueue: Cannot create data segment with %d elements (max number of elements is %u)\n",
             num_of_data_segments,
-            max_num_of_data_segments
+            capacity
         );
         return NULL;
     }
@@ -368,7 +289,7 @@ createSharedRingQueue(const char *shared_location_name, uint16_t num_of_data_seg
     uint16_t effective_size = getEffectiveSegmentSize();
     uint32_t effective_queue_size = getEffectiveSharedRingQueueSize();
 
-    fd = shm_open(shared_location_name, shmem_fd_flags, S_IRWXU | S_IRWXG | S_IRWXO);
+    fd = shm_open(shared_location_name, shmem_fd_flags, S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH);
     if (fd == -1) {
         writeDebug(
             WarningLevel,
@@ -391,8 +312,16 @@ createSharedRingQueue(const char *shared_location_name, uint16_t num_of_data_seg
         return NULL;
     }
 
+    if (!is_owner) {
+        struct stat info;
+        if (fstat(fd, &info) != 0 || info.st_size < (off_t)size_of_memory) {
+            close(fd);
+            return NULL;
+        }
+    }
+
     queue = (SharedRingQueue *)mmap(0, size_of_memory, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (queue == NULL) {
+    if (queue == MAP_FAILED) {
         writeDebug(
             WarningLevel,
             "createSharedRingQueue: Error allocating queue for '%s' of size=%x\n",
@@ -410,7 +339,7 @@ createSharedRingQueue(const char *shared_location_name, uint16_t num_of_data_seg
         queue->write_pos = 0;
         queue->size_of_memory = size_of_memory;
         buffer_mgmt = (uint16_t *)queue->mgmt_segment.data;
-        for (idx = 0; idx < queue->num_of_data_segments; idx++) {
+        for (idx = 0; idx < num_of_data_segments; idx++) {
             buffer_mgmt[idx] = empty_buff_mgmt_magic;
         }
         queue->owner_fd = fd;
@@ -418,7 +347,8 @@ createSharedRingQueue(const char *shared_location_name, uint16_t num_of_data_seg
         queue->user_fd = fd;
     }
 
-    if (addQueueParams(shared_location_name, num_of_data_segments, size_of_memory, fd) == NULL) {
+    QueueParams *params = getQueueParams(NULL);
+    if (params == NULL) {
         writeDebug(
             WarningLevel,
             "createSharedRingQueue: Failed to add queue parameters for '%s'",
@@ -428,6 +358,13 @@ createSharedRingQueue(const char *shared_location_name, uint16_t num_of_data_seg
         close(fd);
         return NULL;
     }
+
+    params->mapping = queue;
+    memcpy(params->location_name, shared_location_name, strlen(shared_location_name) + 1);
+    params->num_of_data_segments = num_of_data_segments;
+    params->stride = effective_size;
+    params->memory_size = size_of_memory;
+    params->fd = fd;
 
     writeDebug(
         DebugLevel,
@@ -463,15 +400,15 @@ destroySharedRingQueue(SharedRingQueue *queue, int is_owner, int is_tx)
 
     (void)is_tx;  // Parameter kept for API compatibility but no longer used
 
-    snprintf(location_name, MAX_ONE_WAY_QUEUE_NAME_LENGTH, "%s", queue->shared_location_name);
-    params = getQueueParams(location_name);
+    params = getQueueParams(queue);
 
     if (params != NULL) {
         size_of_memory = params->memory_size;
         fd = params->fd;
-        removeQueueParams(location_name);
+        memcpy(location_name, params->location_name, sizeof(location_name));
+        params->mapping = NULL;
     } else {
-        writeDebug(WarningLevel, "destroySharedRingQueue: Queue parameters not found for '%s'", location_name);
+        writeDebug(WarningLevel, "destroySharedRingQueue: Unknown mapping");
         return;
     }
 
@@ -484,7 +421,7 @@ destroySharedRingQueue(SharedRingQueue *queue, int is_owner, int is_tx)
     if (munmap(queue, size_of_memory) != 0) {
         writeDebug(WarningLevel, "destroySharedRingQueue: Failed to unmap shared ring queue\n");
     }
-    if (fd > 0) close(fd);
+    if (fd >= 0) close(fd);
     fd = 0;
 
     // shm_open cleanup
@@ -497,52 +434,17 @@ destroySharedRingQueue(SharedRingQueue *queue, int is_owner, int is_tx)
 void
 dumpRingQueueShmem(SharedRingQueue *queue)
 {
-    uint16_t segment_idx;
-    uint16_t data_idx;
-    uint16_t *buffer_mgmt = NULL;
-    char data_byte;
-    char *segment_data_ptr;
-
-    uint16_t effective_entry_size = getEffectiveEntrySize();
-    uint16_t effective_segment_size = getEffectiveSegmentSize();
-    uint32_t effective_queue_size = getEffectiveSharedRingQueueSize();
-
+    if (queue == NULL) return;
+    // The segments may contain credentials and request bodies. Log only the queue header.
     writeDebug(
         WarningLevel,
-        "owner_fd: %d, user_fd: %d, size_of_memory: %d, write_pos: %d, read_pos: %d, num_of_data_segments: %d\n"
-        "effective_entry_size: %u, effective_segment_size: %u, effective_queue_size: %u\n",
-        queue->owner_fd,
-        queue->user_fd,
-        queue->size_of_memory,
-        queue->write_pos,
-        queue->read_pos,
-        queue->num_of_data_segments,
-        effective_entry_size,
-        effective_segment_size,
-        effective_queue_size
+        "queue bytes: %d, write position: %u, read position: %u, segments: %u",
+        queue->size_of_memory, queue->write_pos, queue->read_pos, queue->num_of_data_segments
     );
-
-    writeDebug(WarningLevel, "mgmt_segment:");
-    buffer_mgmt = (uint16_t *)queue->mgmt_segment.data;
-    for (segment_idx = 0; segment_idx < queue->num_of_data_segments; segment_idx++) {
-        writeDebug(WarningLevel, "%s%u", (segment_idx == 0 ? " " : ", "), buffer_mgmt[segment_idx]);
-    }
-
-    writeDebug(WarningLevel, "\ndata_segment: ");
-    for (segment_idx = 0; segment_idx < queue->num_of_data_segments; segment_idx++) {
-        writeDebug(WarningLevel, "\nMgmt index: %u, value: %u,\nactual data: ", segment_idx, buffer_mgmt[segment_idx]);
-        segment_data_ptr = getDataSegmentAddress(queue, segment_idx);
-
-        for (data_idx = 0; data_idx < effective_entry_size; data_idx++) {
-            data_byte = segment_data_ptr[data_idx];
-            writeDebug(WarningLevel, isprint(data_byte) ? "%c" : "%02X", data_byte);
-        }
-    }
-    writeDebug(WarningLevel, "\nEnd of memory\n");
 }
 
-int
-peekToQueue(SharedRingQueue *queue, const char **output_buffer, uint16_t *output_buffer_size)
+static int
+readQueueEntry(SharedRingQueue *queue, const char **output_buffer, uint16_t *output_buffer_size, uint16_t *entry_pos)
 {
     uint16_t read_pos;
     uint16_t write_pos;
@@ -555,7 +457,7 @@ peekToQueue(SharedRingQueue *queue, const char **output_buffer, uint16_t *output
         return -1;
     }
 
-    params = getQueueParams(queue->shared_location_name);
+    params = getQueueParams(queue);
     if (params == NULL) {
         writeDebug(WarningLevel, "peekToQueue: Queue parameters not found");
         return -1;
@@ -592,10 +494,15 @@ peekToQueue(SharedRingQueue *queue, const char **output_buffer, uint16_t *output
 
     if (read_pos == num_of_data_segments) read_pos = 0;
 
-    *output_buffer_size = buffer_mgmt[read_pos];
-    *output_buffer = getDataSegmentAddress(queue, read_pos);
+    uint16_t length = buffer_mgmt[read_pos];
+    uint16_t limit = write_pos >= read_pos ? write_pos : num_of_data_segments;
+    if (length > max_write_size || getNumOfDataSegmentsNeeded(length, params->stride) > limit - read_pos) {
+        return CORRUPTED_SHMEM_ERROR;
+    }
+    *output_buffer_size = length;
+    *output_buffer = getDataSegmentAddress(queue, read_pos, params->stride);
 
-    queue->read_pos = read_pos;
+    *entry_pos = read_pos;
 
     writeDebug(
         TraceLevel,
@@ -604,6 +511,15 @@ peekToQueue(SharedRingQueue *queue, const char **output_buffer, uint16_t *output
         queue->read_pos
     );
     return 0;
+}
+
+int
+peekToQueue(SharedRingQueue *queue, const char **output_buffer, uint16_t *output_buffer_size)
+{
+    uint16_t entry_pos;
+    int status = readQueueEntry(queue, output_buffer, output_buffer_size, &entry_pos);
+    if (status == 0) queue->read_pos = entry_pos;
+    return status;
 }
 
 int
@@ -631,7 +547,7 @@ pushBuffersToQueue(
         return -1;
     }
 
-    params = getQueueParams(queue->shared_location_name);
+    params = getQueueParams(queue);
     if (params == NULL) {
         writeDebug(WarningLevel, "pushBuffersToQueue: Queue parameters not found");
         return -1;
@@ -661,7 +577,7 @@ pushBuffersToQueue(
     }
     total_elem_size = (uint16_t)large_total_elem_size;
 
-    num_of_segments_to_write = getNumOfDataSegmentsNeeded(total_elem_size);
+    num_of_segments_to_write = getNumOfDataSegmentsNeeded(total_elem_size, params->stride);
 
     writeDebug(
         TraceLevel,
@@ -701,7 +617,7 @@ pushBuffersToQueue(
     );
 
     buffer_mgmt[write_pos] = total_elem_size;
-    current_copy_pos = getDataSegmentAddress(queue, write_pos);
+    current_copy_pos = getDataSegmentAddress(queue, write_pos, params->stride);
 
     for (idx = 0; idx < num_of_input_buffers; idx++) {
         writeDebug(
@@ -750,7 +666,7 @@ popFromQueue(SharedRingQueue *queue)
         return -1;
     }
 
-    params = getQueueParams(queue->shared_location_name);
+    params = getQueueParams(queue);
     if (params == NULL) {
         writeDebug(WarningLevel, "popFromQueue: Queue parameters not found");
         return -1;
@@ -769,15 +685,11 @@ popFromQueue(SharedRingQueue *queue)
         return -1;
     }
 
-    uint16_t data_size_to_remove = buffer_mgmt[read_pos];
-    num_of_read_segments = getNumOfDataSegmentsNeeded(data_size_to_remove);
-
-    if (read_pos + num_of_read_segments > num_of_data_segments) {
-        for ( ; read_pos < num_of_data_segments; ++read_pos ) {
-            buffer_mgmt[read_pos] = empty_buff_mgmt_magic;
-        }
-        read_pos = 0;
-    }
+    const char *data;
+    uint16_t data_size_to_remove;
+    int status = readQueueEntry(queue, &data, &data_size_to_remove, &read_pos);
+    if (status != 0) return status;
+    num_of_read_segments = getNumOfDataSegmentsNeeded(data_size_to_remove, params->stride);
 
     end_pos = read_pos + num_of_read_segments;
 
@@ -794,7 +706,7 @@ popFromQueue(SharedRingQueue *queue)
     writeDebug(
         TraceLevel,
         "Size of data to remove: %u, number of queue elements to free: %u, current read index: %u, end index: %u",
-        buffer_mgmt[read_pos],
+        data_size_to_remove,
         num_of_read_segments,
         read_pos,
         end_pos
@@ -817,13 +729,13 @@ isQueueEmpty(SharedRingQueue *queue)
 int
 isCorruptedQueue(SharedRingQueue *queue, int is_tx)
 {
-    QueueParams *params = getQueueParams(queue->shared_location_name);
+    QueueParams *params = getQueueParams(queue);
 
     writeDebug(
         TraceLevel,
         "Checking if shared ring queue is corrupted. "
         "queue->num_of_data_segments = %u, queue->read_pos = %u, queue->write_pos = %u, "
-        "queue->size_of_memory = %d, queue->shared_location_name = %s, is_tx = %d",
+        "queue->size_of_memory = %d, queue->shared_location_name = %.64s, is_tx = %d",
         queue->num_of_data_segments,
         queue->read_pos,
         queue->write_pos,
@@ -833,11 +745,11 @@ isCorruptedQueue(SharedRingQueue *queue, int is_tx)
     );
 
     if (params == NULL) {
-        writeDebug(WarningLevel, "isCorruptedQueue: Queue parameters not found for '%s'", queue->shared_location_name);
-        return 0;
+        writeDebug(WarningLevel, "isCorruptedQueue: Queue parameters not found for '%.64s'", queue->shared_location_name);
+        return 1;
     }
 
-    if (params->num_of_data_segments == 0) return 0;
+    if (params->num_of_data_segments == 0) return 1;
 
     if (queue->num_of_data_segments != params->num_of_data_segments) {
         writeDebug(
@@ -857,7 +769,7 @@ isCorruptedQueue(SharedRingQueue *queue, int is_tx)
         );
         return 1;
     }
-    if (queue->read_pos > params->num_of_data_segments) {
+    if (queue->read_pos >= params->num_of_data_segments) {
         writeDebug(
             WarningLevel,
             "isCorruptedQueue: read_pos out of bounds. read_pos=%u, num_of_data_segments=%u",
@@ -866,7 +778,7 @@ isCorruptedQueue(SharedRingQueue *queue, int is_tx)
         );
         return 1;
     }
-    if (queue->write_pos > params->num_of_data_segments) {
+    if (queue->write_pos >= params->num_of_data_segments) {
         writeDebug(
             WarningLevel,
             "isCorruptedQueue: write_pos out of bounds. write_pos=%u, num_of_data_segments=%u",
@@ -875,10 +787,10 @@ isCorruptedQueue(SharedRingQueue *queue, int is_tx)
         );
         return 1;
     }
-    if (strcmp(queue->shared_location_name, params->location_name) != 0) {
+    if (strncmp(queue->shared_location_name, params->location_name, MAX_ONE_WAY_QUEUE_NAME_LENGTH) != 0) {
         writeDebug(
             WarningLevel,
-            "isCorruptedQueue: location_name mismatch. queue='%s', params='%s'",
+            "isCorruptedQueue: location_name mismatch. queue='%.64s', params='%s'",
             queue->shared_location_name,
             params->location_name
         );

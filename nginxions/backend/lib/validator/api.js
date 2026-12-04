@@ -24,6 +24,18 @@ const apiValidator = async (schema, payload /*, description*/) => {
 		throw new errs.ValidationError("Payload is undefined");
 	}
 
+	// PostgreSQL text and JSON cannot store NUL or unpaired UTF-16 surrogates, including in object keys.
+	const pending = [payload];
+	while (pending.length) {
+		const value = pending.pop();
+		if (typeof value === "string" && (value.includes("\0") || !value.isWellFormed())) {
+			throw new errs.ValidationError("Invalid character in request");
+		}
+		if (value && typeof value === "object") {
+			for (const [key, entry] of Object.entries(value)) pending.push(key, entry);
+		}
+	}
+
 	const validate = ajv.compile(schema);
 
 	const valid = validate(payload);

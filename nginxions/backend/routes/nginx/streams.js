@@ -1,3 +1,4 @@
+import { parseRowId } from "../../lib/row-id.js";
 import express from "express";
 import internalStream from "../../internal/stream.js";
 import jwtdecode from "../../lib/express/jwt-decode.js";
@@ -105,7 +106,7 @@ router
 					},
 				},
 				{
-					stream_id: req.params.stream_id,
+					stream_id: parseRowId(req.params.stream_id),
 					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
 				},
 			);
@@ -128,7 +129,7 @@ router
 	.put(async (req, res, next) => {
 		try {
 			const payload = await apiValidator(getValidationSchema("/nginx/streams/{streamID}", "put"), req.body);
-			payload.id = Number.parseInt(req.params.stream_id, 10);
+			payload.id = parseRowId(req.params.stream_id);
 			const result = await internalStream.update(res.locals.access, payload);
 			res.status(200).send(result);
 		} catch (err) {
@@ -145,7 +146,7 @@ router
 	.delete(async (req, res, next) => {
 		try {
 			const result = await internalStream.delete(res.locals.access, {
-				id: Number.parseInt(req.params.stream_id, 10),
+				id: parseRowId(req.params.stream_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -172,7 +173,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalStream.enable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -199,7 +200,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalStream.disable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {

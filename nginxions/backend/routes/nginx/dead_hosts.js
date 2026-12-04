@@ -1,3 +1,4 @@
+import { parseRowId } from "../../lib/row-id.js";
 import express from "express";
 import internalDeadHost from "../../internal/dead-host.js";
 import jwtdecode from "../../lib/express/jwt-decode.js";
@@ -105,7 +106,7 @@ router
 					},
 				},
 				{
-					host_id: req.params.host_id,
+					host_id: parseRowId(req.params.host_id),
 					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
 				},
 			);
@@ -128,7 +129,7 @@ router
 	.put(async (req, res, next) => {
 		try {
 			const payload = await apiValidator(getValidationSchema("/nginx/dead-hosts/{hostID}", "put"), req.body);
-			payload.id = Number.parseInt(req.params.host_id, 10);
+			payload.id = parseRowId(req.params.host_id);
 			const result = await internalDeadHost.update(res.locals.access, payload);
 			res.status(200).send(result);
 		} catch (err) {
@@ -145,7 +146,7 @@ router
 	.delete(async (req, res, next) => {
 		try {
 			const result = await internalDeadHost.delete(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -172,7 +173,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalDeadHost.enable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -201,7 +202,7 @@ router
 			// NginxionS: awaited — without it the route answered 200 to anyone, and a refusal or "not found" was an unhandled
 			// rejection that stopped the backend
 			const result = await internalDeadHost.disable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {

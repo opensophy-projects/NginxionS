@@ -1,3 +1,4 @@
+import { parseRowId } from "../row-id.js";
 import errs from "../error.js";
 
 export default (req, res, next) => {
@@ -7,7 +8,7 @@ export default (req, res, next) => {
 			return next(new errs.PermissionError("Permission Denied"));
 		}
 	} else {
-		req.params.user_id = Number.parseInt(req.params.user_id, 10);
+		req.params.user_id = parseRowId(req.params.user_id);
 	}
 	next();
 };

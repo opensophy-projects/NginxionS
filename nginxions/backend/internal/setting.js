@@ -24,6 +24,25 @@ const internalSetting = {
 					);
 				}
 
+				if (row.id === "default-site") {
+					const value = data.value ?? row.value;
+					const meta = data.meta ?? row.meta;
+					if (value === "html" && typeof meta?.html !== "string") {
+						throw new errs.ValidationError("meta.html: the page of the default site is missing");
+					}
+					if (value === "redirect") {
+						const target = meta?.redirect;
+						if (
+							typeof target !== "string" ||
+							!/^https?:\/\//i.test(target) ||
+							!URL.canParse(target) ||
+							/[\s\p{Cc}"'\\`${};]/u.test(target)
+						) {
+							throw new errs.ValidationError("meta.redirect: expected an HTTP or HTTPS URL");
+						}
+					}
+				}
+
 				return settingModel.query().where({ id: data.id }).patch(data);
 			})
 			.then(() => {
@@ -35,10 +54,6 @@ const internalSetting = {
 				if (row.id === "default-site") {
 					// write the html if we need to
 					if (row.value === "html") {
-						// NginxionS: a page without its html (meta.html) is a bad request, not a TypeError of writeFile (500)
-						if (typeof row.meta?.html !== "string") {
-							throw new errs.ValidationError("meta.html: the page of the default site is missing");
-						}
 						await writeFile("/data/html/index.html", row.meta.html, { encoding: "utf8" });
 					}
 

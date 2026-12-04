@@ -1,3 +1,4 @@
+import { parseRowId } from "../../lib/row-id.js";
 import express from "express";
 import internalRedirectionHost from "../../internal/redirection-host.js";
 import jwtdecode from "../../lib/express/jwt-decode.js";
@@ -105,7 +106,7 @@ router
 					},
 				},
 				{
-					host_id: req.params.host_id,
+					host_id: parseRowId(req.params.host_id),
 					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
 				},
 			);
@@ -131,7 +132,7 @@ router
 				getValidationSchema("/nginx/redirection-hosts/{hostID}", "put"),
 				req.body,
 			);
-			payload.id = Number.parseInt(req.params.host_id, 10);
+			payload.id = parseRowId(req.params.host_id);
 			const result = await internalRedirectionHost.update(res.locals.access, payload);
 			res.status(200).send(result);
 		} catch (err) {
@@ -148,7 +149,7 @@ router
 	.delete(async (req, res, next) => {
 		try {
 			const result = await internalRedirectionHost.delete(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -175,7 +176,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalRedirectionHost.enable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -202,7 +203,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalRedirectionHost.disable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {

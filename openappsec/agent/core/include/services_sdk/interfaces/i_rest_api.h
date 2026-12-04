@@ -16,7 +16,7 @@ enum class RestAction { ADD, SET, SHOW, DELETE };
 class RestInit
 {
 public:
-    ~RestInit() {}
+    virtual ~RestInit() = default;
     virtual std::unique_ptr<ServerRest> getRest() = 0;
 };
 

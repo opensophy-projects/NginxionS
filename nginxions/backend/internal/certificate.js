@@ -134,6 +134,9 @@ const internalCertificate = {
 
 		let acmeServer = null;
 		if (data.provider === "letsencrypt") {
+			if (!Array.isArray(data.domain_names) || !data.domain_names.length) {
+				throw new error.ValidationError("At least one domain is required for an ACME certificate");
+			}
 			data.nice_name = data.domain_names.join(", ");
 			// NginxionS: the ACME server of Settings -> ACME the certificate is issued by, and its client
 			({ meta: data.meta, server: acmeServer } = await withServer(data.meta));

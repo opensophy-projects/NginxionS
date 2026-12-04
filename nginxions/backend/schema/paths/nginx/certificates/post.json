@@ -35,6 +35,27 @@
 						"meta": {
 							"$ref": "../../../components/certificate-object.json#/properties/meta"
 						}
+					},
+					"if": {
+						"properties": {
+							"provider": {
+								"const": "letsencrypt"
+							}
+						},
+						"required": [
+							"provider"
+						]
+					},
+					"then": {
+						"required": [
+							"domain_names"
+						],
+						"properties": {
+							"domain_names": {
+								"type": "array",
+								"minItems": 1
+							}
+						}
 					}
 				},
 				"example": {
