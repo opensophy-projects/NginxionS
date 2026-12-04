@@ -1,3 +1,4 @@
+import { parseRowId } from "../lib/row-id.js";
 import express from "express";
 import internal2FA from "../internal/2fa.js";
 import internalUser from "../internal/user.js";
@@ -256,7 +257,7 @@ router
 	.post(sensitiveLimiter, async (req, res, next) => {
 		try {
 			const result = await internalUser.loginAs(res.locals.access, {
-				id: Number.parseInt(req.params.user_id, 10),
+				id: parseRowId(req.params.user_id),
 			});
 			const { token, ...responseBody } = result;
 

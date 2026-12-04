@@ -1,3 +1,4 @@
+import { parseRowId } from "../../lib/row-id.js";
 import express from "express";
 import internalProxyHost from "../../internal/proxy-host.js";
 import internalProxyHostAccessList from "../../internal/proxy-host-access-list.js";
@@ -109,7 +110,7 @@ router
 					},
 				},
 				{
-					host_id: req.params.host_id,
+					host_id: parseRowId(req.params.host_id),
 					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
 				},
 			);
@@ -132,7 +133,7 @@ router
 	.put(async (req, res, next) => {
 		try {
 			const payload = await apiValidator(getValidationSchema("/nginx/proxy-hosts/{hostID}", "put"), req.body);
-			payload.id = Number.parseInt(req.params.host_id, 10);
+			payload.id = parseRowId(req.params.host_id);
 			const result = await internalProxyHost.update(res.locals.access, payload);
 			res.status(200).send(result);
 		} catch (err) {
@@ -149,7 +150,7 @@ router
 	.delete(async (req, res, next) => {
 		try {
 			const result = await internalProxyHost.delete(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -176,7 +177,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalProxyHost.enable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -203,7 +204,7 @@ router
 	.post(async (req, res, next) => {
 		try {
 			const result = await internalProxyHost.disable(res.locals.access, {
-				id: Number.parseInt(req.params.host_id, 10),
+				id: parseRowId(req.params.host_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {

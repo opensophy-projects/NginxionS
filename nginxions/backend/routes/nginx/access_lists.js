@@ -1,3 +1,4 @@
+import { parseRowId } from "../../lib/row-id.js";
 import express from "express";
 import internalAccessList from "../../internal/access-list.js";
 import jwtdecode from "../../lib/express/jwt-decode.js";
@@ -105,7 +106,7 @@ router
 					},
 				},
 				{
-					list_id: req.params.list_id,
+					list_id: parseRowId(req.params.list_id),
 					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
 				},
 			);
@@ -128,7 +129,7 @@ router
 	.put(async (req, res, next) => {
 		try {
 			const payload = await apiValidator(getValidationSchema("/nginx/access-lists/{listID}", "put"), req.body);
-			payload.id = Number.parseInt(req.params.list_id, 10);
+			payload.id = parseRowId(req.params.list_id);
 			const result = await internalAccessList.update(res.locals.access, payload);
 			res.status(200).send(result);
 		} catch (err) {
@@ -145,7 +146,7 @@ router
 	.delete(async (req, res, next) => {
 		try {
 			const result = await internalAccessList.delete(res.locals.access, {
-				id: Number.parseInt(req.params.list_id, 10),
+				id: parseRowId(req.params.list_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {

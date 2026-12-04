@@ -1,3 +1,4 @@
+import { MAX_ID, validId } from "../lib/row-id.js";
 // NginxionS API: /api/nginxions/*
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -89,10 +90,6 @@ const handle =
 			next(err);
 		}
 	};
-
-/** an id of a row in a path: 1 to the largest integer of Postgres (2147483647); a bigger number made the query fail (500) */
-const MAX_ID = 2147483647;
-const validId = (id) => /^[1-9][0-9]{0,9}$/.test(id) && Number(id) <= MAX_ID;
 
 for (const param of ["role_id", "user_id", "token_id"]) {
 	router.param(param, (req, _res, next, id) => {

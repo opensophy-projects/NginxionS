@@ -1,3 +1,4 @@
+import { parseRowId } from "../../lib/row-id.js";
 import { rm } from "node:fs/promises"; // NginxionS: removes the zip of a download
 import path from "node:path"; // NginxionS
 import express from "express";
@@ -210,7 +211,7 @@ router
 					},
 				},
 				{
-					certificate_id: req.params.certificate_id,
+					certificate_id: parseRowId(req.params.certificate_id),
 					expand: typeof req.query.expand === "string" ? req.query.expand.split(",") : null,
 				},
 			);
@@ -233,7 +234,7 @@ router
 	.delete(async (req, res, next) => {
 		try {
 			const result = await internalCertificate.delete(res.locals.access, {
-				id: Number.parseInt(req.params.certificate_id, 10),
+				id: parseRowId(req.params.certificate_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -270,7 +271,7 @@ router
 
 		try {
 			const result = await internalCertificate.upload(res.locals.access, {
-				id: Number.parseInt(req.params.certificate_id, 10),
+				id: parseRowId(req.params.certificate_id),
 				files: req.files,
 			});
 			res.status(200).send(result);
@@ -301,7 +302,7 @@ router
 		req.setTimeout(900000); // 15 minutes timeout
 		try {
 			const result = await internalCertificate.renew(res.locals.access, {
-				id: Number.parseInt(req.params.certificate_id, 10),
+				id: parseRowId(req.params.certificate_id),
 			});
 			res.status(200).send(result);
 		} catch (err) {
@@ -330,7 +331,7 @@ router
 	.get(sensitiveLimiter, async (req, res, next) => {
 		try {
 			const result = await internalCertificate.download(res.locals.access, {
-				id: Number.parseInt(req.params.certificate_id, 10),
+				id: parseRowId(req.params.certificate_id),
 			});
 			// NginxionS: the zip (with the private key) and its directory are removed once sent
 			res.status(200).download(result.fileName, () => {

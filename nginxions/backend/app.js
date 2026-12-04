@@ -107,13 +107,6 @@ app.use((err, req, res, _) => {
 		payload.error.message_i18n = err.message_i18n;
 	}
 
-	if ((req.baseUrl + req.originalUrl).includes("nginx/certificates")) {
-		payload.debug = {
-			stack: typeof err.stack !== "undefined" && err.stack ? err.stack.split("\n") : null,
-			previous: err.previous,
-		};
-	}
-
 	// NginxionS: an internal error is always logged, with or without a stack (DAST, schemathesis: answers 500 with no
 	// line in the log, so their cause could not be found)
 	if (!err.status && !(typeof err.stack !== "undefined" && err.stack)) {

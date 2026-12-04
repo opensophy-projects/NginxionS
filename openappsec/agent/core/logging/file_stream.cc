@@ -103,8 +103,10 @@ LogFileStream::openLogFile()
 void
 LogFileStream::closeLogFile()
 {
+    if (!log_stream.is_open()) return;
+    log_stream.clear();
     log_stream.close();
-    if (log_stream.is_open() || log_stream.failbit) {
+    if (log_stream.fail()) {
         dbgWarning(D_REPORT) << "Failed in closing log file. File path: " << log_file_name;
         return;
     }

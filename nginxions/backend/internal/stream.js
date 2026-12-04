@@ -157,7 +157,7 @@ const internalStream = {
 
 				return streamModel
 					.query()
-					.patchAndFetchById(row.id, thisData)
+					.patchAndFetchById(row.id, _.omit(thisData, "domain_names"))
 					.then(utils.omitRow(omissions()))
 					.then((saved_row) => {
 						// Add to audit log

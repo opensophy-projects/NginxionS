@@ -157,6 +157,14 @@ jobs:
         env:
           LANGUAGE: ${{ matrix.language }}
         run: for f in out/*.sarif; do mv "$f" "out/codeql-$LANGUAGE.sarif"; done
+      - name: verify C/C++ extraction
+        if: steps.need.outputs.run == 'true' && matrix.language == 'c-cpp'
+        run: |
+          if ! node scripts/check-codeql-cpp.mjs out/codeql-c-cpp.sarif; then
+            # Keep diagnostics in the artifact. The aggregate report must flag the missing analysis.
+            mv out/codeql-c-cpp.sarif out/incomplete-cpp-extraction.json
+            exit 1
+          fi
       # accepted risks stay in out/ (the report), not in code scanning
       - name: leave out accepted risks
         if: steps.need.outputs.run == 'true'

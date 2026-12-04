@@ -66,6 +66,30 @@
 						},
 						"npmplus_description": {
 							"$ref": "../../../../components/stream-object.json#/properties/npmplus_description"
+						},
+						"domain_names": {
+							"$ref": "../../../../components/certificate-object.json#/properties/domain_names"
+						}
+					},
+					"if": {
+						"properties": {
+							"certificate_id": {
+								"const": "new"
+							}
+						},
+						"required": [
+							"certificate_id"
+						]
+					},
+					"then": {
+						"required": [
+							"domain_names"
+						],
+						"properties": {
+							"domain_names": {
+								"type": "array",
+								"minItems": 1
+							}
 						}
 					}
 				}

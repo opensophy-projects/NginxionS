@@ -299,7 +299,8 @@ initIpc(
 void
 resetIpc(SharedMemoryIPC *ipc, uint16_t num_of_data_segments)
 {
-    if (!ipc || !ipc->rx_queue || !ipc->tx_queue) {
+    if (!ipc || !ipc->rx_queue || !ipc->tx_queue || !ipc->global_data ||
+        num_of_data_segments != ipc->global_data->g_num_of_data_segments) {
         return;
     }
     writeDebug(&(ipc->logging_data), TraceLevel, "Reseting IPC queues\n");

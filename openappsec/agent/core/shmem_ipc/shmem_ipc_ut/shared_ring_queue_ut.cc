@@ -1,6 +1,8 @@
 #include "../shared_ring_queue.h"
 
-#include "cptest.h"
+#include <gtest/gtest.h>
+#include <cstring>
+#include <vector>
 #include <fstream>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -382,7 +384,7 @@ TEST_F(EffectiveSegmentSizeTest, effective_segment_size_from_metadata_file)
         ofstream metadata_file(metadata_file_path);
         ASSERT_TRUE(metadata_file.is_open()) << "Failed to create metadata file at " << metadata_file_path;
         metadata_file << "EFFECTIVE_SHM_SEGMENT_SIZE=" << test_effective_size << endl;
-        metadata_file << "# This is a test metadata file" << endl;
+        metadata_file << "NGINXIONS_TEST_METADATA_OTHER=unexpected" << endl;
         metadata_file.close();
     }
     
@@ -410,6 +412,7 @@ TEST_F(EffectiveSegmentSizeTest, effective_segment_size_from_metadata_file)
     EXPECT_STREQ(env_effective_size, test_effective_size.c_str())
         << "Environment variable value does not match expected value";
 
+    EXPECT_EQ(getenv("NGINXIONS_TEST_METADATA_OTHER"), nullptr);
     EXPECT_EQ(g_effective_segment_size, 1024) << "Effective segment size should be 1024";
     
     const char test_data[] = "Metadata file test data";
