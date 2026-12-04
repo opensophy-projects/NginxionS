@@ -16,6 +16,7 @@ using namespace testing;
 const static string shmem_name = "shmem_ut";
 const static uint16_t num_of_shmem_elem = 11;
 const static size_t max_one_way_queue_name_length = 64;
+extern "C" uint16_t g_effective_segment_size;
 const uint16_t max_num_of_data_segments = sizeof(DataSegment)/sizeof(uint16_t);
 uint32_t uid = getuid();
 uint32_t gid = getgid();
@@ -139,7 +140,10 @@ TEST_F(SharedIPCTest, ilegal_ipc)
 
     EXPECT_THAT(
         capture_debug.str(),
-        HasSubstr("Cannot create data segment with 2049 elements (max number of elements is 2048)")
+        HasSubstr(
+            "Cannot create data segment with " + to_string(max_num_of_data_segments + 1) +
+            " elements (max number of elements is " + to_string(g_effective_segment_size / sizeof(uint16_t)) + ")"
+        )
     );
 }
 

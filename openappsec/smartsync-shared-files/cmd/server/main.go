@@ -36,7 +36,9 @@ func main() {
 	// loads the errors json file
 	// the documentation of the errorloader package can be found here:
 	// https://openappsec.io/errors
-	err := errorloader.Configure(errorsFilePath, msrvErrCode)
+	if err := errorloader.Configure(errorsFilePath, msrvErrCode); err != nil {
+		log.WithContext(initCtx).Warnf("Failed to load error responses: %v", err)
+	}
 
 	// Initialize the Application
 	// Note that in GoLang the dependency injector is called "ingector"
