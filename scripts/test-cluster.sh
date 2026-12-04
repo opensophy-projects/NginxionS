@@ -34,6 +34,7 @@ PROBE_IP=172.30.250.5
 # two more clients: three sources of traffic for the learning put together, one to ban
 declare -A CLIENT=([b]=172.30.250.6 [c]=172.30.250.7)
 STACKS=(manager node1 node2)
+for s in "${STACKS[@]}"; do bash deploy/broker/manage.sh prepare "nginxions-cluster-$s"; done
 declare -A IP=([manager]=172.30.250.10 [node1]=172.30.250.11 [node2]=172.30.250.12)
 probe="nginxions-cluster-probe"
 state="nginxions-cluster-state"

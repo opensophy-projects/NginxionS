@@ -107,9 +107,9 @@ jobs:
       - name: Install and uninstall with the imported images
         if: inputs.ci_image_tag != ''
         run: |
-          installation="$RUNNER_TEMP/nginxions-installed"
-          scripts/install.sh --dir "$installation"
-          printf 'n\n' | "$installation/uninstall.sh" --yes
+          installation=$(sudo mktemp -d /var/tmp/nginxions-install-test.XXXXXXXX)/installed
+          sudo scripts/install.sh --dir "$installation"
+          printf 'n\n' | sudo "$installation/uninstall.sh" --yes
           test ! -e "$installation"
           label="label=com.docker.compose.project=nginxions"
           containers=$(docker ps -aq --filter "$label")

@@ -58,6 +58,8 @@ esac
 	assert.ok(get("deploy/init/postgres-init.sh"));
 	assert.ok(get("deploy/clamav/nginxions-clamav.sh"));
 	assert.ok(get("deploy/seccomp/nginxions.json"));
+	assert.ok(get("deploy/broker/broker.py"));
+	assert.ok(get("deploy/broker/manage.sh"));
 	execFileSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: dest });
 	const log = readFileSync(calls, "utf8").trim().split("\n");
 	assert.ok(

@@ -385,28 +385,6 @@
 		},
 		{
 			"tool": "kics",
-			"id": "d6355c88-1e8d-49e9-b2f2-f8a1ca12c75b",
-			"where": "deploy/compose.yaml",
-			"reason": "The networkless nginxions-control service alone mounts the Docker socket. Its command API requires a token over a separate Unix socket mounted by the backend. Direct access to the Docker daemon remains if the control process is compromised.",
-			"until": "2027-05-01",
-			"kicsFinding": {
-				"searchKey": "services.control.volumes",
-				"actualValue": "There is a docker socket named 'docker.sock' mounted in a volume"
-			}
-		},
-		{
-			"tool": "kics",
-			"id": "1c1325ff-831d-43a1-973e-839ae57dfcc0",
-			"where": "deploy/compose.yaml",
-			"reason": "The networkless nginxions-control service alone mounts the Docker socket. Its command API requires a token over a separate Unix socket mounted by the backend. Direct access to the Docker daemon remains if the control process is compromised.",
-			"until": "2027-05-01",
-			"kicsFinding": {
-				"searchKey": "services.control.volumes",
-				"actualValue": "There is a sensitive directory (/var/run/docker.sock) mounted as a volume"
-			}
-		},
-		{
-			"tool": "kics",
 			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
 			"where": "deploy/openappsec/Dockerfile",
 			"reason": "see the Semgrep finding missing-user-entrypoint: the agent runs as root as upstream does",
@@ -969,13 +947,6 @@
 			"where": "контейнер openappsec",
 			"reason": "the ports of the proxy (80, 443) take the traffic of the internet: that is what NginxionS is for; the interface :81 is published on 127.0.0.1 only (NGINXIONS_ADMIN_BIND_IP)",
 			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "docker-socket",
-			"reason": "The networkless nginxions-control service alone mounts the Docker socket. Its command API requires a token over a separate Unix socket mounted by the backend. Direct access to the Docker daemon remains if the control process is compromised.",
-			"until": "2027-05-01",
-			"runtimeContainer": "control"
 		},
 		{
 			"tool": "runtime",

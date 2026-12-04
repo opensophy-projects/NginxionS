@@ -13,6 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 CURL_VERSION=$(grep -m1 '^CURL_VERSION=' deploy/.env | cut -d= -f2)
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-chaos}"
+bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml)
 net="${COMPOSE_PROJECT_NAME}_edge"
 state="${COMPOSE_PROJECT_NAME}-state"

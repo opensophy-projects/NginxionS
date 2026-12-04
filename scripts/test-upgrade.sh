@@ -15,6 +15,7 @@ FROM_VERSION="${FROM_VERSION:-develop}"
 CURL_VERSION=$(grep -m1 '^CURL_VERSION=' deploy/.env | cut -d= -f2)
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-upgrade}"
+bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml)
 seed_compose=("${compose[@]}")
 net="${COMPOSE_PROJECT_NAME}_edge"

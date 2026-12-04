@@ -18,6 +18,7 @@ tar -xf nginxions-linux-amd64.tar -C nginxions-offline
 cd nginxions-offline
 sha256sum -c SHA256SUMS
 docker image load -i images.tar.gz
+sudo bash deploy/broker/manage.sh install nginxions
 docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --no-build --pull never
 docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
@@ -27,3 +28,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 Сервисы должны перейти в состояние `healthy`, а `nginxions-init` завершиться с кодом 0. Панель доступна на `https://127.0.0.1:81` на сервере. Для удалённого доступа через SSH используйте туннель, как при обычной установке.
 
 Полный CI собирает офлайн-архив из двух образов того же коммита, что и файлы развёртывания. Отдельный раннер проверяет импорт, первый вход, проксирование, WAF и CrowdSec в закрытой сети. Для ручного запуска workflow **Offline bundle** выберите Git-ветку или тег, соответствующие опубликованным образам, и укажите их тег в поле `version`.
+
+### Управление Docker с панели
+
+На Linux-хосте нужны systemd, Python 3 и curl. Посредник принимает команды через закрытый Unix-сокет своего Compose-проекта. При другом имени проекта передайте его вместо `nginxions` установщику посредника и Compose. После `docker compose down` посредник ручной установки удаляется командой `sudo bash deploy/broker/manage.sh remove nginxions`. При обновлении установите посредник из нового бандла и проверьте его командой `sudo bash deploy/broker/manage.sh check nginxions` перед пересозданием контейнеров. Для ранее изменённого вручную compose-файла перенесите из нового манифеста привязку каталога посредника и переменную `NGINXIONS_DOCKER_SOCKET` сервиса control, убрав старую привязку Docker-сокета.

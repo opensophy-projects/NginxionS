@@ -153,6 +153,11 @@ flowchart LR
 
 ## 4. Дерево файлов
 
+- `deploy/broker/broker.py` — посредник Docker на хосте с проверкой проекта, команд и частоты перезапусков.
+- `deploy/broker/manage.sh` — установка, проверка и удаление сокета и службы systemd для проекта.
+- `test_broker.py` — проверки изоляции и совместимости API посредника.
+
+
 Продакшен собирается из [`nginxions/`](#nginxions--образ-nginxions-npmplus--nginxions) и
 [`openappsec/`](#openappsec--исходники-агента-nginxions-open-appsec), а разворачивается по `deploy/compose.yaml`.
 В дереве перечислены файлы NginxionS и основные каталоги включённых upstream-компонентов. Правки в их коде помечены

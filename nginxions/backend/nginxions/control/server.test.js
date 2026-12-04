@@ -334,7 +334,7 @@ describe("nginxions-control over HTTP with a fixture Docker socket", () => {
 				status: 400,
 				body: { error: "no files" },
 			});
-			assert.equal(operations.length, start);
+			assert.ok(operations.slice(start).every(({ method }) => method === "GET"));
 			const restored = '{"values":["restored"]}';
 			const content = Buffer.from(restored).toString("base64");
 			const restart = new Promise((resolve) => {

@@ -70,6 +70,10 @@ if [[ -f "$install_dir/.docker-id" ]]; then
   [[ $(docker_id) = "$(<"$install_dir/.docker-id")" ]] || fail "The Docker Engine changed during removal."
 fi
 
+if [[ -f "$install_dir/.host-broker" ]]; then
+  bash "$install_dir/deploy/broker/manage.sh" remove nginxions
+fi
+
 docker_status=0
 if command -v docker >/dev/null && confirm "Remove Docker Engine and Compose packages too?"; then
   # Keep the installation receipt until the separate Docker operation has finished.

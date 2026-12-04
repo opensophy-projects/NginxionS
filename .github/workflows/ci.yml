@@ -223,6 +223,8 @@ jobs:
         with:
           node-version: lts/*
           package-manager-cache: false
+      - name: Host broker authorization
+        run: python3 -B -m unittest discover -s deploy/broker
       - name: file tree
         # every file of the code of NginxionS has a line in CODE_OF_CONDUCT.md
         run: node scripts/check-tree.mjs

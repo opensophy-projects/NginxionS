@@ -18,6 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-airgap}"
+bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml)
 read -r -a services <<< "${SERVICES:-nginxions openappsec crowdsec clamav}"
 export SMOKE_GROUPS="${SMOKE_GROUPS:-all}"

@@ -25,6 +25,8 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$stage/deploy"
 cp -R deploy/compose.yaml deploy/init deploy/seccomp deploy/clamav "$stage/deploy/"
+mkdir "$stage/deploy/broker"
+cp deploy/broker/{manage.sh,broker.py} "$stage/deploy/broker/"
 cp docs/OFFLINE.md "$stage/README.md"
 awk -v registry="$registry" -v version="$version" '
   /^NGINXIONS_REGISTRY=/ { print "NGINXIONS_REGISTRY=" registry; next }
@@ -49,7 +51,7 @@ for image in "${images[@]}"; do
 done
 
 docker image save "${images[@]}" | gzip -1 > "$stage/images.tar.gz"
-(cd "$stage" && sha256sum images.tar.gz > SHA256SUMS)
+(cd "$stage" && sha256sum images.tar.gz deploy/broker/manage.sh deploy/broker/broker.py > SHA256SUMS)
 archive=$(mktemp "${output}.tmp.XXXXXX")
 tar -C "$stage" -cf "$archive" README.md SHA256SUMS images.tar.gz deploy
 ln "$archive" "$output"
