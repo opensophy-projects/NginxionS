@@ -320,6 +320,7 @@ flowchart LR
 - `crowdsec-hub-snapshot.sh` — снимок hub CrowdSec для серверов без интернета
 - `gen-world-map.mjs` — генерация `worldMap.json` (контуры стран для карты Аналитики)
 - `check-tree.mjs` — проверка CI, что файлы в перечисленных выше каталогах указаны в разделе 4
+- `check-codeql-cpp.mjs` — проверяет по SARIF, что CodeQL извлёк файлы C/C++ и разрешил цели вызовов перед публикацией анализа
 - `scan-images.sh` — скан образов: уязвимости и секреты (Trivy), SBOM (Syft), второе мнение (Grype), CIS (Dockle)
 - `test-dast.sh` — DAST: поднимает стек и атакует его (OWASP ZAP, Nuclei, testssl.sh), проверяет nginx (gixy);
   в расширенном прогоне ещё фаззинг API (Schemathesis) и проверка контейнеров
