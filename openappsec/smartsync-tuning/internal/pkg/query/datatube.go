@@ -777,9 +777,9 @@ func (qa *Adapter) insertLog(
 		if err != nil {
 			return errors.Wrap(err, "failed to insert log after table creation")
 		}
-		if affected == 0 {
-			return errors.Errorf("failed to insert log: %v", message)
-		}
+	}
+	if affected == 0 {
+		return errors.New("insert did not write a log row")
 	}
 	return nil
 }

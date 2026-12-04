@@ -1,5 +1,6 @@
 #include "debug.h"
 
+#include <regex>
 #include <sstream>
 #include <string>
 #include <fstream>
@@ -1044,8 +1045,7 @@ TEST(DebugFogTest, fog_stream)
         "                    \"agentId\": \"Unknown\",\n"
         "                    \"issuingFunction\": \"handleThresholdReach\",\n"
         "                    \"issuingFile\": \"debug_streams.cc\",\n"
-        // NginxionS: the line of handleThresholdReach in debug_streams.cc (its license header was removed)
-        "                    \"issuingLine\": 353,\n"
+        "                    \"issuingLine\": <source-line>,\n"
         "                    \"eventTraceId\": \"\",\n"
         "                    \"eventSpanId\": \"\",\n"
         "                    \"issuingEngineVersion\": \"\",\n"
@@ -1060,7 +1060,9 @@ TEST(DebugFogTest, fog_stream)
         "}";
 
     send_debug_routine();
-    EXPECT_EQ(message_body, expected_message);
+    // Keep checking the entire event, including a positive source line, when the implementation moves.
+    const regex issuing_line(R"("issuingLine": [1-9][0-9]*,)");
+    EXPECT_EQ(regex_replace(message_body, issuing_line, "\"issuingLine\": <source-line>,"), expected_message);
 
     setConfiguration<bool>(false, string("Debug I/S"), string("Enable bulk of debugs"));
 

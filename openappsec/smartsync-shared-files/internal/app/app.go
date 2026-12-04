@@ -84,7 +84,7 @@ func (a *App) Start() error {
 		return errors.Wrap(err, "Failed to initialize tracer")
 	}
 
-	a.healthInit()
+	a.health.AddReadinessChecker(a.conf)
 
 	signalChan := make(chan os.Signal, 1)
 	signal.Notify(signalChan, os.Interrupt)
@@ -127,12 +127,6 @@ func (a *App) Stop(ctx context.Context) error {
 		return nil
 	}
 	return errors.Errorf("Failed to stop service. errors: %v", errorsArr)
-}
-
-func (a *App) healthInit() {
-	// add readiness checks for all external services that supposed to implement AddReadinessChecker
-	// for example: a.health.AddReadinessChecker(a.dbRepo)
-	return
 }
 
 func (a *App) loggerInit() error {

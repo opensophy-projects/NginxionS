@@ -388,7 +388,7 @@ func (sa *StandAlone) processStats(
 						currentAttributes.TrustedSourcesPolicy,
 					)
 					if err != nil {
-						err = errors.Wrap(err, "failed to report new trusted sources count for asset")
+						log.WithContext(ctxPerTenenat).Warnf("Failed to report trusted sources for asset %s: %v", asset, err)
 					}
 				}
 			}
@@ -416,7 +416,7 @@ func (sa *StandAlone) processStats(
 			}
 			elapsedTime := time.Now().Sub(time.Unix(data.StartupTime, 0))
 			elapsedTimeHours := elapsedTime.Hours()
-			readiness := tempStats.Readiness
+			var readiness int
 			if tempStats.Readiness == readinessNoData &&
 				elapsedTimeHours > readinessKindergartenTimeThreshold &&
 				data.TotalRequests > readinessKindergartenRequestsThreshold {
@@ -461,7 +461,7 @@ func (sa *StandAlone) processStats(
 						currentAttributes.TrustedSourcesPolicy,
 					)
 					if err != nil {
-						err = errors.Wrap(err, "failed to report new trusted sources count for asset")
+						log.WithContext(ctxPerTenenat).Warnf("Failed to report trusted sources for asset %s: %v", asset, err)
 					}
 				}
 			}

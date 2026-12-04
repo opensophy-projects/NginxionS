@@ -451,7 +451,7 @@ func (t *Tuning) UpdatePolicy(ctx context.Context, msg models.PolicyMessageData)
 			asset,
 		)
 		if err != nil {
-			err = errors.Wrap(err, "failed to report new trusted sources count for asset")
+			return errors.Wrap(err, "failed to report new trusted sources count for asset")
 		}
 		decisions, err := t.s3.GetDecisions(ctx, asset.TenantID, asset.AssetID)
 		if err != nil && !errors.IsClass(err, errors.ClassNotFound) {

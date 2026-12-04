@@ -253,7 +253,7 @@ func (c *Consumer) Consume(ctx context.Context) (body []byte, headers map[string
 	}
 
 	// if spanContext is nil the span will be created as root span and not as 'followFrom'
-	span, ctx := opentracing.StartSpanFromContextWithTracer(ctx, tracer.GlobalTracer(), kafkaOpName, opentracing.FollowsFrom(spanContext))
+	span, _ := opentracing.StartSpanFromContextWithTracer(ctx, tracer.GlobalTracer(), kafkaOpName, opentracing.FollowsFrom(spanContext))
 	if sc, ok := span.Context().(jaeger.SpanContext); ok {
 		span.SetTag("span.id", sc.SpanID().String())
 		span.SetTag("trace.id", sc.TraceID().String())
