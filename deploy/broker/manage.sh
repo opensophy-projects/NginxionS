@@ -7,9 +7,11 @@ project=${2:-nginxions}
 dir="/usr/local/lib/nginxions-broker/$project"
 unit="nginxions-broker-$project"
 units=/etc/systemd/system
-rpc="/run/nginxions-broker/$project"
+state="/run/nginxions-broker/$project"
+volume="${project}_broker-rpc"
+rpc="$dir/v/rpc.sock"
 src=$(cd -- "$(dirname -- "$0")" && pwd -P)
-check() { curl --fail --silent --show-error --max-time 8 --unix-socket "$rpc/engine.sock" http://localhost/healthz >/dev/null; }
+check() { curl --fail --silent --show-error --max-time 8 --unix-socket "$rpc" http://localhost/healthz >/dev/null; }
 # Integration suites use a per-project broker installed on their disposable GitHub runner.
 if [[ $action == prepare ]]; then
   if [[ ${GITHUB_ACTIONS:-} == true ]]; then
@@ -35,6 +37,20 @@ case "$action" in
       install -d -m 0755 "$dir"
       touch "$dir/.managed"
     fi
+    # An external Docker volume survives Compose down and holds only the restricted socket.
+    # Refuse pre-existing bind-backed volumes and volumes belonging to another installation.
+    docker volume create --driver local --label "nginxions.broker.project=$project" "$volume" >/dev/null
+    identity=$(docker volume inspect -f '{{.Driver}}:{{len .Options}}:{{index .Labels "nginxions.broker.project"}}' "$volume")
+    [[ $identity == "local:0:$project" ]] || { echo "Unmanaged broker volume: $volume" >&2; exit 1; }
+    mountpoint=$(docker volume inspect -f '{{.Mountpoint}}' "$volume")
+    [[ $mountpoint == /* && -d $mountpoint ]] || exit 1
+    # systemd needs the volume filesystem before binding, also with a separate Docker data-root.
+    mount_unit_path=$(/usr/bin/python3 -Ic 'import json, sys; print(json.dumps(sys.argv[1], ensure_ascii=False).replace("%", "%%"))' "$mountpoint")
+    # Use a short socket pathname even when Docker's data-root has a long name.
+    ln -sfnT -- "$mountpoint" "$dir/v"
+    if [[ -f "$units/$unit.socket" ]] && ! grep -Fxq "ListenStream=$rpc" "$units/$unit.socket"; then
+      systemctl stop "$unit.socket"
+    fi
     tmp=$(mktemp "$dir/.broker.XXXXXXXX")
     trap 'rm -f -- "$tmp"' EXIT
     install -m 0644 "$src/broker.py" "$tmp"
@@ -43,9 +59,10 @@ case "$action" in
 [Unit]
 Description=NginxionS restricted control socket for $project
 Before=docker.service
+RequiresMountsFor=$mount_unit_path
 
 [Socket]
-ListenStream=$rpc/engine.sock
+ListenStream=$rpc
 SocketMode=0600
 DirectoryMode=0700
 Accept=yes
@@ -73,7 +90,9 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-ReadWritePaths=$rpc
+RuntimeDirectory=nginxions-broker/$project
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
 UMask=0077
 RuntimeMaxSec=45
 MemoryMax=160M
@@ -87,9 +106,13 @@ EOF
     [[ -f "$dir/.managed" ]] || exit 0
     systemctl disable --now "$unit.socket"
     systemctl stop "$unit@*.service"
-    rm -f -- "$units/$unit.socket" "$units/$unit@.service" "$dir/broker.py" "$dir/.managed" "$rpc"/limit-*
+    if [[ -L "$dir/v" ]]; then
+      docker volume rm "$volume" >/dev/null
+      rm -- "$dir/v"
+    fi
+    rm -f -- "$units/$unit.socket" "$units/$unit@.service" "$dir/broker.py" "$dir/.managed" "$state"/limit-*
     rmdir -- "$dir"
-    if [[ -d "$rpc" ]]; then rmdir -- "$rpc"; fi
+    if [[ -d "$state" ]]; then rmdir -- "$state"; fi
     systemctl daemon-reload
     ;;
   *) exit 2 ;;

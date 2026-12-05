@@ -302,7 +302,11 @@ jobs:
             --report-formats json,sarif
           # KICS repeats CWE entries in the taxonomies of its SARIF, which code scanning rejects
           sudo chown -R "$(id -u)" out
-          jq '(.runs[].taxonomies[]?.taxa) |= unique' out/kics/results.sarif > out/kics/results.tmp
+          # Report locations relative to the checkout so GitHub can display the affected source.
+          jq '(.runs[].taxonomies[]?.taxa) |= unique |
+            walk(if type == "object" and (.uri? | type) == "string"
+                 then .uri |= sub("^(?:\\.\\./)+src/"; "") else . end)' \
+            out/kics/results.sarif > out/kics/results.tmp
           mv out/kics/results.tmp out/kics/results.sarif
       # accepted risks and findings suppressed in the source stay in out/ (the report), not in code scanning
       - name: leave out accepted risks
