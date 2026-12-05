@@ -31,6 +31,13 @@ export function pageFiles(id) {
 
 export async function readPage(id) {
 	const { file, original, bouncer } = pageFiles(id);
+	let variables;
+	if (errors.includes(id)) {
+		const labels = JSON.parse(await readFile(join(stock, "nginxions-error-texts.json"), "utf8"))[id];
+		const code = id === "4xx" ? "418" : id === "5xx" ? "501" : id;
+		const [en_title, en_text, ru_title, ru_text] = labels;
+		variables = { code, title: code + " · " + en_title, en_title, en_text, ru_title, ru_text };
+	}
 	let fallback;
 	if (original) fallback = await readFile(original, "utf8");
 	else {
@@ -40,10 +47,10 @@ export async function readPage(id) {
 	}
 	try {
 		const html = await readFile(file, "utf8");
-		return { html, custom: !bouncer || html !== fallback };
+		return { html, variables, custom: !bouncer || html !== fallback };
 	} catch (err) {
 		if (err.code !== "ENOENT") throw err;
-		return { html: fallback, custom: false };
+		return { html: fallback, variables, custom: false };
 	}
 }
 

@@ -6,6 +6,7 @@ import { showError, showSuccess } from "src/notifications";
 import DefaultSite from "src/pages/Settings/DefaultSite";
 import { getResponsePage, getResponsePages, putResponsePage, type ResponsePage } from "../../api";
 import { useCan } from "../../rbac/hooks";
+import PagePreview from "../../components/PagePreview";
 
 function Editor({ id, page, manage }: { id: string; page: ResponsePage; manage: boolean }) {
 	const [html, setHtml] = useState(page.html);
@@ -62,6 +63,7 @@ function Editor({ id, page, manage }: { id: string; page: ResponsePage; manage: 
 					</button>
 				</div>
 			)}
+			<PagePreview html={html} variables={page.variables} />
 		</fieldset>
 	);
 }

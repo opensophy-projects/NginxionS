@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import CodeEditor from "@uiw/react-textarea-code-editor";
 import { Field, Form, Formik } from "formik";
 import { type ReactNode, useState } from "react";
@@ -6,7 +7,30 @@ import { Button, Loading } from "src/components";
 import { useSetSetting, useSetting } from "src/hooks";
 import { intl, T } from "src/locale";
 import { validateString } from "src/modules/Validations";
+import { getResponsePage } from "src/nginxions/api";
+import PagePreview from "src/nginxions/components/PagePreview";
 import { showObjectSuccess } from "src/notifications";
+
+function DefaultPreview({ mode, html, redirect }: { mode: string; html: string; redirect: string }) {
+	const id = mode === "404" ? "dead" : "welcome";
+	const visual = mode === "404" || mode === "congratulations";
+	const page = useQuery({ queryKey: ["response-page", id], queryFn: () => getResponsePage(id), enabled: visual });
+	if (mode === "html") return <PagePreview html={html} />;
+	if (visual)
+		return page.data ? (
+			<PagePreview html={page.data.html} />
+		) : page.error ? (
+			<Alert variant="danger">{page.error.message}</Alert>
+		) : (
+			<Loading noLogo />
+		);
+	return (
+		<p className="mt-3">
+			<T id="nginxions.block-page.preview" /> ·{" "}
+			{mode === "redirect" ? `302 → ${redirect}` : <T id="settings.default-site.444" />}
+		</p>
+	);
+}
 
 export default function DefaultSite() {
 	const { data, isLoading, error } = useSetting("default-site");
@@ -248,6 +272,7 @@ export default function DefaultSite() {
 							</Field>
 						)}
 					</div>
+					<DefaultPreview mode={values.value} html={values.html} redirect={values.redirect} />
 					<div className="card-footer bg-transparent mt-auto">
 						<div className="btn-list justify-content-end">
 							<Button

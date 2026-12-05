@@ -892,6 +892,7 @@ export const holdNodePackage = (id: number, version: string | null): Promise<Clu
 	api.put({ url: `/nginxions/nodes/${id}/packages`, data: { version } });
 
 export interface ResponsePage {
+	variables?: Record<string, string>;
 	html: string;
 	custom: boolean;
 }
