@@ -38,22 +38,13 @@ test "$status" = 403
 echo "Read inventory, inspect and logs using the installed backend client; reload CrowdSec"
 docker exec -i "$panel" node --input-type=module - <<'JS'
 import assert from "node:assert/strict";
-import { setTimeout as delay } from "node:timers/promises";
 import control from "/app/nginxions/control/client.js";
 const services = await control.listServices();
 assert.deepEqual(services.map(row => row.service).sort(), ["clamav", "crowdsec", "nginxions", "openappsec", "postgres"]);
 assert.equal((await control.getService("postgres")).health, "healthy");
 const logs = await control.getLogs("postgres", { tail: 5 });
 assert.ok(logs.some(row => row.line.length > 0));
-// Startup can already have used the broker's ten-second CrowdSec cooldown.
-const reload = () => control.reloadService("crowdsec");
-const result = await reload().catch(async (err) => {
-  if (!/Docker API POST \/containers\/[a-f0-9]+\/kill: 429\b/.test(err.message)) throw err;
-  console.log("CrowdSec reload rate-limited; retrying once after the broker cooldown");
-  await delay(10_000);
-  return reload();
-});
-assert.deepEqual(result, { service: "crowdsec", reloaded: true });
+assert.deepEqual(await control.reloadService("crowdsec"), { service: "crowdsec", reloaded: true });
 JS
 
 echo "Stop the broker, verify the panel still serves HTTP, then restore control without recreating the panel"

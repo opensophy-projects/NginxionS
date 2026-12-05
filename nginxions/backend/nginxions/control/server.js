@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { timingSafeEqual } from "node:crypto";
-import { takeCoverage } from "node:v8";
 // NginxionS control plane (nginxions-control): the only way the NginxionS backend reaches the Docker API.
 //
 // Production control has no network and reaches the project-scoped host broker over a private Unix socket.
@@ -15,6 +14,8 @@ import { takeCoverage } from "node:v8";
 import { lstatSync, readFileSync, unlinkSync } from "node:fs";
 import http from "node:http";
 import { hostname } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+import { takeCoverage } from "node:v8";
 import {
 	LearningError,
 	listLearning,
@@ -117,6 +118,18 @@ const docker = (method, path, maxBytes = MAX_DOCKER_RESPONSE_BYTES) =>
 		req.on("error", (err) => reject(new HttpError(502, `Docker API unreachable: ${err.code || err.message}`)));
 		req.end();
 	});
+
+// The host broker declines the command before forwarding it when its per-service cooldown is active.
+// Retry only that explicit refusal. A timeout or disconnect can follow a successful Docker operation.
+const dockerCommand = async (path) => {
+	try {
+		return await docker("POST", path);
+	} catch (err) {
+		if (err.dockerStatus !== 429) throw err;
+		await delay(10_000);
+		return docker("POST", path);
+	}
+};
 
 // The compose project is taken from this container's own labels, so several NginxionS stacks on one
 // host never see each other's containers.
@@ -299,13 +312,13 @@ const healthyAgain = async (id, since, timeoutMs = HEALTHY_TIMEOUT_MS) => {
  */
 const restartWithDependents = async (container, entry) => {
 	const since = Date.now() - 1000;
-	await docker("POST", `/containers/${container.id}/restart?t=10`);
+	await dockerCommand(`/containers/${container.id}/restart?t=10`);
 	const dependents = (await listManaged()).filter((c) => c.networkMode === `container:${container.id}`);
 	if (dependents.length && !(await healthyAgain(container.id, since))) {
 		audit({ ...entry, result: "slow to become healthy", service: container.service });
 	}
 	for (const dependent of dependents) {
-		await docker("POST", `/containers/${dependent.id}/restart?t=10`);
+		await dockerCommand(`/containers/${dependent.id}/restart?t=10`);
 		audit({ ...entry, result: "restarted dependent", dependent: dependent.service });
 	}
 };
@@ -403,7 +416,7 @@ const server = http.createServer(async (req, res) => {
 				if (!RELOADABLE.includes(container.service)) {
 					throw new HttpError(400, `${service} cannot be reloaded`);
 				}
-				await docker("POST", `/containers/${container.id}/kill?signal=SIGHUP`);
+				await dockerCommand(`/containers/${container.id}/kill?signal=SIGHUP`);
 				result = { service, reloaded: true };
 			} else if (req.method === "POST" && action === "restart") {
 				const container = await findService(service);
@@ -463,7 +476,7 @@ if (RPC_SOCKET) {
 }
 
 const inspectContainer = async (id) => (await docker("GET", `/containers/${id}/json`)).json();
-const restartContainer = (id) => docker("POST", `/containers/${id}/restart?t=10`);
+const restartContainer = (id) => dockerCommand(`/containers/${id}/restart?t=10`);
 
 const WATCHDOG_MS = 30 * 1000;
 const repairAll = () => repairNamespaces(listManaged, inspectContainer, restartContainer);
