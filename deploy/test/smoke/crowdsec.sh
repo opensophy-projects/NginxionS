@@ -164,7 +164,15 @@ EOF
     "webAttacks": {"overrideMode": "inherited", "minimumConfidence": "high"}, "schemaValidation": {"overrideMode": "prevent",
     "enforcementLevel": "fullSchema", "files": ["smoke-api.yaml"]}}}' | new_id)
   [ -n "$api" ] || fail "the practice with Schema Validation was not created"
+  schema_since=$(date +%s)
   host_objects "{\"threatPreventionPractices\": [$api]}"
+  # Policy updates are queued. LAPI health alone does not mean AppSec has loaded this schema.
+  for i in $(seq 1 60); do
+    logs=$($CURL "$ADMIN/api/nginxions/services/crowdsec/logs?since=$schema_since&tail=1000") || fail "could not read CrowdSec schema readiness"
+    case "$logs" in *"loaded schema for ref nginxions-smoke-api.yaml"*) break ;; esac
+    [ "$i" = 60 ] && fail "CrowdSec did not load smoke-api.yaml after the host policy changed"
+    sleep 2
+  done
   wait_page '/smoke-api/items?id=abc' 403 "a request against the OpenAPI file (id is not an integer)"
   wait_page '/smoke-api/items?id=7' 200 "a request that matches the OpenAPI file"
   [ "$(page /smoke-api/other)" = 403 ] || fail "a route that is not in the OpenAPI file passes with fullSchema"

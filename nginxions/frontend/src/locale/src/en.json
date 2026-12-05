@@ -1047,7 +1047,7 @@
 		"defaultMessage": "{total, plural, one {# entry} other {# entries}}"
 	},
 	"nginxions.block-page": {
-		"defaultMessage": "Block page"
+		"defaultMessage": "Response pages"
 	},
 	"nginxions.block-page.accent": {
 		"defaultMessage": "Colour"
@@ -1059,7 +1059,7 @@
 		"defaultMessage": "For example: write to security@example.com"
 	},
 	"nginxions.block-page.description": {
-		"defaultMessage": "What a visitor sees when a request is refused: by open-appsec, by the CrowdSec bouncer or by an access list. It replaces the page of the agent with the text of the vendor of the agent."
+		"defaultMessage": "Choose a response to edit its HTML. The default site controls what visitors see on an unknown domain."
 	},
 	"nginxions.block-page.details": {
 		"defaultMessage": "Show the request ID, IP, host and time (for a request to the administrator)"
@@ -1086,7 +1086,7 @@
 		"defaultMessage": "The block page is saved"
 	},
 	"nginxions.block-page.settings": {
-		"defaultMessage": "Page"
+		"defaultMessage": "403 page builder"
 	},
 	"nginxions.block-page.text": {
 		"defaultMessage": "Text"
@@ -9418,5 +9418,83 @@
 	},
 	"waf_learning": {
 		"defaultMessage": "Learning"
+	},
+	"nginxions.pages.choose": {
+		"defaultMessage": "Page"
+	},
+	"nginxions.pages.stock": {
+		"defaultMessage": "Built-in HTML"
+	},
+	"nginxions.pages.restore": {
+		"defaultMessage": "Restore built-in page"
+	},
+	"nginxions.pages.open-default": {
+		"defaultMessage": "Open the default site in Response pages"
+	},
+	"nginxions.pages.403-hint": {
+		"defaultMessage": "Enable the block page below to use this template. A custom template takes precedence over its appearance settings."
+	},
+	"nginxions.pages.captcha-hint": {
+		"defaultMessage": "Keep the CAPTCHA provider placeholders, form and submit callback."
+	},
+	"nginxions.pages.kind.400": {
+		"defaultMessage": "400 · Bad request"
+	},
+	"nginxions.pages.kind.401": {
+		"defaultMessage": "401 · Sign-in required"
+	},
+	"nginxions.pages.kind.404": {
+		"defaultMessage": "404 · Page not found"
+	},
+	"nginxions.pages.kind.405": {
+		"defaultMessage": "405 · Method not allowed"
+	},
+	"nginxions.pages.kind.408": {
+		"defaultMessage": "408 · Request timeout"
+	},
+	"nginxions.pages.kind.413": {
+		"defaultMessage": "413 · Request too large"
+	},
+	"nginxions.pages.kind.414": {
+		"defaultMessage": "414 · Address too long"
+	},
+	"nginxions.pages.kind.429": {
+		"defaultMessage": "429 · Too many requests"
+	},
+	"nginxions.pages.kind.500": {
+		"defaultMessage": "500 · Server error"
+	},
+	"nginxions.pages.kind.502": {
+		"defaultMessage": "502 · Bad gateway"
+	},
+	"nginxions.pages.kind.503": {
+		"defaultMessage": "503 · Service unavailable"
+	},
+	"nginxions.pages.kind.504": {
+		"defaultMessage": "504 · Gateway timeout"
+	},
+	"nginxions.pages.kind.4xx": {
+		"defaultMessage": "4xx · Other client errors"
+	},
+	"nginxions.pages.kind.5xx": {
+		"defaultMessage": "5xx · Other server errors"
+	},
+	"nginxions.pages.kind.403": {
+		"defaultMessage": "403 · Access blocked"
+	},
+	"nginxions.pages.kind.dead": {
+		"defaultMessage": "404 host"
+	},
+	"nginxions.pages.kind.mtls": {
+		"defaultMessage": "mTLS denial"
+	},
+	"nginxions.pages.kind.ban": {
+		"defaultMessage": "CrowdSec ban"
+	},
+	"nginxions.pages.kind.captcha": {
+		"defaultMessage": "CrowdSec CAPTCHA"
+	},
+	"nginxions.pages.kind.welcome": {
+		"defaultMessage": "Welcome page"
 	}
 }
