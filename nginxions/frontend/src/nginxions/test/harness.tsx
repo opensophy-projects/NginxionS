@@ -98,6 +98,8 @@ const ROUTES: [RegExp, unknown][] = [
 	[/\/nginxions\/crowdsec$/, f.crowdsecOverview],
 	[/\/nginxions\/waf\/files$/, f.wafFiles],
 	[/\/nginxions\/waf\/policy\/custom$/, f.wafCustomPolicy],
+	[/\/nginxions\/response-pages$/, ["403", "502"]],
+	[/\/nginxions\/response-pages\/(403|502)$/, { html: "<main>403</main>", custom: false }],
 	[/\/nginxions\/block-page$/, f.blockPage],
 	[/\/nginxions\/mtls\/[a-z_]+\/\d+$/, f.mtlsHost],
 	[/\/nginxions\/learning\/snapshots$/, f.snapshots],

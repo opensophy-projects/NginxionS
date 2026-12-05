@@ -7,7 +7,11 @@ test("each named page has a shipped template or the generated 403; clients canno
 	for (const id of pageIds) {
 		const { original } = pageFiles(id);
 		if (id === "403") assert.equal(original, null);
-		else assert.match(await readFile(new URL("../../rootfs" + original, import.meta.url), "utf8"), /<!doctype html>/i);
+		else
+			assert.match(
+				await readFile(new URL("../../rootfs" + original, import.meta.url), "utf8"),
+				/<!doctype html>/i,
+			);
 	}
 	for (const id of ["../default", "499", "444", "__proto__"]) assert.throws(() => pageFiles(id));
 });

@@ -39,7 +39,8 @@ for svc in smartsync-shared-files smartsync-tuning smartsync; do
       go vet -composites=false ./...
       if [ -n "$COVER" ]; then
         # -coverpkg: code run by the tests of another package (a handler test runs the service) counts too
-        go test -coverpkg=./... -coverprofile=/tmp/cover.out ./...
+        # Serialize coverage builds: concurrent first invocations of covdata can hit ETXTBSY in Docker.
+        go test -p 1 -coverpkg=./... -coverprofile=/tmp/cover.out ./...
         go tool cover -func=/tmp/cover.out > "$COVER/coverage-go-$SVC.txt"
         tail -n 1 "$COVER/coverage-go-$SVC.txt"
       else

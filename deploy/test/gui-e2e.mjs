@@ -1205,8 +1205,10 @@ const scenarios = [
 			const unknown = "gui-nobody.local";
 			const choose = async (value) => {
 				await go("/settings");
-				await page.locator(`input[name='value'][value='${value}']`).check({ force: true });
-				await page.getByRole("button", { name: "Save", exact: true }).click();
+				await page.locator('a[href="/agents/block-page?page=default"]').click();
+				const form = page.locator("form").filter({ has: page.locator("input[name=value]") });
+				await form.locator(`input[name='value'][value='${value}']`).check({ force: true });
+				await form.getByRole("button", { name: "Save", exact: true }).click();
 				await page.waitForTimeout(800);
 				const err = await shownError();
 				if (err) throw new Error(`default site ${value}: ${err}`);
@@ -1232,7 +1234,7 @@ const scenarios = [
 			blockPageBefore = (await api("GET", "/nginxions/block-page/code").catch(() => ({}))).content;
 			await go("/agents/block-page");
 			await page.locator("#bp-title").fill(title);
-			await page.getByRole("button", { name: "Save", exact: true }).click();
+			await page.locator("fieldset").filter({ has: page.locator("#bp-title") }).getByRole("button", { name: "Save", exact: true }).click();
 			await page.waitForTimeout(800);
 			const err = await shownError();
 			if (err) throw new Error(`block page: ${err}`);
