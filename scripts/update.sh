@@ -56,6 +56,7 @@ if [[ -f "$install_dir/.update-failed" && $(<"$install_dir/.update-failed") = "$
   fail "$next was already attempted. See journalctl -u nginxions-update.service before retrying."
 fi
 
+bash "$install_dir/deploy/broker/manage.sh" check nginxions || fail "Host broker unavailable; keeping current deployment."
 resolved=$(NGINXIONS_VERSION="$next" "${compose[@]}" config --images)
 for image in nginxions nginxions-openappsec; do
   grep -Fxq -- "$registry/$image:$next" <<< "$resolved" || fail "Compose does not use the expected project images."

@@ -30,6 +30,7 @@ rm -rf "$NGINXIONS_FEATURES_DIR" "$work/dump-stock" "$work/dump-new"
 mkdir -p "$NGINXIONS_FEATURES_DIR" "$work/dump-stock"
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-train}"
+bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.training.yaml)
 ADMIN="https://127.0.0.1:${NGINXIONS_ADMIN_PORT:-81}"
 SITE="http://127.0.0.1:${NGINXIONS_HTTP_PORT:-80}"

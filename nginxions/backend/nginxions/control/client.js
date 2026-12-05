@@ -54,7 +54,9 @@ const call = async (method, path, actor, body) => {
 	let text;
 	try {
 		const options = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
-		const signal = AbortSignal.timeout(TIMEOUT_MS);
+		// Allow the broker cooldown before a synchronous service command reaches Docker.
+		const serviceCommand = method === "POST" && path.startsWith("/v1/services/");
+		const signal = AbortSignal.timeout(serviceCommand ? TIMEOUT_MS + 10_000 : TIMEOUT_MS);
 		response = RPC_SOCKET
 			? await socketResponse(path, { ...options, signal })
 			: await fetch(`${CONTROL_URL}${path}`, { ...options, signal });

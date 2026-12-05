@@ -10,7 +10,7 @@
 # Settings below are bootstrap parameters only; see docs/ENV-INVENTORY.md.
 #
 # Containers: nginxions (nginx, the panel, the backend), openappsec (the WAF agent and its learning services),
-# control (nginxions-control: the only one with the Docker socket), crowdsec, clamav (File Security of the WAF policy),
+# control (nginxions-control: restricted per-project host broker), crowdsec, clamav (File Security of the WAF policy),
 # postgres; nginxions-init runs once at start. nginxions and openappsec are built by the
 # NginxionS project (${NGINXIONS_REGISTRY}/nginxions, /nginxions-openappsec), CrowdSec and Postgres are the official images.
 # Versions are pinned in deploy/.env (read automatically by compose).
@@ -155,11 +155,7 @@ services:
       internal:
         aliases: [nginxions]
 
-  # nginxions-control (nginxions/backend/nginxions/control): the Docker API of the GUI, the only container with the
-  # Docker socket. A container of its own (the image of the agent, which carries its code and Node.js), so that a flaw
-  # in nginx or in the agent, which take the traffic of the internet, does not reach the socket: other processes, other
-  # files, the token only here and in nginxions. Only list, logs, restart and reload of this stack's nginxions.managed
-  # containers. Docker runs control without a network; its Unix socket is shared only with the backend.
+  # Only the host broker has access to Docker Engine. Each project has its own broker socket.
   control:
     # no limit by default; NGINXIONS_MEM_CONTROL / NGINXIONS_PIDS_CONTROL in deploy/.env set one (e.g. 2g / 1024)
     mem_limit: ${NGINXIONS_MEM_CONTROL:-0}
@@ -171,7 +167,7 @@ services:
     command: []
     read_only: true
     network_mode: none
-    # root on the Docker socket of root and on the files of the agent: no capability is needed
+    # root on the private broker socket and on the files of the agent: no capability is needed
     cap_drop:
       - ALL
     security_opt:
@@ -189,13 +185,14 @@ services:
         condition: service_completed_successfully
     environment:
       TZ: ${TZ:-UTC}
+      NGINXIONS_DOCKER_SOCKET: /run/nginxions-broker/engine.sock
       NGINXIONS_CONTROL_TOKEN_FILE: /run/secrets/control/control_token
       NGINXIONS_CONTROL_RPC_SOCKET: /run/nginxions-control/control.sock
     volumes:
-      # Read-only protects the socket file, while Docker API commands still reach the daemon.
+      # Mount the directory so socket activation survives a broker restart.
       - type: bind
-        source: /var/run/docker.sock
-        target: /var/run/docker.sock
+        source: /run/nginxions-broker/${COMPOSE_PROJECT_NAME:-nginxions}
+        target: /run/nginxions-broker
         read_only: true
         bind:
           create_host_path: false

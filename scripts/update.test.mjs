@@ -21,6 +21,8 @@ function fixtureFingerprint(deploy) {
 		"init/postgres-init.sh",
 		"seccomp/nginxions.json",
 		"clamav/nginxions-clamav.sh",
+		"broker/manage.sh",
+		"broker/broker.py",
 	];
 	const checksums = files.map((file) => `${sha256(readFileSync(join(deploy, file)))}  ${file}`);
 	const versions = readFileSync(join(deploy, ".env"), "utf8")
@@ -37,6 +39,7 @@ function fixture(t, { consent = "true", release = "V1.10.0", compatible = true, 
 	const deploy = join(install, "deploy");
 	mkdirSync(install, { mode: 0o700 });
 	cpSync(sourceDeploy, deploy, { recursive: true });
+	writeFileSync(join(deploy, "broker/manage.sh"), '#!/bin/sh\n[ "$1" = check ]\n');
 	const dotenv = join(deploy, ".env");
 	writeFileSync(dotenv, readFileSync(dotenv, "utf8").replace(/^NGINXIONS_VERSION=develop$/m, "NGINXIONS_VERSION=V1.9.0"));
 	for (const [name, content] of Object.entries({ ".nginxions-install": "1\n", ".docker-id": "test\n", ".images": "" })) {

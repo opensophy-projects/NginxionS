@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
 	closeSync,
+	cpSync,
 	existsSync,
 	fstatSync,
 	ftruncateSync,
@@ -32,6 +33,12 @@ function fixture(t) {
 	const root = mkdtempSync(join(tmpdir(), "nginxions-installer-"));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const target = join(root, "installation with spaces");
+	// Run the installer's normal host-broker handoff against a fixture, without changing the test host.
+	const checkout = join(root, "checkout");
+	cpSync(fileURLToPath(new URL("../deploy", import.meta.url)), join(checkout, "deploy"), { recursive: true });
+	mkdirSync(join(checkout, "scripts"));
+	for (const name of ["install", "uninstall", "install-lib"]) cpSync(script(name), join(checkout, "scripts", name + ".sh"));
+	writeFileSync(join(checkout, "deploy/broker/manage.sh"), '#!/bin/sh\nprintf "%s\n" "$*" >> "$TEST_BROKER"\n');
 	const calls = join(root, "calls");
 	const images = join(root, "images.json");
 	const apt = join(root, "apt.log");
@@ -121,6 +128,7 @@ fi
 		...process.env,
 		PATH: [root, process.env.PATH].join(delimiter),
 		TEST_APT: apt,
+		TEST_BROKER: join(root, "broker.log"),
 		TEST_CALLS: calls,
 		TEST_IMAGES: images,
 		DOCKER_HOST: "",
@@ -141,7 +149,7 @@ fi
 		setImages: (value) => writeFileSync(images, JSON.stringify(value)),
 		apt: () => (existsSync(apt) ? readFileSync(apt, "utf8") : ""),
 		install: (overrides) =>
-			run([script("install"), "--dir", target], overrides),
+			run([join(checkout, "scripts/install.sh"), "--dir", target], overrides),
 		uninstall: (overrides, directory = target) =>
 			run([script("uninstall"), "--dir", directory], overrides),
 		packages: (action, overrides) =>
@@ -166,6 +174,7 @@ function ok(result) {
 test("installer preserves settings and downloads each missing image once", (t) => {
 	const f = fixture(t);
 	ok(f.install());
+	assert.equal(readFileSync(join(f.root, "broker.log"), "utf8").trim(), "install nginxions");
 	const envFile = join(f.target, "deploy", ".env");
 	assert.equal(statSync(f.target).mode & 0o777, 0o700);
 	for (const file of [

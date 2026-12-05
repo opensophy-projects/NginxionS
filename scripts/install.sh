@@ -133,6 +133,25 @@ while IFS= read -r image; do
   fi
 done <<< "$images"
 
+# Upgrade only the known stock manifest. Never replace a locally edited Compose deployment.
+source_deploy=$scripts_dir/../deploy
+if ! grep -q 'source: /run/nginxions-broker/' "$install_dir/deploy/compose.yaml"; then
+  old_sum=$(sha256sum < "$install_dir/deploy/compose.yaml")
+  [[ ${old_sum%% *} == 520968b950379191e0658e3e15aef828d6f89cf34446cbdd46478a0cb538c7a4 ]] \
+    || fail "Custom or older Compose deployment: migrate the control socket using docs/OFFLINE.md before updating."
+fi
+mkdir -p "$install_dir/deploy/broker"
+install -m 0700 "$source_deploy/broker/manage.sh" "$install_dir/deploy/broker/manage.sh"
+install -m 0600 "$source_deploy/broker/broker.py" "$install_dir/deploy/broker/broker.py"
+bash "$install_dir/deploy/broker/manage.sh" install nginxions
+touch "$install_dir/.host-broker"
+if ! grep -q 'source: /run/nginxions-broker/' "$install_dir/deploy/compose.yaml"; then
+  install -m 0600 "$source_deploy/compose.yaml" "$install_dir/deploy/compose.yaml.next"
+  mv -fT "$install_dir/deploy/compose.yaml.next" "$install_dir/deploy/compose.yaml"
+fi
+install -m 0700 "$scripts_dir/uninstall.sh" "$install_dir/uninstall.sh"
+install -m 0600 "$scripts_dir/install-lib.sh" "$install_dir/install-lib.sh"
+
 if ! "${compose[@]}" up -d --no-build --pull never --wait --wait-timeout 420; then
   "${compose[@]}" ps -a || true
   "${compose[@]}" logs --no-color --tail 30 nginxions-init || true

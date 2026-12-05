@@ -1,12 +1,9 @@
 #!/usr/bin/env node
 import { timingSafeEqual } from "node:crypto";
-import { takeCoverage } from "node:v8";
 // NginxionS control plane (nginxions-control): the only way the NginxionS backend reaches the Docker API.
 //
-// Runs in a container of its own (service "control" of deploy/compose.yaml: the image of the agent with a command of
-// its own), the only one with the Docker socket: neither nginxions nor the agent, which take the traffic of the
-// internet, share its processes or Docker socket. The production deployment uses a Unix socket shared with the
-// backend alone and gives control no network. The API allows only a whitelist:
+// Production control has no network and reaches the project-scoped host broker over a private Unix socket.
+// The backend calls control over a different Unix socket with a token. Both layers restrict the operations:
 //   - only containers of this compose project labelled nginxions.managed=true;
 //   - only these operations: list (state, health, version), restart, read logs, and a reload
 //     (SIGHUP) of the services that reread their configuration on it (RELOADABLE).
@@ -17,6 +14,8 @@ import { takeCoverage } from "node:v8";
 import { lstatSync, readFileSync, unlinkSync } from "node:fs";
 import http from "node:http";
 import { hostname } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+import { takeCoverage } from "node:v8";
 import {
 	LearningError,
 	listLearning,
@@ -29,7 +28,7 @@ import { untarOne } from "./tar.js";
 import { coordinateRestarts, repairNamespaces } from "./watchdog.js";
 
 const RPC_SOCKET = process.env.NGINXIONS_CONTROL_RPC_SOCKET;
-const DOCKER_SOCKET = process.env.NGINXIONS_DOCKER_SOCKET || "/var/run/docker.sock";
+const DOCKER_SOCKET = process.env.NGINXIONS_DOCKER_SOCKET || "/run/nginxions-broker/engine.sock";
 // the service of the agent: its networks are those of nginx, its container holds the policy the agent applies
 const AGENT_SERVICE = process.env.NGINXIONS_AGENT_SERVICE || "openappsec";
 const TOKEN_FILE = process.env.NGINXIONS_CONTROL_TOKEN_FILE || "/run/secrets/control_token";
@@ -119,6 +118,18 @@ const docker = (method, path, maxBytes = MAX_DOCKER_RESPONSE_BYTES) =>
 		req.on("error", (err) => reject(new HttpError(502, `Docker API unreachable: ${err.code || err.message}`)));
 		req.end();
 	});
+
+// The host broker declines the command before forwarding it when its per-service cooldown is active.
+// Retry only that explicit refusal. A timeout or disconnect can follow a successful Docker operation.
+const dockerCommand = async (path) => {
+	try {
+		return await docker("POST", path);
+	} catch (err) {
+		if (err.dockerStatus !== 429) throw err;
+		await delay(10_000);
+		return docker("POST", path);
+	}
+};
 
 // The compose project is taken from this container's own labels, so several NginxionS stacks on one
 // host never see each other's containers.
@@ -301,13 +312,13 @@ const healthyAgain = async (id, since, timeoutMs = HEALTHY_TIMEOUT_MS) => {
  */
 const restartWithDependents = async (container, entry) => {
 	const since = Date.now() - 1000;
-	await docker("POST", `/containers/${container.id}/restart?t=10`);
+	await dockerCommand(`/containers/${container.id}/restart?t=10`);
 	const dependents = (await listManaged()).filter((c) => c.networkMode === `container:${container.id}`);
 	if (dependents.length && !(await healthyAgain(container.id, since))) {
 		audit({ ...entry, result: "slow to become healthy", service: container.service });
 	}
 	for (const dependent of dependents) {
-		await docker("POST", `/containers/${dependent.id}/restart?t=10`);
+		await dockerCommand(`/containers/${dependent.id}/restart?t=10`);
 		audit({ ...entry, result: "restarted dependent", dependent: dependent.service });
 	}
 };
@@ -387,8 +398,9 @@ const server = http.createServer(async (req, res) => {
 		} else if (req.method === "POST" && url.pathname === "/v1/agent/learning/restore") {
 			// a snapshot back in place: staged, then put in place by the next start of the agent (nginxions-entry.sh);
 			// the agent and nginxions are restarted as by a restart of this service (base64: a third more than the files)
-			const files = await stageRestore(await readJson(req, Math.ceil(MAX_SNAPSHOT_BYTES * 1.4) + 65536));
+			const bundle = await readJson(req, Math.ceil(MAX_SNAPSHOT_BYTES * 1.4) + 65536);
 			const container = await findService(AGENT_SERVICE);
+			const files = await stageRestore(bundle);
 			after = () => namespaceRestarts.restart(() => restartWithDependents(container, entry));
 			result = { restored: files, restarting: true };
 		} else if (parts[0] === "v1" && parts[1] === "services" && parts.length >= 3) {
@@ -404,7 +416,7 @@ const server = http.createServer(async (req, res) => {
 				if (!RELOADABLE.includes(container.service)) {
 					throw new HttpError(400, `${service} cannot be reloaded`);
 				}
-				await docker("POST", `/containers/${container.id}/kill?signal=SIGHUP`);
+				await dockerCommand(`/containers/${container.id}/kill?signal=SIGHUP`);
 				result = { service, reloaded: true };
 			} else if (req.method === "POST" && action === "restart") {
 				const container = await findService(service);
@@ -464,7 +476,7 @@ if (RPC_SOCKET) {
 }
 
 const inspectContainer = async (id) => (await docker("GET", `/containers/${id}/json`)).json();
-const restartContainer = (id) => docker("POST", `/containers/${id}/restart?t=10`);
+const restartContainer = (id) => dockerCommand(`/containers/${id}/restart?t=10`);
 
 const WATCHDOG_MS = 30 * 1000;
 const repairAll = () => repairNamespaces(listManaged, inspectContainer, restartContainer);

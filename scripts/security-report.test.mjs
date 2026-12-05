@@ -149,16 +149,16 @@ test("Grype exceptions match only the reviewed advisory, exact Alpine package an
 	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["accepted", "open", "open", "open", "open"]);
 });
 
-test("the runtime exception cannot suppress a Docker socket on another service or a networked control", (t) => {
+test("Docker socket runtime findings stay visible on every service", (t) => {
 	const finding = (container, severity) => ({ rule: "docker-socket", container, severity, title: "Docker socket" });
 	const report = runReport(t, {
 		"runtime.json": [finding("control", "info"), finding("control-copy", "high"), finding("control", "high")],
 	}, { scope: "extended" });
 	assert.equal(report.status, 1, report.stdout);
-	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["blocking", "blocking", "accepted"]);
+	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["blocking", "blocking", "open"]);
 });
 
-test("the IaC exception applies only to the reviewed Compose service and host path", (t) => {
+test("sensitive host mounts remain visible in IaC results", (t) => {
 	const file = (search_key, path) => ({
 		file_name: "deploy/compose.yaml",
 		search_key,
@@ -177,7 +177,7 @@ test("the IaC exception applies only to the reviewed Compose service and host pa
 		}] },
 	}, { scope: "source" });
 	assert.equal(report.status, 0, report.stdout);
-	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["accepted", "open", "open"]);
+	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["open", "open", "open"]);
 });
 
 function pinnedPython(scan) {

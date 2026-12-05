@@ -104,13 +104,18 @@ jobs:
             docker image inspect "$image" > /dev/null
           done <<< "$images"
           rm "$extracted/images.tar.gz"
-      - name: Install and uninstall with the imported images
+      - name: Install, exercise the host broker, and uninstall with the imported images
         if: inputs.ci_image_tag != ''
         run: |
-          installation="$RUNNER_TEMP/nginxions-installed"
-          scripts/install.sh --dir "$installation"
-          printf 'n\n' | "$installation/uninstall.sh" --yes
-          test ! -e "$installation"
+          installation=$(sudo mktemp -d /var/tmp/nginxions-install-test.XXXXXXXX)/installed
+          sudo scripts/install.sh --dir "$installation"
+          bash scripts/test-installed-broker.sh "$installation"
+          printf 'n\n' | sudo "$installation/uninstall.sh" --yes
+          sudo test ! -e "$installation"
+          sudo test ! -e /run/nginxions-broker/nginxions/engine.sock
+          sudo test ! -e /etc/systemd/system/nginxions-broker-nginxions.socket
+          sudo test ! -e /etc/systemd/system/nginxions-broker-nginxions@.service
+          sudo test ! -e /usr/local/lib/nginxions-broker/nginxions
           label="label=com.docker.compose.project=nginxions"
           containers=$(docker ps -aq --filter "$label")
           volumes=$(docker volume ls -q --filter "$label")

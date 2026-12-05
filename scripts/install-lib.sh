@@ -170,7 +170,7 @@ set_deployment_env() {
 deployment_fingerprint() (
   cd -- "$1" || exit 1
   {
-    sha256sum -- compose.yaml init/nginxions-init.sh init/postgres-init.sh seccomp/nginxions.json clamav/nginxions-clamav.sh &&
+    sha256sum -- compose.yaml init/nginxions-init.sh init/postgres-init.sh seccomp/nginxions.json clamav/nginxions-clamav.sh broker/manage.sh broker/broker.py &&
       grep -E '^(CROWDSEC_VERSION|POSTGRES_VERSION|CLAMAV_VERSION)=' .env | sort
   } | sha256sum | cut -d ' ' -f1
 )

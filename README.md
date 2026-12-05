@@ -81,12 +81,14 @@ git clone --depth 1 -b work https://github.com/opensophy-projects/NginxionS.git 
 
 Установщик проверит версии Docker и Compose, предложит установить недостающие компоненты на Debian/Ubuntu с systemd, подготовит `/opt/nginxions` и дождётся готовности сервисов. На других дистрибутивах установите Docker заранее. Перед запуском с sudo можно изучить [исходный код установщика](scripts/install.sh).
 
+На хосте нужны systemd, Python 3 и curl. Управление контейнерами из панели проходит через локальный посредник. [Установка и удаление посредника](docs/OFFLINE.md#управление-docker-с-панели)
+
 ### Вариант 2 — вручную через Docker Compose
 
 Если Docker и Compose уже установлены, выполните одну команду:
 
 ```bash
-git clone --depth 1 -b work https://github.com/opensophy-projects/NginxionS.git nginxions && cd nginxions && docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
+git clone --depth 1 -b work https://github.com/opensophy-projects/NginxionS.git nginxions && cd nginxions && sudo bash deploy/broker/manage.sh install nginxions && docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
 ```
 
 Файл `deploy/.env` уже входит в репозиторий. Пароли сервисов генерируются автоматически. Проверка состояния:
@@ -129,6 +131,7 @@ tar -xf nginxions-linux-amd64.tar -C nginxions-offline
 cd nginxions-offline
 sha256sum -c SHA256SUMS
 docker image load -i images.tar.gz
+sudo bash deploy/broker/manage.sh install nginxions
 docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --no-build --pull never
 docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
@@ -142,7 +145,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 Для ручной установки из каталога клона:
 
 ```bash
-git pull --ff-only && docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
+git pull --ff-only && sudo bash deploy/broker/manage.sh install nginxions && docker compose --env-file deploy/.env -f deploy/compose.yaml up -d --pull always --wait --wait-timeout 420
 ```
 
 Для установки скриптом файлы развёртывания находятся в `/opt/nginxions`, а не в клоне. Для обновления образов с текущими файлами:

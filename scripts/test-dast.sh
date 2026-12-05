@@ -31,6 +31,7 @@ out="$(cd "$OUT" && pwd)"
 chmod 777 "$out"
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-dast}"
+bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.dast.yaml)
 net="${COMPOSE_PROJECT_NAME}_edge"
 

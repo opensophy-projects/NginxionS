@@ -21,6 +21,7 @@ MEM_GROWTH="${SOAK_MEM_GROWTH:-20}"
 P95_MS="${SOAK_P95_MS:-500}"
 CURL_VERSION=$(grep -m1 '^CURL_VERSION=' deploy/.env | cut -d= -f2)
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-soak}"
+bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml)
 net="${COMPOSE_PROJECT_NAME}_edge"
 state="${COMPOSE_PROJECT_NAME}-state"

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { lstat, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,6 +81,7 @@ describe("nginxions-control over HTTP with a fixture Docker socket", () => {
 	let policyArchive;
 	let archiveState = "present";
 	let largeLogs = false;
+	let reloadStatuses = [];
 	let agentStartedAt;
 	let dependentRestarted;
 	const dependent = managed("nginxions", { HostConfig: { NetworkMode: "container:openappsec" } });
@@ -140,7 +141,8 @@ describe("nginxions-control over HTTP with a fixture Docker socket", () => {
 					req.method === "POST" &&
 					["/containers/crowdsec/restart", "/containers/crowdsec/kill"].includes(url.pathname)
 				) {
-					return res.writeHead(204).end();
+					const status = url.pathname.endsWith("/kill") ? reloadStatuses.shift() : undefined;
+					return res.writeHead(status ?? 204).end();
 				}
 				if (url.pathname === "/containers/openappsec/archive") {
 					if (archiveState === "missing") return asJson(res, { message: "no file" }, 404);
@@ -182,9 +184,14 @@ describe("nginxions-control over HTTP with a fixture Docker socket", () => {
 		if (dir) await rm(dir, { recursive: true, force: true });
 	});
 
-	const request = async (route, { authorized = true, method = "GET", body = undefined } = {}) => {
+	const request = async (route, { authorized = true, method = "GET", timeout = 5000, body = undefined } = {}) => {
 		const headers = authorized ? { Authorization: `Bearer ${token}` } : {};
-		const response = await fetch(`${base}${route}`, { headers, method, body, signal: AbortSignal.timeout(5000) });
+		const response = await fetch(`${base}${route}`, {
+			headers,
+			method,
+			body,
+			signal: AbortSignal.timeout(timeout),
+		});
 		return { status: response.status, body: await response.json() };
 	};
 
@@ -295,6 +302,23 @@ describe("nginxions-control over HTTP with a fixture Docker socket", () => {
 		});
 	});
 
+	test("retries a throttled command once and propagates other failures", async () => {
+		const reload = () => request("/v1/services/crowdsec/reload", { method: "POST", timeout: 15000 });
+		for (const [statuses, expected] of [
+			[[429, 204], 202],
+			[[429, 429], 502],
+			[[403], 502],
+		]) {
+			reloadStatuses = [...statuses];
+			const start = operations.length;
+			assert.equal((await reload()).status, expected);
+			assert.equal(
+				operations.slice(start).filter((op) => op.path === "/containers/crowdsec/kill").length,
+				statuses.length,
+			);
+		}
+	});
+
 	test("reads an applied policy, handles startup without a policy and refuses oversized or damaged files", async () => {
 		assert.deepEqual((await request("/v1/agent/policy")).body.policy, { current: "test" });
 		archiveState = "missing";
@@ -334,7 +358,7 @@ describe("nginxions-control over HTTP with a fixture Docker socket", () => {
 				status: 400,
 				body: { error: "no files" },
 			});
-			assert.equal(operations.length, start);
+			assert.ok(operations.slice(start).every(({ method }) => method === "GET"));
 			const restored = '{"values":["restored"]}';
 			const content = Buffer.from(restored).toString("base64");
 			const restart = new Promise((resolve) => {
