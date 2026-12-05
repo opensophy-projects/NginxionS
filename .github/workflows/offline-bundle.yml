@@ -112,7 +112,8 @@ jobs:
           bash scripts/test-installed-broker.sh "$installation"
           printf 'n\n' | sudo "$installation/uninstall.sh" --yes
           sudo test ! -e "$installation"
-          sudo test ! -e /run/nginxions-broker/nginxions/engine.sock
+          broker_volumes=$(docker volume ls -q --filter label=nginxions.broker.project=nginxions)
+          test -z "$broker_volumes"
           sudo test ! -e /etc/systemd/system/nginxions-broker-nginxions.socket
           sudo test ! -e /etc/systemd/system/nginxions-broker-nginxions@.service
           sudo test ! -e /usr/local/lib/nginxions-broker/nginxions

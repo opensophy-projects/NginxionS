@@ -28,7 +28,7 @@ import { untarOne } from "./tar.js";
 import { coordinateRestarts, repairNamespaces } from "./watchdog.js";
 
 const RPC_SOCKET = process.env.NGINXIONS_CONTROL_RPC_SOCKET;
-const DOCKER_SOCKET = process.env.NGINXIONS_DOCKER_SOCKET || "/run/nginxions-broker/engine.sock";
+const DOCKER_SOCKET = process.env.NGINXIONS_DOCKER_SOCKET || "/run/nginxions-broker/rpc.sock";
 // the service of the agent: its networks are those of nginx, its container holds the policy the agent applies
 const AGENT_SERVICE = process.env.NGINXIONS_AGENT_SERVICE || "openappsec";
 const TOKEN_FILE = process.env.NGINXIONS_CONTROL_TOKEN_FILE || "/run/secrets/control_token";

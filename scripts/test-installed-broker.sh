@@ -8,18 +8,19 @@ panel=$("${compose[@]}" ps -q nginxions)
 test -n "$panel"
 test "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$panel")" = "$installation/deploy"
 unit=nginxions-broker-nginxions.socket
-socket=/run/nginxions-broker/nginxions/engine.sock
+volume=nginxions_broker-rpc
+socket=/usr/local/lib/nginxions-broker/nginxions/v/rpc.sock
 systemctl is-active --quiet "$unit"
 
 echo "Check actual mounts, including the completed init container"
 ids=$("${compose[@]}" ps --all -q)
 mapfile -t containers <<< "$ids"
-docker inspect "${containers[@]}" | jq -e --arg dir "${socket%/*}" '
+docker inspect "${containers[@]}" | jq -e --arg volume "$volume" '
   all(.[];
     (.Config.Labels["com.docker.compose.service"] == "control") as $control |
     all(.Mounts[]; (.Source != "/var/run/docker.sock" and .Source != "/run/docker.sock")) and
     ([.Mounts[] | select(.Destination == "/run/nginxions-broker")] |
-     if $control then length == 1 and .[0].Source == $dir and .[0].RW == false else length == 0 end)
+     if $control then length == 1 and .[0].Type == "volume" and .[0].Name == $volume and .[0].RW == false else length == 0 end)
   )' >/dev/null
 
 echo "Check project isolation with a managed service belonging to a different project"
