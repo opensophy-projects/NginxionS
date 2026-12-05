@@ -70,7 +70,7 @@ function M.wanted()
   return own_error()
 end
 
-function M.page()
+function M.page(custom)
   if not template then
     local f = io.open(FILE, "r")
     if not f then return nil end
@@ -79,7 +79,8 @@ function M.page()
   end
   local status = ngx.status
   local t = TEXTS[status] or (status >= 500 and OTHER_5XX or OTHER_4XX)
-  return (template
+  local body = custom(t == OTHER_5XX and "5xx" or t == OTHER_4XX and "4xx" or tostring(status)) or template
+  return (body
     :gsub("{{title}}", escape(status .. " · " .. t[1]))
     :gsub("{{code}}", escape(status))
     :gsub("{{en_title}}", escape(t[1]))

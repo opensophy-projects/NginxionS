@@ -23,6 +23,23 @@ done
 echo "$page" | grep -q 'Сайт не отвечает' || fail "502: no Russian text"
 echo "$page" | grep -q 'nginx</center>' && fail "502: the bare page of nginx"
 
+step "error pages: edit, serve and restore a 502 while preserving its HTTP status"
+page_api="$ADMIN/api/nginxions/response-pages/502"
+$CURL -X PUT -H 'Content-Type: application/json' -d '{"html":"<main>custom {{code}}</main>"}' "$page_api" >/dev/null
+for i in $(seq 1 15); do
+  reply=$(curl -sS --max-time 10 -w ' status=%{http_code}' -H 'Host: dead-upstream.local' "$HTTP/")
+  [ "$reply" = '<main>custom 502</main> status=502' ] && break
+  [ "$i" = 15 ] && fail "custom 502 not served"
+  sleep 1
+done
+$CURL -X PUT -H 'Content-Type: application/json' -d '{"html":null}' "$page_api" | grep -q '"custom": *false' || fail "reset of 502 failed"
+for i in $(seq 1 15); do
+  page=$(curl -sS --max-time 10 -H 'Host: dead-upstream.local' "$HTTP/")
+  echo "$page" | grep -q 'The site does not answer' && break
+  [ "$i" = 15 ] && fail "stock 502 not restored"
+  sleep 1
+done
+
 step "hosts: who changed test.local and when (audit log)"
 $CURL "$ADMIN/api/nginxions/hosts/changes" | tr -d ' \n' | grep -q '"type":"proxy-host","object_id":1,' \
   || fail "no last change of test.local: $($CURL "$ADMIN/api/nginxions/hosts/changes")"

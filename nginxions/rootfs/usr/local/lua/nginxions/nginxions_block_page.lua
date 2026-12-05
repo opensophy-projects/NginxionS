@@ -2,7 +2,20 @@
 -- the settings of Agents → Block page; it is read again when the file changes (checked every 5 s).
 local M = {}
 local FILE = "/data/nginxions/block-page.html"
-local cached, checked, stamp = nil, 0, nil
+local cached, checked = nil, 0
+local overrides = {}
+
+-- Keys come from the response catalog, never from a request path.
+function M.custom(key)
+  local now = ngx.now()
+  local entry = overrides[key]
+  if entry and now - entry.at < 5 then return entry.body end
+  local f = io.open("/data/nginxions/pages/" .. key .. ".html", "r")
+  local body
+  if f then body = f:read("*a"); f:close() end
+  overrides[key] = { at = now, body = body }
+  return body
+end
 
 -- HTML-escaped, and safe as the replacement of gsub (no "%")
 local function escape(s)
@@ -21,13 +34,7 @@ function M.page()
     cached = nil
     return nil
   end
-  local size = f:seek("end")
-  local key = tostring(size)
-  if key ~= stamp or not cached then
-    f:seek("set", 0)
-    cached = f:read("*a")
-    stamp = key
-  end
+  cached = f:read("*a")
   f:close()
   if cached == "" then cached = nil end
   return cached

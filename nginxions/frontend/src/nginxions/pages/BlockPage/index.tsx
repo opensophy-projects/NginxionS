@@ -22,6 +22,7 @@ import { useCan } from "../../rbac/hooks";
 import styles from "../AgentOpenappsec/Agent.module.css";
 import hostStyles from "../Hosts/Hosts.module.css";
 import own from "./BlockPage.module.css";
+import Templates from "./Templates";
 
 const t = (id: string, values?: Record<string, any>) => intl.formatMessage({ id }, values);
 const QUERY = ["nginxions-block-page"];
@@ -240,16 +241,6 @@ function BlockPagePage() {
 		return <Alert variant="danger">{(error as Error)?.message || <T id="nginxions.common.unknown-error" />}</Alert>;
 	return (
 		<div className={hostStyles.page}>
-			<div className={hostStyles.head}>
-				<div>
-					<h1 className={hostStyles.title}>
-						<T id="nginxions.block-page" />
-					</h1>
-					<p className={hostStyles.subtitle}>
-						<T id="nginxions.block-page.description" />
-					</p>
-				</div>
-			</div>
 			<section className={cn("card", styles.pane)}>
 				<div className={styles.paneHead}>
 					<div>
@@ -297,9 +288,25 @@ function BlockPagePage() {
 }
 
 const BlockPage = () => (
-	<HasPermission rbac="waf_policy" permission={VIEW} pageLoading loadingNoLogo allHosts>
-		<BlockPagePage />
+	<HasPermission rbac="settings|waf_policy" permission={VIEW} pageLoading loadingNoLogo allHosts>
+		<div className={hostStyles.page}>
+			<div className={hostStyles.head}>
+				<div>
+					<h1 className={hostStyles.title}>
+						<T id="nginxions.block-page" />
+					</h1>
+					<p className={hostStyles.subtitle}>
+						<T id="nginxions.block-page.description" />
+					</p>
+				</div>
+			</div>
+			<HasPermission rbac="settings" permission={VIEW} allHosts hideError>
+				<Templates />
+			</HasPermission>
+			<HasPermission rbac="waf_policy" permission={VIEW} allHosts hideError>
+				<BlockPagePage />
+			</HasPermission>
+		</div>
 	</HasPermission>
 );
-
 export default BlockPage;

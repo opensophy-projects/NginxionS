@@ -890,3 +890,13 @@ export const getNodePackages = (id: number): Promise<NodePackage[]> =>
 /** held on a package given before (a rollback); null: it follows the configuration again */
 export const holdNodePackage = (id: number, version: string | null): Promise<ClusterNode> =>
 	api.put({ url: `/nginxions/nodes/${id}/packages`, data: { version } });
+
+export interface ResponsePage {
+	html: string;
+	custom: boolean;
+}
+export const getResponsePages = (): Promise<string[]> => api.get({ url: "/nginxions/response-pages" });
+export const getResponsePage = (id: string): Promise<ResponsePage> =>
+	api.get({ url: `/nginxions/response-pages/${encodeURIComponent(id)}` });
+export const putResponsePage = (id: string, html: string | null): Promise<ResponsePage> =>
+	api.put({ url: `/nginxions/response-pages/${encodeURIComponent(id)}`, data: { html } });

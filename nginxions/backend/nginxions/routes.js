@@ -14,6 +14,7 @@ import acmeServers from "./acme/servers.js";
 import { lastFailureLog } from "./acme.js";
 import internalAcmeCsr from "./acme-csr.js";
 import internalAudit from "./audit/index.js";
+import { pageIds, readPage, savePage } from "./response-pages.js";
 import internalBlockPage from "./block-page.js";
 import { certificateTerms } from "./cert-terms.js";
 import internalCertificates from "./certificates.js";
@@ -1291,6 +1292,47 @@ router
 			next(err);
 		}
 	});
+
+router.get(
+	"/response-pages",
+	panelLimiter,
+	jwtdecode(),
+	handle(async (_, res) => {
+		await assertGlobalAccess(res.locals.access, "settings:view");
+		return pageIds;
+	}),
+);
+router
+	.route("/response-pages/:page")
+	.all(panelLimiter, jwtdecode())
+	.get(
+		handle(async (req, res) => {
+			await assertGlobalAccess(res.locals.access, "settings:view");
+			return readPage(req.params.page);
+		}),
+	)
+	.put(
+		handle(async (req, res) => {
+			const access = res.locals.access;
+			await assertGlobalAccess(access, "settings:manage");
+			const data = await validator(
+				{
+					type: "object",
+					additionalProperties: false,
+					required: ["html"],
+					properties: { html: { type: ["string", "null"], minLength: 1, maxLength: 24000 } },
+				},
+				req.body,
+			);
+			const result = await savePage(req.params.page, data.html);
+			await internalAuditLog.add(access, {
+				action: "updated",
+				object_type: "setting",
+				meta: { name: "response-page", page: req.params.page },
+			});
+			return result;
+		}),
+	);
 
 const blockPageSchema = {
 	type: "object",

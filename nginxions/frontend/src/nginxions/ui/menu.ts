@@ -82,7 +82,13 @@ export const navigation: NavItem[] = [
 			},
 			{ id: "crowdsec", label: "nginxions.crowdsec", to: "/crowdsec", rbac: "crowdsec" },
 			// what a refused visitor sees, for both agents
-			{ id: "block-page", label: "nginxions.block-page", to: "/agents/block-page", rbac: "waf_policy" },
+			{
+				id: "block-page",
+				label: "nginxions.block-page",
+				to: "/agents/block-page",
+				rbac: "waf_policy",
+				orRbac: "settings",
+			},
 			// the servers of NginxionS under this one (docs/adr/0012-nodes.md)
 			{ id: "nodes", label: "nginxions.nodes", to: "/agents/nodes", rbac: "nodes" },
 		],
@@ -126,7 +132,7 @@ export const visibleItems = (items: NavItem[], me: Me, can: (resource: string) =
 		if (item.anyOf && !item.anyOf.some(allowed)) {
 			return [];
 		}
-		if (item.rbac && !can(item.rbac)) {
+		if (item.rbac && !can(item.rbac) && !(item.orRbac && can(item.orRbac))) {
 			return [];
 		}
 		return [item];
