@@ -121,6 +121,7 @@ const trafficFilters = { host: "app.example.com", country: "DE", status: "200", 
 // the props a component needs; the others render with these defaults
 const DEFAULT_PROPS = { onClose: noop, visible: true, remove: noop, hide: noop, resolve: noop, refresh: noop };
 const PROPS: Record<string, Record<string, unknown>> = {
+	"components/PagePreview.tsx default": { html: "<main>403</main>" },
 	ActiveFilters: {
 		filters: { q: "app", rules: [{ field: "type", op: "is", value: "proxy" }] },
 		options: { accessLists: [], groups: ["prod"], types: ["proxy", "stream"] },

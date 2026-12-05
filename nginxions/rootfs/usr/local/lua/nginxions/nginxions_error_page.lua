@@ -5,37 +5,10 @@ local M = {}
 local FILE = "/usr/local/nginx/html/nginxions-error.html"
 local template
 
--- [code] = { en title, en text, ru title, ru text }
-local TEXTS = {
-  [400] = { "Bad request", "The server could not understand the request of the browser.",
-    "Неверный запрос", "Сервер не смог разобрать запрос браузера." },
-  [401] = { "Sign-in required", "This site asks for a login and a password.",
-    "Нужен вход", "Сайт запрашивает логин и пароль." },
-  [404] = { "Page not found", "There is no page at this address. Check the address.",
-    "Страница не найдена", "По этому адресу страницы нет. Проверьте адрес." },
-  [405] = { "Method not allowed", "The site does not accept requests of this kind at this address.",
-    "Метод не разрешён", "Сайт не принимает такие запросы по этому адресу." },
-  [408] = { "Request timeout", "The browser took too long to send the request. Try again.",
-    "Время запроса истекло", "Браузер слишком долго отправлял запрос. Попробуйте ещё раз." },
-  [413] = { "Request too large", "The request (for example, an uploaded file) is larger than the site accepts.",
-    "Слишком большой запрос", "Запрос (например, загружаемый файл) больше, чем принимает сайт." },
-  [414] = { "Address too long", "The address of the request is longer than the site accepts.",
-    "Слишком длинный адрес", "Адрес запроса длиннее, чем принимает сайт." },
-  [429] = { "Too many requests", "Too many requests came from your address. Wait a little and try again.",
-    "Слишком много запросов", "С вашего адреса пришло слишком много запросов. Подождите немного и попробуйте снова." },
-  [500] = { "Server error", "Something went wrong on the server. Try again later.",
-    "Ошибка сервера", "На сервере что-то пошло не так. Попробуйте позже." },
-  [502] = { "The site does not answer", "The server of this site cannot be reached right now. Try again in a few minutes.",
-    "Сайт не отвечает", "Сервер этого сайта сейчас недоступен. Попробуйте через несколько минут." },
-  [503] = { "Site unavailable", "The site is temporarily unavailable. Try again later.",
-    "Сайт недоступен", "Сайт временно недоступен. Попробуйте позже." },
-  [504] = { "The site answers too slowly", "The server of this site did not answer in time. Try again in a few minutes.",
-    "Сайт не ответил вовремя", "Сервер этого сайта не ответил вовремя. Попробуйте через несколько минут." },
-}
-local OTHER_4XX = { "Request refused", "The site cannot answer this request.",
-  "Запрос не выполнен", "Сайт не может ответить на этот запрос." }
-local OTHER_5XX = { "Server error", "The site cannot answer right now. Try again later.",
-  "Ошибка сервера", "Сайт сейчас не может ответить. Попробуйте позже." }
+-- Shared with the response-page preview API.
+local f = assert(io.open("/usr/local/nginx/html/nginxions-error-texts.json", "r"))
+local TEXTS = require("cjson.safe").decode(f:read("*a"))
+f:close()
 
 -- pages that are NginxionS's already (404 host, default site, mTLS)
 local OWN = { ["/dead.html"] = true, ["/default.html"] = true }
@@ -78,8 +51,10 @@ function M.page(custom)
     f:close()
   end
   local status = ngx.status
-  local t = TEXTS[status] or (status >= 500 and OTHER_5XX or OTHER_4XX)
-  local body = custom(t == OTHER_5XX and "5xx" or t == OTHER_4XX and "4xx" or tostring(status)) or template
+  local key = tostring(status)
+  if not TEXTS[key] then key = status >= 500 and "5xx" or "4xx" end
+  local t = TEXTS[key]
+  local body = custom(key) or template
   return (body
     :gsub("{{title}}", escape(status .. " · " .. t[1]))
     :gsub("{{code}}", escape(status))

@@ -1233,6 +1233,18 @@ const scenarios = [
 			await until(`${d} blocks XSS`, () => status(d, 403, XSS), { timeout: 120000 });
 			blockPageBefore = (await api("GET", "/nginxions/block-page/code").catch(() => ({}))).content;
 			await go("/agents/block-page");
+			const catalogue = await api("GET", "/nginxions/response-pages");
+			assert.ok(catalogue.includes("502") && catalogue.includes("captcha"));
+			for (const id of catalogue) {
+				await page.locator("#response-selection").selectOption(id);
+				const editor = page.locator("fieldset").filter({ has: page.locator("#response-html") });
+				const marker = `draft-preview-${id}`;
+				await editor.locator("textarea").fill(`<h1>${marker}</h1>`);
+				await page.waitForFunction((text) => {
+					const img = document.querySelector("#response-html")?.closest("fieldset")?.querySelector("img");
+					return img?.complete && img.naturalWidth > 0 && decodeURIComponent(img.src).includes(text);
+				}, marker);
+			}
 			await page.locator("#bp-title").fill(title);
 			await page.locator("fieldset").filter({ has: page.locator("#bp-title") }).getByRole("button", { name: "Save", exact: true }).click();
 			await page.waitForTimeout(800);
