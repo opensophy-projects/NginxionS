@@ -47,7 +47,10 @@ export const accepted = (result) => {
 			!r.kicsFinding &&
 			!r.runtimeContainer &&
 			(Array.isArray(r.id) ? r.id.includes(id) : r.id === id || r.id === "*") &&
-			(!r.where || location.includes(r.where) || message.includes(r.where)),
+			(!r.where ||
+				(/:\d+$/.test(r.where)
+					? location === r.where || location.endsWith("/" + r.where)
+					: location.includes(r.where) || message.includes(r.where))),
 	);
 };
 

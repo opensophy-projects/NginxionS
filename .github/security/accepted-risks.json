@@ -315,6 +315,14 @@
 			"kind": "false-positive",
 			"tool": "codeql-js",
 			"id": "js/http-to-file-access",
+			"where": "nginxions/backend/nginxions/response-pages.js:82",
+			"reason": "The data flow ends in the contents of a visitor-facing HTML template. PUT requires global settings:manage and accepts at most 24000 characters. Only the server catalogue selects the destination. Exclusive creation of a random sibling and atomic rename replace that page. Re-review if this write moves.",
+			"until": "2027-03-01"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "codeql-js",
+			"id": "js/http-to-file-access",
 			"where": "nginxions/backend/nginxions/acme-csr",
 			"reason": "a CSR the administrator uploads is stored for its certificate (a directory 0700 per certificate id) or checked by openssl in a private temporary directory",
 			"until": "2027-05-01"
@@ -415,16 +423,32 @@
 		{
 			"tool": "kics",
 			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
-			"where": "deploy/compose.dev.yaml",
-			"reason": "test-upstream (traefik/whoami) is an image from scratch without a shell or any program to run a check; every other service of the overlays has its healthcheck",
+			"where": "deploy/compose.dev.yaml:11",
+			"reason": "control inherits its healthcheck from deploy/compose.yaml when this overlay is merged. This finding is for the isolated overlay.",
 			"until": "2027-05-01",
 			"kind": "false-positive"
 		},
 		{
 			"tool": "kics",
 			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
-			"where": "deploy/test/",
-			"reason": "test-upstream (traefik/whoami) is an image from scratch without a shell or any program to run a check; every other service of the overlays has its healthcheck",
+			"where": "deploy/test/compose.airgap.yaml:10",
+			"reason": "nginxions inherits its healthcheck from deploy/compose.yaml when this overlay is merged. This finding is for the isolated overlay.",
+			"until": "2027-05-01",
+			"kind": "false-positive"
+		},
+		{
+			"tool": "kics",
+			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
+			"where": "deploy/test/compose.airgap.yaml:16",
+			"reason": "control inherits its healthcheck from deploy/compose.yaml when this overlay is merged. This finding is for the isolated overlay.",
+			"until": "2027-05-01",
+			"kind": "false-positive"
+		},
+		{
+			"tool": "kics",
+			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
+			"where": "deploy/test/compose.airgap.yaml:5",
+			"reason": "openappsec inherits its healthcheck from deploy/compose.yaml when this overlay is merged. This finding is for the isolated overlay.",
 			"until": "2027-05-01",
 			"kind": "false-positive"
 		},
@@ -686,7 +710,8 @@
 				"CVE-2026-119170",
 				"CVE-2026-124249",
 				"CVE-2026-16052",
-				"CVE-2026-19552"
+				"CVE-2026-19552",
+				"CVE-2026-107784"
 			],
 			"grypePackage": {
 				"names": [
@@ -695,7 +720,7 @@
 				"version": "3.14.10-r2"
 			},
 			"unfixed": true,
-			"reason": "Grype reports these advisories for the Certbot Python runtime. Alpine 3.24 does not offer a newer package. CVE-2026-119170 affects only OpenSSL FIPS enforcement in Python 3.14.10.",
+			"reason": "Grype reports these advisories for the Certbot Python runtime. Alpine 3.24 does not offer a newer package. CVE-2026-119170 affects only OpenSSL FIPS enforcement in Python 3.14.10. CVE-2026-107784 is Windows-only (tarfile drive-relative names); the image is Linux.",
 			"until": "2027-02-01"
 		},
 		{
@@ -707,7 +732,7 @@
 					"busybox-binsh",
 					"ssl_client"
 				],
-				"version": "1.37.0-r31"
+				"version": "1.37.0-r32"
 			},
 			"unfixed": true,
 			"reason": "Grype reports CVE-2025-60876 for the BusyBox wget/ssl_client implementation. These packages are present in Alpine; the application services do not pass client-supplied URLs to it.",
@@ -722,7 +747,7 @@
 					"busybox-binsh",
 					"ssl_client"
 				],
-				"version": "1.37.0-r31"
+				"version": "1.37.0-r32"
 			},
 			"unfixed": true,
 			"reason": "Grype reports CVE-2025-60876 for the BusyBox wget/ssl_client implementation. These packages are present in Alpine; the application services do not pass client-supplied URLs to it.",
@@ -754,58 +779,6 @@
 			},
 			"unfixed": true,
 			"reason": "CVE-2024-9410 is associated with the Sentry configuration of Ada.cx. Alpine ada-libs is the independent Ada C++ URL parser used by Node.js.",
-			"until": "2027-02-01"
-		},
-		{
-			"kind": "false-positive",
-			"tool": "grype-nginxions",
-			"id": "CVE-2016-2781",
-			"reason": "chroot --userspec of coreutils can be escaped through TIOCSTI of a terminal; no service runs chroot, a container has no terminal of a user, and Linux 6.2+ disables TIOCSTI",
-			"until": "2027-05-01"
-		},
-		{
-			"kind": "false-positive",
-			"tool": "grype-nginxions-openappsec",
-			"id": "CVE-2016-2781",
-			"reason": "chroot --userspec of coreutils can be escaped through TIOCSTI of a terminal; no service runs chroot, a container has no terminal of a user, and Linux 6.2+ disables TIOCSTI",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "grype-nginxions",
-			"id": [
-				"CVE-2026-56391",
-				"CVE-2026-56392"
-			],
-			"grypePackage": {
-				"names": [
-					"coreutils",
-					"coreutils-env",
-					"coreutils-fmt",
-					"coreutils-sha512sum"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports these advisories for Coreutils 9.11 in Alpine 3.24. The runtime uses these tools for its own scripts; the observed scans provide no fixed package version.",
-			"until": "2027-02-01"
-		},
-		{
-			"tool": "grype-nginxions-openappsec",
-			"id": [
-				"CVE-2026-56391",
-				"CVE-2026-56392"
-			],
-			"grypePackage": {
-				"names": [
-					"coreutils",
-					"coreutils-env",
-					"coreutils-fmt",
-					"coreutils-sha512sum"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports these advisories for Coreutils 9.11 in Alpine 3.24. The runtime uses these tools for its own scripts; the observed scans provide no fixed package version.",
 			"until": "2027-02-01"
 		},
 		{

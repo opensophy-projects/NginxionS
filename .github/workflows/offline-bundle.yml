@@ -91,7 +91,10 @@ jobs:
           mv deploy "$RUNNER_TEMP/source-deploy"
           mv "$extracted/deploy" deploy
           cp -R "$RUNNER_TEMP/source-deploy/test" deploy/test
-          docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml pull test-upstream tester
+          # The deployment from the archive; the test harness (overlay and its upstream) is built from the checkout.
+          # Only nginxions/nginxions-openappsec are the images of the archive; the test upstream is not published.
+          docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml build test-upstream
+          docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml pull tester
           images=$(docker compose -f deploy/compose.yaml config --images | sort -u)
           while IFS= read -r image; do
             if docker image inspect "$image" > /dev/null 2>&1; then

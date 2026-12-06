@@ -17,16 +17,25 @@ const templates = new Map([
 	["captcha", "/etc/nginxions/crowdsec-captcha.html"],
 ]);
 
-export const pageIds = [...templates.keys()];
+const files = new Map(
+	Array.from(templates, ([id, name]) => {
+		const bouncer = id === "ban" || id === "captcha";
+		return [
+			id,
+			Object.freeze({
+				file: join(bouncer ? "/data/crowdsec" : overrides, id + ".html"),
+				original: bouncer ? name : name && join(stock, name),
+				bouncer,
+			}),
+		];
+	}),
+);
+
+export const pageIds = [...files.keys()];
 export function pageFiles(id) {
-	if (!templates.has(id)) throw new errs.ItemNotFoundError();
-	const name = templates.get(id);
-	const bouncer = id === "ban" || id === "captcha";
-	return {
-		file: join(bouncer ? "/data/crowdsec" : overrides, id + ".html"),
-		original: bouncer ? name : name && join(stock, name),
-		bouncer,
-	};
+	const entry = files.get(id);
+	if (!entry) throw new errs.ItemNotFoundError();
+	return entry;
 }
 
 export async function readPage(id) {

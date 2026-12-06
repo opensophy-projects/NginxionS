@@ -647,7 +647,10 @@ const acceptance = (check, f) =>
 							new RegExp(r.zapFinding.uriPattern).test(instance.uri),
 					))) &&
 			(!r.runtimeContainer || (f.runtimeContainer === r.runtimeContainer && !severe(f.severity))) &&
-			(!r.where || f.location.includes(r.where) || f.title.includes(r.where)),
+			(!r.where ||
+				(/:\d+$/.test(r.where)
+					? f.location === r.where || f.location.endsWith("/" + r.where)
+					: f.location.includes(r.where) || f.title.includes(r.where))),
 	);
 
 if (args["trivy-upload"]) {
