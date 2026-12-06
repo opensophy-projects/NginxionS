@@ -66,6 +66,8 @@ else
   seed_compose+=(-f deploy/test/compose.upgrade-legacy-control.yaml)
 fi
 docker volume create "$state" > /dev/null
+# The old release predates nginxions-test-upstream (test-only service): give the seed stack the image of this build.
+docker tag "$NEW_REGISTRY/nginxions-test-upstream:$NEW_VERSION" "$FROM_REGISTRY/nginxions-test-upstream:$FROM_VERSION"
 NGINXIONS_REGISTRY="$FROM_REGISTRY" NGINXIONS_VERSION="$FROM_VERSION" "${seed_compose[@]}" up -d --no-build "${services[@]}"
 wait_healthy
 check seed
