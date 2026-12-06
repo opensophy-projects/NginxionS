@@ -738,7 +738,8 @@
 				"CVE-2026-119170",
 				"CVE-2026-124249",
 				"CVE-2026-16052",
-				"CVE-2026-19552"
+				"CVE-2026-19552",
+				"CVE-2026-107784"
 			],
 			"grypePackage": {
 				"names": [
@@ -747,7 +748,7 @@
 				"version": "3.14.10-r2"
 			},
 			"unfixed": true,
-			"reason": "Grype reports these advisories for the Certbot Python runtime. Alpine 3.24 does not offer a newer package. CVE-2026-119170 affects only OpenSSL FIPS enforcement in Python 3.14.10.",
+			"reason": "Grype reports these advisories for the Certbot Python runtime. Alpine 3.24 does not offer a newer package. CVE-2026-119170 affects only OpenSSL FIPS enforcement in Python 3.14.10. CVE-2026-107784 is Windows-only (tarfile drive-relative names); the image is Linux.",
 			"until": "2027-02-01"
 		},
 		{
@@ -759,7 +760,7 @@
 					"busybox-binsh",
 					"ssl_client"
 				],
-				"version": "1.37.0-r31"
+				"version": "1.37.0-r32"
 			},
 			"unfixed": true,
 			"reason": "Grype reports CVE-2025-60876 for the BusyBox wget/ssl_client implementation. These packages are present in Alpine; the application services do not pass client-supplied URLs to it.",
@@ -774,7 +775,7 @@
 					"busybox-binsh",
 					"ssl_client"
 				],
-				"version": "1.37.0-r31"
+				"version": "1.37.0-r32"
 			},
 			"unfixed": true,
 			"reason": "Grype reports CVE-2025-60876 for the BusyBox wget/ssl_client implementation. These packages are present in Alpine; the application services do not pass client-supplied URLs to it.",
