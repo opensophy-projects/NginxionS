@@ -276,3 +276,14 @@ test("Trivy upload removes only proven false positives and preserves the full in
 	assert.deepEqual(prepare("2027-05-02").Vulnerabilities, result.Vulnerabilities);
 	assert.equal(readFileSync(input, "utf8"), raw);
 });
+
+test("template write triage applies only to its reviewed source line", (t) => {
+	const uri = "nginxions/backend/nginxions/response-pages.js";
+	const results = [82, 820].map((startLine) => ({
+		ruleId: "js/http-to-file-access",
+		message: { text: uri + ":82" },
+		locations: [{ physicalLocation: { artifactLocation: { uri }, region: { startLine } } }],
+	}));
+	const report = runReport(t, { "codeql-javascript-typescript.sarif": { runs: [{ results }] } }, { scope: "source" });
+	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["false-positive", "open"]);
+});
