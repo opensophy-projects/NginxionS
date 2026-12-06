@@ -2,15 +2,16 @@
 # One-shot bootstrap of the NginxionS stack, runs from the nginxions image before other services.
 # Idempotent: existing secrets and volumes are never overwritten.
 #
-# 1. Secrets (one directory per consumer, mounted via volume subpath):
-#      postgres/{postgres,nginxions_db,appsec_db}_password
-#      nginxions/{db_password,cookie_secret,bouncer_key,control_token,crowdsec_machine_password,
+# 1. Secrets, one volume per consumer (compose.yaml):
+#      postgres-secrets/{postgres,nginxions_db,appsec_db}_password
+#      nginxions-secrets/{db_password,cookie_secret,bouncer_key,control_token,crowdsec_machine_password,
 #             crowdsec_registration_token}
-#      appsec/db_password
-#      appsec-agent/crowdsec_bouncer_key
-#      crowdsec/bouncer_key_{nginxions,appsec}   (official image registers /run/secrets/bouncer_key_<name>)
-#      control/control_token        (nginxions-control, its own container; the backend gets a copy)
-# 2. Pre-created directories that other services mount by subpath.
+#      appsec-secrets/db_password
+#      appsec-agent-secrets/crowdsec_bouncer_key
+#      crowdsec-secrets/bouncer_key_{nginxions,appsec}   (official image registers /run/secrets/bouncer_key_<name>)
+#      control-secrets/control_token        (nginxions-control, its own container; the backend gets a copy)
+#    An install of an older version keeps its files in one "secrets" volume, mounted read-only and migrated once.
+# 2. Pre-created directories and the ownership of the volumes of the non-root services.
 # 3. CrowdSec volumes seeded from the offline hub snapshot baked into the nginxions image,
 #    so the official crowdsec image starts without internet.
 set -eu
@@ -20,37 +21,58 @@ gen() {
   [ -s "$1" ] || openssl rand -hex 32 > "$1"
 }
 
-mkdir -p /secrets/postgres /secrets/nginxions /secrets/appsec /secrets/appsec-agent /secrets/crowdsec /secrets/control
+# NginxionS: one volume per consumer, not one volume with subpaths (KICS: Shared Volumes Between Containers). The
+# volumes of installs up to the split (all files in "secrets", mounted read-only at /legacy-secrets) are copied into
+# the new ones once; a value that is already there is never overwritten.
+migrate() {
+  [ -d "/legacy-secrets/$1" ] || return 0
+  mkdir -p "$2"
+  if [ -z "$(ls -A "$2" 2> /dev/null)" ]; then
+    cp -a "/legacy-secrets/$1/." "$2/"
+    echo "nginxions-init: the secrets of $1 moved to their own volume"
+  fi
+}
+mkdir -p /secrets-postgres /secrets-nginxions /secrets-appsec /secrets-appsec-agent /secrets-crowdsec /secrets-control
+migrate postgres /secrets-postgres
+migrate nginxions /secrets-nginxions
+migrate appsec /secrets-appsec
+migrate appsec-agent /secrets-appsec-agent
+migrate crowdsec /secrets-crowdsec
+migrate control /secrets-control
 
-gen /secrets/postgres/postgres_password
-gen /secrets/postgres/nginxions_db_password
-gen /secrets/postgres/appsec_db_password
-gen /secrets/nginxions/cookie_secret
-gen /secrets/crowdsec/bouncer_key_nginxions
+gen /secrets-postgres/postgres_password
+gen /secrets-postgres/nginxions_db_password
+gen /secrets-postgres/appsec_db_password
+gen /secrets-nginxions/cookie_secret
+gen /secrets-crowdsec/bouncer_key_nginxions
 # open-appsec agent: IP reputation from CrowdSec, switched on in WAF -> Agent
-gen /secrets/crowdsec/bouncer_key_appsec
-gen /secrets/control/control_token
+gen /secrets-crowdsec/bouncer_key_appsec
+gen /secrets-control/control_token
 # CrowdSec machine of NginxionS (alerts, manual decisions), registered by the backend with the token
-gen /secrets/nginxions/crowdsec_machine_password
-gen /secrets/nginxions/crowdsec_registration_token
+gen /secrets-nginxions/crowdsec_machine_password
+gen /secrets-nginxions/crowdsec_registration_token
 
 # A copy for a consumer, written next to it and renamed over it. On an existing install the copy is read only (444,
-# below) and init runs without capabilities (cap_drop: ALL in compose.yaml): root may not open a file it may not write
-# (no CAP_DAC_OVERRIDE), but it may replace it in its own directory. Consumers never see half a file either.
+# below) and init runs without CAP_DAC_OVERRIDE: root may not open a file it may not write, but it may replace it in
+# its own directory. Consumers never see half a file either.
 put() {
   cp "$1" "$2.tmp"
   mv -f "$2.tmp" "$2"
 }
-put /secrets/postgres/nginxions_db_password /secrets/nginxions/db_password
-put /secrets/postgres/appsec_db_password /secrets/appsec/db_password
-put /secrets/crowdsec/bouncer_key_nginxions /secrets/nginxions/bouncer_key
-put /secrets/crowdsec/bouncer_key_appsec /secrets/appsec-agent/crowdsec_bouncer_key
-put /secrets/control/control_token /secrets/nginxions/control_token
+put /secrets-postgres/nginxions_db_password /secrets-nginxions/db_password
+put /secrets-postgres/appsec_db_password /secrets-appsec/db_password
+put /secrets-crowdsec/bouncer_key_nginxions /secrets-nginxions/bouncer_key
+put /secrets-crowdsec/bouncer_key_appsec /secrets-appsec-agent/crowdsec_bouncer_key
+put /secrets-control/control_token /secrets-nginxions/control_token
 
-# Consumers run as different users (postgres uid 70; openappsec, crowdsec and nginxions root).
-# Each container mounts only its own subdirectory, so world-readable files are not shared further.
-chmod 755 /secrets/postgres /secrets/nginxions /secrets/appsec /secrets/appsec-agent /secrets/crowdsec /secrets/control
-chmod 444 /secrets/*/*
+# Consumers run as different users (postgres uid 70; the agent root; nginxions, control and crowdsec NGINXIONS_UID).
+# Each container mounts only its own volume, so world-readable files are not shared further.
+chmod 755 /secrets-postgres /secrets-nginxions /secrets-appsec /secrets-appsec-agent /secrets-crowdsec /secrets-control
+chmod 444 /secrets-*/*
+
+# NginxionS: the volumes of the services that run without root (compose.yaml: user NGINXIONS_UID/NGINXIONS_GID).
+uid="${NGINXIONS_UID:-1000}"
+gid="${NGINXIONS_GID:-1000}"
 
 # CrowdSec mounts nginxions-data/nginx/logs by subpath; it must exist before nginxions first starts
 mkdir -p /nginxions-data/nginx/logs
@@ -68,7 +90,7 @@ fi
 # comes from NginxionS (port 7480 of the nginxions container). The backend rewrites this file with the
 # settings of the GUI (nginxions/backend/nginxions/crowdsec/config.js).
 if [ ! -e /crowdsec-conf/config.yaml.local ]; then
-  token=$(cat /secrets/nginxions/crowdsec_registration_token)
+  token=$(cat /secrets-nginxions/crowdsec_registration_token)
   printf '%s\n' \
     "# Generated by NginxionS (CrowdSec settings in the GUI). Manual changes are overwritten." \
     "api:" "  server:" "    auto_registration:" "      enabled: true" "      token: \"$token\"" \
@@ -160,5 +182,27 @@ custom-responses:
 EOF
   echo "nginxions-init: open-appsec default policy written"
 fi
+
+# NginxionS: ownership of the volumes of the non-root services, after every file above is written. This is the one
+# place that needs CAP_CHOWN (cap_add of nginxions-init); the services write their own files from then on.
+# the nginx configuration is generated at start from the pristine copy of the image (volume nginxions-conf)
+if [ -d /usr/local/nginx/conf-default ]; then
+  mkdir -p /nginxions-conf
+  # always from the image: conf.d and nginx.conf of an older image must not survive an update. The volume may hold
+  # files of the unprivileged user (0600): init has no CAP_DAC_OVERRIDE, so it takes the tree as its own, writes and
+  # hands it over below
+  chown -R 0:0 /nginxions-conf
+  cp -Rf /usr/local/nginx/conf-default/. /nginxions-conf/
+fi
+chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /appsec-model /control-rpc /clamav-control
+# clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else
+chmod -R a+rX /clamav-control
+# appsec-conf and appsec-localconfig are written by nginxions/control (the user) and by the agent (root): the
+# directory belongs to the group of the user, the files stay readable to both
+chown -R "0:$gid" /appsec-conf /appsec-localconfig
+chmod -R g+rwX /appsec-conf /appsec-localconfig
+# shared memory of the attachment: nginxions and the agent, a tmpfs volume (root:NGINXIONS_GID, group-writable)
+chown 0:"$gid" /appsec-shm 2>/dev/null || true
+chmod 0770 /appsec-shm 2>/dev/null || true
 
 echo "nginxions-init: ready"

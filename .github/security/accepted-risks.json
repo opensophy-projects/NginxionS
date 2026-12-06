@@ -460,12 +460,6 @@
 			"kind": "false-positive"
 		},
 		{
-			"tool": "kics",
-			"id": "d3499f6d-1651-41bb-a9a7-de925fea487b",
-			"reason": "Alpine keeps only the current version of a package in its repositories: a pinned apk version breaks the build at the next security update. The base images are pinned by digest and Renovate raises them; the images are scanned (Trivy, Grype) before they are published",
-			"until": "2027-05-01"
-		},
-		{
 			"kind": "false-positive",
 			"tool": "kics",
 			"id": "9b6b0f38-92a2-41f9-b881-3a1083d99f1b",
@@ -476,7 +470,7 @@
 		{
 			"tool": "kics",
 			"id": "8c978947-0ff6-485c-b0c2-0bfca6026466",
-			"reason": "volumes the services share by design (logs of nginx read by CrowdSec and the backend, the socket directory of the agent); each service mounts only its own subpath of the secrets volume",
+			"reason": "volumes the services share by design: logs of nginx read by CrowdSec and the backend (read-only), the socket directories of control and of the agent, the learned state and the policy shared with the agent, ClamAV's control volume. Secrets are no longer one shared volume: each consumer has its own (nginxions-init copies the old one once). KICS counts both ends of every mount; a full zero would need a log sidecar and a collector, a change of the architecture, not a fix of a weakness.",
 			"until": "2027-05-01"
 		},
 		{
@@ -626,30 +620,6 @@
 			"until": "2027-05-01"
 		},
 		{
-			"tool": "grype-nginxions",
-			"id": [
-				"CVE-2026-119371",
-				"CVE-2026-119372",
-				"CVE-2026-119373",
-				"CVE-2026-119374",
-				"CVE-2026-119375",
-				"CVE-2026-119376",
-				"CVE-2026-119377",
-				"CVE-2026-119378",
-				"CVE-2026-119379",
-				"CVE-2026-119591"
-			],
-			"grypePackage": {
-				"names": [
-					"sqlite-libs"
-				],
-				"version": "3.53.4-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports specific SQLite library advisories. The NginxionS databases use PostgreSQL. SQLite is linked by Node.js or Python, and the application does not use their SQLite interfaces.",
-			"until": "2027-02-01"
-		},
-		{
 			"kind": "false-positive",
 			"tool": "grype-nginxions",
 			"id": "CVE-2026-119586",
@@ -660,30 +630,6 @@
 				"version": "3.53.4-r0"
 			},
 			"reason": "This advisory concerns the SQLite CLI recovery command. The CI image SBOM contains sqlite-libs, without the sqlite3 executable from the separate Alpine sqlite package.",
-			"until": "2027-02-01"
-		},
-		{
-			"tool": "grype-nginxions-openappsec",
-			"id": [
-				"CVE-2026-119371",
-				"CVE-2026-119372",
-				"CVE-2026-119373",
-				"CVE-2026-119374",
-				"CVE-2026-119375",
-				"CVE-2026-119376",
-				"CVE-2026-119377",
-				"CVE-2026-119378",
-				"CVE-2026-119379",
-				"CVE-2026-119591"
-			],
-			"grypePackage": {
-				"names": [
-					"sqlite-libs"
-				],
-				"version": "3.53.4-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports specific SQLite library advisories. The NginxionS databases use PostgreSQL. SQLite is linked by Node.js or Python, and the application does not use their SQLite interfaces.",
 			"until": "2027-02-01"
 		},
 		{
@@ -720,7 +666,7 @@
 				"version": "3.14.10-r2"
 			},
 			"unfixed": true,
-			"reason": "Grype reports these advisories for the Certbot Python runtime. Alpine 3.24 does not offer a newer package. CVE-2026-119170 affects only OpenSSL FIPS enforcement in Python 3.14.10. CVE-2026-107784 is Windows-only (tarfile drive-relative names); the image is Linux.",
+			"reason": "Grype reports these advisories for the Python 3.14.10 of Certbot (Alpine 3.24 has no newer package; CVE-2026-119170 affects only OpenSSL FIPS enforcement in 3.14.10, CVE-2026-107784 is Windows-only tarfile). Certbot is the first ACME client of Settings -> ACME and renews its lineages; lego is a second client, not a drop-in for them, so removing Python would remove a feature. Only the backend runs it, when an administrator requests or renews a certificate; no request path of the interface reaches it.",
 			"until": "2027-02-01"
 		},
 		{
@@ -924,50 +870,15 @@
 		{
 			"tool": "runtime",
 			"id": "root-user",
-			"where": "контейнер control",
-			"reason": "The Docker socket belongs to root:docker, whose group ID varies by host. The container runs without network, capabilities or a writable root filesystem.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер nginxions",
-			"reason": "NPMplus runs nginx and the backend as root by default (PUID/PGID 0): they write the configuration and certificates and reload nginx; the container has no capability but SETGID and no-new-privileges. Running under PUID/PGID needs SETUID/CHOWN and a test of every path (certbot, lego, bouncer), not done yet",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
 			"where": "контейнер openappsec",
-			"reason": "the agent of open-appsec (upstream image layout) runs its services as root inside its container; all capabilities dropped, no-new-privileges, its local services listen on 127.0.0.1",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер crowdsec",
-			"reason": "the official image of CrowdSec runs as root; read-only root filesystem, all capabilities dropped, internal network only",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "writable-rootfs",
-			"where": "контейнер nginxions",
-			"reason": "nginx, certbot/lego and the backend write configuration, certificates and caches across the image (paths of NPMplus); the data lives in volumes, the container is rebuilt on every update",
+			"reason": "the agent of open-appsec (upstream layout) installs its services and writes under /etc/cp at every start, and its installers refuse a non-root uid (nodes/*/package/install-*.sh: \"Administrative privileges required\"). The container keeps root: no capability, no-new-privileges, its services listen on 127.0.0.1 only. nginxions, nginxions-control and crowdsec run as NGINXIONS_UID/NGINXIONS_GID (compose.yaml), not root.",
 			"until": "2027-05-01"
 		},
 		{
 			"tool": "runtime",
 			"id": "writable-rootfs",
 			"where": "контейнер openappsec",
-			"reason": "the agent writes its configuration, policy and logs under /etc/cp and /var/log of the image (upstream layout); data in volumes, rebuilt on every update",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "cap-add",
-			"where": "контейнер nginxions",
-			"reason": "SETGID: nginx (root) sets the groups of its workers at start; every other capability is dropped",
+			"reason": "the agent writes its configuration, policy and logs under /etc/cp and /var/log of the image (upstream layout; the installers run at every start); /etc/cp/conf, /etc/cp/data, /var/log/nano_agent and /db are volumes, the rest is rebuilt with the image. read_only: true would break the installers, which write outside those volumes; that is part of the same upstream root requirement as the record above.",
 			"until": "2027-05-01"
 		},
 		{

@@ -25,7 +25,7 @@ x-managed: &managed
     nginxions.managed: "true"
 
 services:
-  # One-shot bootstrap (deploy/init/nginxions-init.sh): secrets, subpath directories,
+  # One-shot bootstrap (deploy/init/nginxions-init.sh): secrets, the volumes of the services,
   # CrowdSec volumes seeded from the offline hub snapshot. Never overwrites existing data.
   nginxions-init:
     # no limit by default; NGINXIONS_MEM_NGINXIONS_INIT / NGINXIONS_PIDS_NGINXIONS_INIT in deploy/.env set one (e.g. 2g / 1024)
@@ -39,25 +39,44 @@ services:
       - no-new-privileges:true
       # the profile of Docker without SCTP sockets (deploy/seccomp/README.md: NGINX2Root, the kernel bug)
       - seccomp=./seccomp/nginxions.json
-    # root on volumes that are root's: no capability is needed (no chown to another user)
+    # root on volumes that are root's needs no capability. CHOWN is the one exception: the volumes of the services that
+    # run without root (nginxions, control, crowdsec) are handed to NGINXIONS_UID/NGINXIONS_GID here
     cap_drop:
       - ALL
+    cap_add:
+      - CHOWN
     entrypoint: ["/bin/sh", "/nginxions-init.sh"]
     # a one-time job: healthy once the secrets are written
     healthcheck:
-      test: ["CMD", "test", "-s", "/secrets/nginxions/db_password"]
+      test: ["CMD", "test", "-s", "/secrets-nginxions/db_password"]
       interval: 5s
       timeout: 3s
       retries: 3
     volumes:
       - ./init/nginxions-init.sh:/nginxions-init.sh:ro
-      - secrets:/secrets
+      # NginxionS: one volume per consumer, not one volume with subpaths (KICS: Shared Volumes Between Containers).
+      # "secrets" is the volume of installs up to the split; init copies it into the new ones once (migrate below).
+      - secrets:/legacy-secrets:ro
+      - postgres-secrets:/secrets-postgres
+      - nginxions-secrets:/secrets-nginxions
+      - appsec-secrets:/secrets-appsec
+      - appsec-agent-secrets:/secrets-appsec-agent
+      - crowdsec-secrets:/secrets-crowdsec
+      - control-secrets:/secrets-control
       # only to pre-create directories other services mount by subpath
       - nginxions-data:/nginxions-data
+      - nginxions-conf:/nginxions-conf
+      - control-rpc:/control-rpc
       - crowdsec-conf:/crowdsec-conf
       - crowdsec-data:/crowdsec-data
       - appsec-conf:/appsec-conf
       - appsec-localconfig:/appsec-localconfig
+      - appsec-model:/appsec-model
+      - appsec-shm:/appsec-shm
+      - clamav-control:/clamav-control
+    environment:
+      NGINXIONS_UID: ${NGINXIONS_UID:-1000}
+      NGINXIONS_GID: ${NGINXIONS_GID:-1000}
 
   # open-appsec: the agent and its shared storage and tuning services in one container (deploy/openappsec). It owns the
   # network and IPC namespaces nginxions joins: the published ports are here, nginx of nginxions listens on them; the
@@ -70,6 +89,10 @@ services:
     <<: *managed
     image: ${NGINXIONS_REGISTRY}/nginxions-openappsec:${NGINXIONS_VERSION}
     container_name: nginxions-openappsec
+    # NginxionS: root (the installers of the agent require uid 0) with the group of nginxions: the shared memory of
+    # the attachment, the learned state and the policy are written by both, so new files are group-writable (umask
+    # 0002) and belong to group NGINXIONS_GID. The runtime check still counts this container as root on purpose.
+    user: "0:${NGINXIONS_GID:-1000}"
     # no process gains privileges it did not start with (setuid binaries, file capabilities)
     security_opt:
       - no-new-privileges:true
@@ -78,6 +101,7 @@ services:
     # the agent and its services run as root on files of root: no capability is needed
     cap_drop:
       - ALL
+    # the group of nginxions/control is the primary group above (user: 0:NGINXIONS_GID): no group_add needed.
     # the namespace of the network is this container's: nginx of nginxions listens on 80, 443 and 81 without the
     # capability NET_BIND_SERVICE
     sysctls:
@@ -136,18 +160,8 @@ services:
       - appsec-storage:/db
       # advanced ML model uploaded in WAF -> Agent, unpacked by the entrypoint at start
       - appsec-model:/advanced-model:ro
-      - type: volume
-        source: secrets
-        target: /run/secrets/nginxions
-        read_only: true
-        volume:
-          subpath: appsec-agent
-      - type: volume
-        source: secrets
-        target: /run/secrets/appsec
-        read_only: true
-        volume:
-          subpath: appsec
+      - appsec-agent-secrets:/run/secrets/nginxions:ro
+      - appsec-secrets:/run/secrets/appsec:ro
     networks:
       # "nginxions": the name nginx and the panel had before, for the clients of the networks
       edge:
@@ -166,8 +180,15 @@ services:
     entrypoint: ["node", "/opt/nginxions-control/server.js"]
     command: []
     read_only: true
+    # NginxionS: no root in this container either. The broker socket of the host is root:NGINXIONS_CONTROL_GID 0660
+    # (deploy/broker/manage.sh), so the process needs that group only, not uid 0.
+    user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
+    tmpfs:
+      - /tmp
+    group_add:
+      - "${NGINXIONS_CONTROL_GID:-1000}"
     network_mode: none
-    # root on the private broker socket and on the files of the agent: no capability is needed
+    # files of the agent (read) and the private broker socket: no capability is needed
     cap_drop:
       - ALL
     security_opt:
@@ -199,12 +220,7 @@ services:
       - control-rpc:/run/nginxions-control
       # what the agent learned (read, and a snapshot staged back for its next start; control/learning.js)
       - appsec-conf:/etc/cp/conf
-      - type: volume
-        source: secrets
-        target: /run/secrets/control
-        read_only: true
-        volume:
-          subpath: control
+      - control-secrets:/run/secrets/control:ro
 
   nginxions:
     # no limit by default; NGINXIONS_MEM_NGINXIONS / NGINXIONS_PIDS_NGINXIONS in deploy/.env set one (e.g. 2g / 1024)
@@ -225,11 +241,19 @@ services:
     # the network (ports) and IPC of openappsec; nginxions-control restarts nginxions when openappsec was restarted.
     network_mode: service:openappsec
     ipc: service:openappsec
+    # NginxionS: the container runs as a non-root user (NGINXIONS_UID/NGINXIONS_GID, 1000 by default). nginx and the
+    # backend write only their volumes: the read-only root filesystem carries the image, and /tmp, /run and the cache
+    # are tmpfs. Ports below 1024 need no capability (sysctls of openappsec), and nginx has no workers to setgid to, so
+    # the container needs no capability at all. PUID/PGID of /data/.env are the groups of an install that still starts
+    # the container as root; this image does not use them.
+    user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+      - /var/cache/nginx
     cap_drop:
       - ALL
-    # nginx (root) sets the groups of its workers; the ports below 1024 need no capability (sysctls of openappsec)
-    cap_add:
-      - SETGID
     security_opt:
       - no-new-privileges:true
       # the profile of Docker without SCTP sockets (deploy/seccomp/README.md: NGINX2Root, the kernel bug)
@@ -260,15 +284,14 @@ services:
       # IPv4 only by default: nginx does not listen on IPv6 and its resolver asks for IPv4 only, so
       # NginxionS starts on hosts where IPv6 is off or broken. NGINXIONS_DISABLE_IPV6=false turns IPv6 on.
       DISABLE_IPV6: ${NGINXIONS_DISABLE_IPV6:-true}
+      # certbot DNS plugins are installed without root, into the data volume (nginxions/backend/lib/certbot.js)
+      PYTHONPATH: /data/nginxions/pip
     volumes:
       - nginxions-data:/data
+      # the nginx configuration is generated at start; the image keeps a pristine copy in /usr/local/nginx/conf-default
+      - nginxions-conf:/usr/local/nginx/conf
       - control-rpc:/run/nginxions-control:ro
-      - type: volume
-        source: secrets
-        target: /run/nginxions-secrets
-        read_only: true
-        volume:
-          subpath: nginxions
+      - nginxions-secrets:/run/nginxions-secrets:ro
       # open-appsec: attachment shared memory, declarative policy, agent logs
       - appsec-shm:/dev/shm/check-point
       - appsec-localconfig:/ext/appsec
@@ -318,12 +341,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql
       - ./init/postgres-init.sh:/docker-entrypoint-initdb.d/nginxions.sh:ro
-      - type: volume
-        source: secrets
-        target: /run/nginxions-secrets
-        read_only: true
-        volume:
-          subpath: postgres
+      - postgres-secrets:/run/nginxions-secrets:ro
     networks:
       - internal
 
@@ -340,11 +358,13 @@ services:
       - no-new-privileges:true
       # the profile of Docker without SCTP sockets (deploy/seccomp/README.md: NGINX2Root, the kernel bug)
       - seccomp=./seccomp/nginxions.json
-    # CrowdSec runs as root on files of root (its volumes, the logs it reads): no capability is needed. The root
-    # filesystem is read-only: it writes its volumes (configuration, database, hub) and /tmp
+    # NginxionS: CrowdSec runs as the same non-root user as nginxions (it rewrites the configuration nginxions writes):
+    # nginxions-init owns its volumes. Its root filesystem is read-only: it writes those volumes and /tmp, /run
+    user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
     read_only: true
     tmpfs:
       - /tmp
+      - /run
     cap_drop:
       - ALL
     depends_on:
@@ -368,12 +388,10 @@ services:
       - crowdsec-conf:/etc/crowdsec
       - crowdsec-data:/var/lib/crowdsec/data
       - type: volume
-        source: secrets
+        source: crowdsec-secrets
         # the official image registers a bouncer for every /run/secrets/bouncer_key_<name>
         target: /run/secrets
         read_only: true
-        volume:
-          subpath: crowdsec
       - type: volume
         source: nginxions-data
         target: /var/log/nginxions
@@ -444,18 +462,30 @@ networks:
     internal: true
 
 volumes:
+  # NginxionS: one secret volume per consumer (see nginxions-init); "secrets" is the volume of older installs and is
+  # mounted read-only by nginxions-init only, to migrate it once
   secrets: {}
+  postgres-secrets: {}
+  nginxions-secrets: {}
+  appsec-secrets: {}
+  appsec-agent-secrets: {}
+  crowdsec-secrets: {}
+  control-secrets: {}
   control-rpc: {}
   broker-rpc:
     external: true
     name: ${COMPOSE_PROJECT_NAME:-nginxions}_broker-rpc
   nginxions-data: {}
+  # the nginx configuration generated at start (the image keeps a pristine copy in /usr/local/nginx/conf-default)
+  nginxions-conf: {}
   postgres-data: {}
   appsec-shm:
     driver: local
     driver_opts:
       type: tmpfs
       device: tmpfs
+      # shared by nginxions (NGINXIONS_UID) and the agent (root, group NGINXIONS_GID): 0770, the same group
+      o: uid=0,gid=${NGINXIONS_GID:-1000},mode=0770
   appsec-conf: {}
   appsec-data: {}
   appsec-logs: {}

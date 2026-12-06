@@ -29,6 +29,8 @@ COPY --from=backend-deps /deps/node_modules/ /app/node_modules/
 COPY rootfs /
 COPY --from=crowdsec-seed /seed /opt/nginxions/crowdsec-seed
 RUN sed -i "s|placeholder|$(jq -r .version /app/package.json)|g" /usr/local/nginx/conf/conf.d/crowdsec.conf.disabled && \
-    chmod +x /usr/local/bin/*.sh
+    chmod +x /usr/local/bin/*.sh && \
+    cp -a /usr/local/nginx/conf /usr/local/nginx/conf-default && \
+    ln -sfn /data/nginxions/certbot.ini /etc/certbot.ini
 # the check of the upstream image, stated here (KICS, Trivy DS-0026)
 HEALTHCHECK CMD ["healthcheck.sh"]

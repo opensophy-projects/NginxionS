@@ -22,7 +22,7 @@ services:
     # the healthcheck of compose.yaml, here too: KICS checks each compose file alone (capabilities and
     # no-new-privileges come from compose.yaml; a list repeated in an overlay is refused by compose)
     healthcheck:
-      test: ["CMD", "test", "-s", "/secrets/nginxions/db_password"]
+      test: ["CMD", "test", "-s", "/secrets-nginxions/db_password"]
 
   nginxions:
     image: nginxions:dev

@@ -1,5 +1,9 @@
 #!/usr/bin/env sh
 
+# NginxionS: the shared memory of the open-appsec attachment and the files it leaves to the agent (root, group
+# NGINXIONS_GID) are group-writable; the agent does the same in deploy/openappsec/nginxions-openappsec.sh
+umask 0002
+
 export ENABLE_PRERUN="${ENABLE_PRERUN:-false}"
 if ! echo "$ENABLE_PRERUN" | grep -q "^true$\|^false$"; then
     echo "ENABLE_PRERUN needs to be true or false."
@@ -20,6 +24,20 @@ if [ -d /data/npmos ] && [ ! -e /data/nginxions ]; then
     echo "Moving /data/npmos to /data/nginxions (the project is now called NginxionS)"
     mv /data/npmos /data/nginxions
     find /data/nginx -type f -name '*.conf' -exec sed -i 's/npmos/nginxions/g' {} + 2> /dev/null || true
+fi
+
+# NginxionS: the container runs as its unprivileged user (compose.yaml). The nginx configuration is generated into a
+# volume: start every time from the pristine copy of the image, so conf.d and nginx.conf of an older image do not
+# survive an update. /etc/certbot.ini is a symlink to the data volume (the backend passes that path to certbot).
+if [ -d /usr/local/nginx/conf-default ]; then
+    mkdir -p /usr/local/nginx/conf
+    cp -Rf /usr/local/nginx/conf-default/. /usr/local/nginx/conf/
+    # start.sh keeps its own copy; an older one must not override the configuration of this image
+    rm -f /usr/local/nginx/conf/nginx.conf.nginxions-orig
+fi
+mkdir -p /tmp/nginx /data/nginxions/pip
+if [ -s /etc/nginxions/certbot.ini ]; then
+    cp -f /etc/nginxions/certbot.ini /data/nginxions/certbot.ini
 fi
 
 exec envs.sh

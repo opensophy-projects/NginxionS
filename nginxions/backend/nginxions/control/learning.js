@@ -172,12 +172,12 @@ export const stageRestore = async (bundle, root = LEARNING_DIR, restoreDir = RES
 	const files = checkSnapshot(bundle, root);
 	const staging = `${restoreDir}.new`;
 	await rm(staging, { recursive: true, force: true });
-	await mkdir(staging, { recursive: true, mode: 0o700 });
+	await mkdir(staging, { recursive: true, mode: 0o750 });
 	for (const f of files) {
 		// the same check as the data folder: no way out of the staging folder either
 		const dir = assetDir(f.asset, staging);
-		await mkdir(dir, { recursive: true, mode: 0o700 });
-		await writeFile(path.join(dir, f.name), f.content, { mode: 0o600 });
+		await mkdir(dir, { recursive: true, mode: 0o750 });
+		await writeFile(path.join(dir, f.name), f.content, { mode: 0o640 });
 	}
 	await rm(restoreDir, { recursive: true, force: true });
 	await rename(staging, restoreDir);

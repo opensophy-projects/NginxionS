@@ -10,6 +10,8 @@ units=/etc/systemd/system
 state="/run/nginxions-broker/$project"
 volume="${project}_broker-rpc"
 rpc="$dir/v/rpc.sock"
+# NginxionS: nginxions-control runs without root; its group gets the socket (0660), never the world
+control_gid="${NGINXIONS_CONTROL_GID:-1000}"
 src=$(cd -- "$(dirname -- "$0")" && pwd -P)
 check() { curl --fail --silent --show-error --max-time 8 --unix-socket "$rpc" http://localhost/healthz >/dev/null; }
 # Integration suites use a per-project broker installed on their disposable GitHub runner.
@@ -63,7 +65,8 @@ RequiresMountsFor=$mount_unit_path
 
 [Socket]
 ListenStream=$rpc
-SocketMode=0600
+SocketMode=0660
+SocketGroup=$control_gid
 DirectoryMode=0700
 Accept=yes
 MaxConnections=16

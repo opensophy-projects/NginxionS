@@ -143,8 +143,8 @@ command -v node > /dev/null && node scripts/smoke-report.mjs reports/smoke || tr
 # A restart or update must keep all generated credentials and their copies (issue 146).
 secret_snapshot() {
   "${compose[@]}" run --pull never --rm --no-deps -T --entrypoint sh nginxions-init -ec '
-    for file in /secrets/*/*; do test -s "$file" || exit 1; done
-    sha256sum /secrets/*/*'
+    for file in /secrets-*/*; do test -s "$file" || exit 1; done
+    sha256sum /secrets-*/*'
 }
 
 echo "==> init again on existing volumes preserves the generated secrets"

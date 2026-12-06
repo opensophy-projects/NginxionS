@@ -14,11 +14,11 @@ Date:     $(date)
 "
 
 
-if [ "$(whoami)" != "root" ] || [ "$(id -u)" != "0" ] || [ "$(id -g)" != "0" ]; then
-	echo "-----------------------------------------------------------------------------------------------"
-	echo "This docker container must be run as root, do not specify a user. Please use PUID/PGID instead."
-	echo "-----------------------------------------------------------------------------------------------"
-    sleep inf
+# NginxionS: the container runs as an unprivileged user (compose.yaml): the root-only work (ownership of the volumes,
+# the users of PHP) is done by nginxions-init, which runs once before the services. A container started as root (an
+# override of the image for PHP-FPM, docs/ENV-INVENTORY.md) keeps the upstream PUID/PGID behaviour of start.sh.
+if [ "$(id -u)" = "0" ]; then
+	echo "Starting as root: PUID/PGID of /data/.env apply (PHP-FPM needs this; the default of NginxionS does not)."
 fi
 
 if [ ! -d /data ]; then

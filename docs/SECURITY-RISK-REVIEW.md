@@ -43,19 +43,24 @@
 
 Главный остаточный риск:
 
-> **`nginxions` и `openappsec` работают от root, и у них writable rootfs.** Любой RCE в nginx, backend, WAF-агенте или административной загрузке даёт root внутри контейнера, доступ ко всем прокси-хостам, TLS-ключам и внутренним сетям. Это не побег из контейнера само по себе (`cap_drop ALL`, `no-new-privileges`, seccomp), но последствия внутри контейнера очень высокие.
+> **`openappsec` работает от root и с writable rootfs.** Установщики агента (`nodes/*/package/install-*.sh`) требуют uid 0 и пишут в `/etc/cp` вне томов при каждом старте, поэтому read-only ФС и non-root для него без переписывания установщиков невозможны. RCE в агенте/WAF-парсере даёт root внутри контейнера и доступ к shared memory attachment, политике WAF и логам; это не побег из контейнера (`cap_drop ALL`, `no-new-privileges`, seccomp). **`nginxions` закрыт:** nginx и backend работают от `NGINXIONS_UID` (1000) с read-only корневой ФС, без capabilities; `control` и `crowdsec` — тоже non-root.
 
 Второй по важности:
 
-> **`control` работает от root и имеет доступ к host-брокеру Docker.** Брокер — отдельный root-процесс на хосте с доступом к `/var/run/docker.sock`, но с жёстким allowlist (list/inspect/logs/archive/restart/kill только свои контейнеры). Пробой `control` → ограниченные действия с контейнерами; ошибка в брокере → доступ к Docker хоста, то есть root на хосте.
+> **`control` имеет доступ к host-брокеру Docker.** Сам `control` теперь non-root (группа сокета, 0660) и без сети, но брокер — отдельный root-процесс на хосте с доступом к `/var/run/docker.sock` и жёстким allowlist (list/inspect/logs/archive/restart/kill только свои контейнеры). Пробой `control` → ограниченные действия с контейнерами; ошибка в брокере → доступ к Docker хоста, то есть root на хосте.
 
 Если панель выставить в интернет (`NGINXIONS_ADMIN_BIND_IP=0.0.0.0`), оценка падает: остаются только пароль, 2FA и rate limit. По умолчанию этого нет.
 
 ---
 
-## 3. Реальные принятые риски (41 запись)
+## 3. Реальные принятые риски (25 записей)
 
-### 3.1. Root в контейнерах — 12 записей
+> После `sec/update-01` осталось 25 записей принятых рисков (было 33): закрыты root и writable rootfs `nginxions`,
+> root у `control` и `crowdsec`, `cap_add: SETGID`, 10+10 SQLite-алертов (sqlite-libs 3.54.1) и 8 находок
+> незапиненных apk. Разделы ниже — из первичного разбора; актуальный список — `.github/security/accepted-risks.json`
+> и отчёт прогона.
+
+### 3.1. Root в контейнерах — 9 записей (6, 7, 10–12, 51–53 — образы; 121 — `openappsec`)
 
 Записи: **6, 7** (Dockle CIS-DI-0001), **10, 11, 12** (Trivy config DS-0002), **51, 52, 53** (KICS Missing User), **119, 120, 121, 122** (runtime root-user).
 
@@ -69,17 +74,14 @@
 | 51 | kics | `deploy/openappsec/Dockerfile` | Missing User Instruction |
 | 52 | kics | `nginxions/Dockerfile` | Missing User Instruction |
 | 53 | kics | `deploy/dev/Dockerfile` | Missing User Instruction |
-| 119 | runtime | контейнер `control` | процессы root |
-| 120 | runtime | контейнер `nginxions` | процессы root |
 | 121 | runtime | контейнер `openappsec` | процессы root |
-| 122 | runtime | контейнер `crowdsec` | процессы root |
 
 **Как это эксплуатировать.** Нужен первый шаг — выполнение кода в соответствующем сервисе:
 
-- `nginxions`: RCE в nginx (баг парсера/модуля), в backend (auth bypass, upload, десериализация, path traversal) или в административной загрузке. После этого процесс уже root, но без capabilities (кроме SETGID), без `no-new-privileges`, под seccomp.
+- `nginxions`: RCE в nginx (баг парсера/модуля), в backend (auth bypass, upload, десериализация, path traversal) или в административной загрузке. Процесс работает от uid 1000 (не root), без capabilities, с read-only корневой ФС; последствия ограничены томами `/data`, политикой и ключами TLS этого контейнера.
 - `openappsec`: RCE в агенте/WAF-парсере или в локальном сервисе (shared storage/tuning/smartsync). Сеть — тот же network namespace, что у nginxions; локальные сервисы слушают только `127.0.0.1`.
-- `control`: RCE в `server.js` через Unix-socket RPC. Сеть отсутствует, rootfs read-only, capabilities нет. Дальше — только API брокера.
-- `crowdsec`: RCE в официальном образе. Rootfs read-only, внутренняя сеть, capabilities нет. Влияние — баны/логи, не хост.
+- `control`: RCE в `server.js` через Unix-socket RPC. Процесс non-root (группа сокета брокера), сети нет, rootfs read-only, capabilities нет. Дальше — только API брокера.
+- `crowdsec`: RCE в официальном образе. Процесс non-root (тот же uid, что nginxions), rootfs read-only, внутренняя сеть, capabilities нет. Влияние — баны/логи, не хост.
 - `dev`: только локальная разработка; образ не публикуется.
 
 **Последствия.**
@@ -94,7 +96,7 @@
 
 ---
 
-### 3.2. Writable rootfs — 2 записи (123, 124)
+### 3.2. Writable rootfs — 1 запись (`openappsec`; `nginxions` закрыт)
 
 | № | Где | Суть |
 |---:|---|---|
@@ -111,7 +113,7 @@
 
 ---
 
-### 3.3. `cap_add: SETGID` — 1 запись (125)
+### 3.3. `cap_add: SETGID` — закрыто (у `nginxions` больше нет capabilities)
 
 | № | Где | Суть |
 |---:|---|---|
@@ -162,7 +164,7 @@
 
 ---
 
-### 3.7. Незапиненные apk-пакеты — 1 запись (64)
+### 3.7. Незапиненные apk-пакеты — закрыто (`name~=major.minor` в `apk add`)
 
 | № | Где | Суть |
 |---:|---|---|
@@ -180,7 +182,7 @@
 |---:|---|---|
 | 66 | KICS | shared volumes в `deploy/compose.yaml` |
 
-**Как эксплуатировать.** Нужен RCE в одном из сервисов. Например, компрометация `nginxions` даёт доступ к логам nginx (их читает CrowdSec), сокету агента, своим секретам. Компрометация `crowdsec` даёт чтение логов nginx/open-appsec. Секреты не общие: у каждого сервиса свой subpath.
+**Как эксплуатировать.** Нужен RCE в одном из сервисов. Например, компрометация `nginxions` даёт доступ к логам nginx (их читает CrowdSec), сокету агента, своим секретам. Компрометация `crowdsec` даёт чтение логов nginx/open-appsec. Секреты не общие: у каждого потребителя свой том (старый `secrets` мигрируется один раз).
 
 **Последствия.** Lateral data access внутри стека. Хост не затрагивается. Дизайн осознанный: логи и IPC должны быть общими.
 
@@ -222,15 +224,13 @@
 
 ---
 
-### 3.11. Пакеты Alpine без исправления — 9 записей Grype (84–98)
+### 3.11. Пакеты Alpine без исправления — 3 записи Grype (Python/Certbot, BusyBox)
 
 Это не «ложные срабатывания»: пакеты действительно содержат уязвимый код, но путь эксплуатации в NginxionS отсутствует или ограничен.
 
-#### SQLite (`sqlite-libs 3.53.4-r0`) — 2 записи (84, 86)
+#### SQLite — закрыто
 
-CVE-2026-119371…119379, 119591. Это переполнения/DoS/UAF в SQLite (FTS, R-Tree, changeset, WAL, authorizer). NginxionS использует PostgreSQL; приложение не открывает SQLite-базы и не вызывает SQLite API. SQLite-библиотека присутствует транзитивно (Node/Python).
-
-**Эксплуатация:** нужен код, который откроет crafted SQLite DB или выполнит SQL через SQLite с недоверенным вводом. Сейчас такого пути нет. Если появится плагин/фича на SQLite — риск станет реальным (RCE/DoS/утечка памяти в процессе).
+`sqlite-libs 3.54.1` ставится в оба образа из Alpine 3.25 с проверкой sha256 (в 3.24 исправленных версий нет; пакет зависит только от musl, soname не меняется). CVE-2026-119371…119379 и 119591 закрыты.
 
 #### Python 3.14.10-r2 (Certbot) — 1 запись (88)
 

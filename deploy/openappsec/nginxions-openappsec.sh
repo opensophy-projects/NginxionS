@@ -9,6 +9,10 @@
 # The container owns the network namespace nginxions joins: the services listen on ports nginx leaves free.
 set -u
 
+# NginxionS: the container runs as root with the group of nginxions (compose.yaml: user 0:NGINXIONS_GID); files it
+# creates for the attachment and the learned state are group-writable, as the attachment creates them (umask 0002)
+umask 0002
+
 SHARED_STORAGE_PORT="${NGINXIONS_SHARED_STORAGE_PORT:-7811}"
 TUNING_PORT="${NGINXIONS_TUNING_PORT:-7813}"
 SMARTSYNC_PORT="${NGINXIONS_SMARTSYNC_PORT:-7815}"

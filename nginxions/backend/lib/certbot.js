@@ -1,7 +1,12 @@
 import dnsPlugins from "../certbot/dns-plugins.json" with { type: "json" };
+import { mkdir } from "node:fs/promises";
 import { certbot as logger } from "../logger.js";
 import errs from "./error.js";
 import utils from "./utils.js";
+
+// NginxionS: plugins are installed into the data volume, not into the Python of the image: the container runs as an
+// unprivileged user with a read-only root filesystem. PYTHONPATH of compose.yaml points certbot (its child process) here.
+const PLUGINS_DIR = process.env.NGINXIONS_PIP_TARGET || "/data/nginxions/pip";
 
 /**
  * Installs a cerbot plugin given the key for the object from
@@ -29,8 +34,10 @@ const installPlugin = async (pluginKey) => {
 	}
 	logger.start(`Installing ${pluginKey}...`);
 
+	await mkdir(PLUGINS_DIR, { recursive: true });
+
 	return utils
-		.execFile("pip", ["install", "--upgrade", "--no-cache-dir", plugin.package_name])
+		.execFile("pip", ["install", "--upgrade", "--no-cache-dir", "--target", PLUGINS_DIR, plugin.package_name])
 		.then((result) => {
 			logger.complete(`Installed ${pluginKey}`);
 			return result;
