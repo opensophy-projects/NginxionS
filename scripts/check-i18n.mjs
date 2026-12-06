@@ -34,7 +34,8 @@ const walk = (dir) =>
 	readdirSync(dir).flatMap((name) => {
 		const path = join(dir, name);
 		if (statSync(path).isDirectory()) return name === "locale" ? [] : walk(path);
-		return path.endsWith(".tsx") ? [path] : [];
+		// test fixtures hold text for the test itself, not for a person using the interface
+		return path.endsWith(".tsx") && !path.endsWith(".test.tsx") ? [path] : [];
 	});
 for (const file of walk(root)) {
 	if (skip.test(file.slice(root.length))) continue;
