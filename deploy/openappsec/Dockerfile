@@ -64,7 +64,7 @@ ARG APK_REFRESH=
 # hadolint ignore=SC2046
 RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a && \
     apk add --no-cache busybox zlib brotli bash libstdc++ icu-libs curl \
-        libunwind libxml2 pcre2 ca-certificates coreutils $(cat /tmp/boost.deps) && \
+        libunwind libxml2 pcre2 ca-certificates $(cat /tmp/boost.deps) && \
     rm /tmp/boost.deps && \
     if apk info -e python3 sqlite-libs; then echo "python3 or sqlite-libs in the agent image" >&2; exit 1; fi
 COPY --from=agent-build /out/self_managed_openappsec_manifest.json /tmp/self_managed_openappsec_manifest.json

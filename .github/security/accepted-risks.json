@@ -454,34 +454,6 @@
 		},
 		{
 			"tool": "kics",
-			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
-			"where": "deploy/compose.dev.yaml:53",
-			"reason": "test-upstream is traefik/whoami built from scratch: it has no shell, wget or any other program a healthcheck could run. It is a test-only service, never published, and the stack scripts wait for it by asking it over HTTP.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
-			"where": "deploy/test/compose.airgap.yaml:23",
-			"reason": "test-upstream is traefik/whoami built from scratch: it has no shell, wget or any other program a healthcheck could run. It is a test-only service, never published, and the stack scripts wait for it by asking it over HTTP.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
-			"where": "deploy/test/compose.dast.yaml:6",
-			"reason": "test-upstream is traefik/whoami built from scratch: it has no shell, wget or any other program a healthcheck could run. It is a test-only service, never published, and the DAST setup waits for it by asking it over HTTP.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "698ed579-b239-4f8f-a388-baa4bcb13ef8",
-			"where": "deploy/test/compose.training.yaml:6",
-			"reason": "test-upstream is traefik/whoami built from scratch: it has no shell, wget or any other program a healthcheck could run. It is a test-only service, never published, and the training stack waits for it by asking it over HTTP.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
 			"id": "e36d8880-3f78-4546-b9a1-12f0745ca0d5",
 			"reason": "the versions are pinned where KICS does not look: pnpm install --frozen-lockfile installs the lockfile of the frontend and of the backend; the dev image installs the version each dependency has in package.json",
 			"until": "2027-05-01",
@@ -807,102 +779,6 @@
 			},
 			"unfixed": true,
 			"reason": "CVE-2024-9410 is associated with the Sentry configuration of Ada.cx. Alpine ada-libs is the independent Ada C++ URL parser used by Node.js.",
-			"until": "2027-02-01"
-		},
-		{
-			"kind": "false-positive",
-			"tool": "grype-nginxions",
-			"id": "CVE-2016-2781",
-			"reason": "These Alpine split packages ship env, fmt or sha512sum. None supplies the affected chroot command. The full coreutils package is evaluated separately.",
-			"until": "2027-05-01",
-			"grypePackage": {
-				"names": [
-					"coreutils-env",
-					"coreutils-fmt",
-					"coreutils-sha512sum"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true
-		},
-		{
-			"kind": "false-positive",
-			"tool": "grype-nginxions-openappsec",
-			"id": "CVE-2016-2781",
-			"reason": "These Alpine split packages ship env, fmt or sha512sum. None supplies the affected chroot command. The full coreutils package is evaluated separately.",
-			"until": "2027-05-01",
-			"grypePackage": {
-				"names": [
-					"coreutils-env",
-					"coreutils-fmt",
-					"coreutils-sha512sum"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true
-		},
-		{
-			"tool": "grype-nginxions",
-			"id": "CVE-2016-2781",
-			"reason": "chroot --userspec of coreutils can be escaped through TIOCSTI of a terminal. No service of the image runs chroot, a container has no controlling terminal of a user, and Linux 6.2+ disables TIOCSTI. Alpine 3.24 ships coreutils 9.11 without a fix.",
-			"until": "2027-02-01",
-			"grypePackage": {
-				"names": [
-					"coreutils"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true
-		},
-		{
-			"tool": "grype-nginxions-openappsec",
-			"id": "CVE-2016-2781",
-			"reason": "chroot --userspec of coreutils can be escaped through TIOCSTI of a terminal. No service of the image runs chroot, a container has no controlling terminal of a user, and Linux 6.2+ disables TIOCSTI. Alpine 3.24 ships coreutils 9.11 without a fix.",
-			"until": "2027-02-01",
-			"grypePackage": {
-				"names": [
-					"coreutils"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true
-		},
-		{
-			"tool": "grype-nginxions",
-			"id": [
-				"CVE-2026-56391",
-				"CVE-2026-56392"
-			],
-			"grypePackage": {
-				"names": [
-					"coreutils",
-					"coreutils-env",
-					"coreutils-fmt",
-					"coreutils-sha512sum"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports these advisories for Coreutils 9.11 in Alpine 3.24. The runtime uses these tools for its own scripts; the observed scans provide no fixed package version.",
-			"until": "2027-02-01"
-		},
-		{
-			"tool": "grype-nginxions-openappsec",
-			"id": [
-				"CVE-2026-56391",
-				"CVE-2026-56392"
-			],
-			"grypePackage": {
-				"names": [
-					"coreutils",
-					"coreutils-env",
-					"coreutils-fmt",
-					"coreutils-sha512sum"
-				],
-				"version": "9.11-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports these advisories for Coreutils 9.11 in Alpine 3.24. The runtime uses these tools for its own scripts; the observed scans provide no fixed package version.",
 			"until": "2027-02-01"
 		},
 		{

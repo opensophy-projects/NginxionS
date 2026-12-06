@@ -310,7 +310,7 @@ ARG APK_REFRESH=
 RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a && \
     apk add --no-cache tzdata tini llvm-libunwind libc++ \
                        pcre2 luajit zlib-ng brotli zstd libxml2 libldap quickjs-ng-libs libmaxminddb-libs \
-                       curl coreutils findutils grep jq openssl shadow su-exec util-linux-misc \
+                       curl findutils grep jq openssl shadow su-exec util-linux-misc \
                        bash bash-completion nano \
                        logrotate goaccess fcgi \
                        git make \

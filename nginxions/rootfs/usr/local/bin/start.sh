@@ -213,7 +213,8 @@ if [ -d /data/tls/certbot/live ] && [ -d /data/tls/certbot/archive ]; then
   while IFS= read -r cert
   do
     rm -vf "$cert"
-    ln -rs "$(find /data/tls/certbot/archive/"$(echo "$cert" | sed "s|/data/tls/certbot/live/\(npm-[0-9]\+/.*\).pem|\1|g")"*.pem | sort -V | tail -n1 | sed "s|/data/tls/certbot/|../../|g")" "$cert"
+    # NginxionS: ln -s, not ln -rs: sed already made the target relative to this link, and coreutils is not installed
+    ln -sf "$(find /data/tls/certbot/archive/"$(echo "$cert" | sed "s|/data/tls/certbot/live/\(npm-[0-9]\+/.*\).pem|\1|g")"*.pem | sort -V | tail -n1 | sed "s|/data/tls/certbot/|../../|g")" "$cert"
   done < /tmp/certs.txt
   rm /tmp/certs.txt
 fi
@@ -501,9 +502,10 @@ if [ "$LOGROTATE" = "true" ]; then
           /data/nginx/logs/stream.log \
           /data/nginx/logs/error.log
 
-    if [ ! -L /data/nginx/access.log ]; then rm -f /data/nginx/access.log; ln -rs /data/nginx/logs/access.log /data/nginx/access.log; fi
-    if [ ! -L /data/nginx/stream.log ]; then rm -f /data/nginx/stream.log; ln -rs /data/nginx/logs/stream.log /data/nginx/stream.log; fi
-    if [ ! -L /data/nginx/error.log ]; then rm -f /data/nginx/error.log; ln -rs /data/nginx/logs/error.log /data/nginx/error.log; fi
+    # NginxionS: relative targets, not ln -rs: coreutils is not installed and the link lives in /data/nginx
+    if [ ! -L /data/nginx/access.log ]; then rm -f /data/nginx/access.log; ln -sf logs/access.log /data/nginx/access.log; fi
+    if [ ! -L /data/nginx/stream.log ]; then rm -f /data/nginx/stream.log; ln -sf logs/stream.log /data/nginx/stream.log; fi
+    if [ ! -L /data/nginx/error.log ]; then rm -f /data/nginx/error.log; ln -sf logs/error.log /data/nginx/error.log; fi
     rm -f /data/logrotate.state
 fi
 
