@@ -627,9 +627,9 @@
 				"names": [
 					"sqlite-libs"
 				],
-				"version": "3.53.4-r0"
+				"version": "3.54.1-r0"
 			},
-			"reason": "This advisory concerns the SQLite CLI recovery command. The CI image SBOM contains sqlite-libs, without the sqlite3 executable from the separate Alpine sqlite package.",
+			"reason": "the advisory is a command injection in the SQLite CLI (.recover output), not in the library: the images ship libsqlite3 only (Node.js and Certbot link it), no sqlite3 binary. Grype reports the advisory for sqlite-libs by package name. The library itself is 3.54.1, the version without the FTS/R-Tree/changeset/WAL advisories.",
 			"until": "2027-02-01"
 		},
 		{
@@ -640,9 +640,9 @@
 				"names": [
 					"sqlite-libs"
 				],
-				"version": "3.53.4-r0"
+				"version": "3.54.1-r0"
 			},
-			"reason": "This advisory concerns the SQLite CLI recovery command. The CI image SBOM contains sqlite-libs, without the sqlite3 executable from the separate Alpine sqlite package.",
+			"reason": "the advisory is a command injection in the SQLite CLI (.recover output), not in the library: the images ship libsqlite3 only (Node.js and Certbot link it), no sqlite3 binary. Grype reports the advisory for sqlite-libs by package name. The library itself is 3.54.1, the version without the FTS/R-Tree/changeset/WAL advisories.",
 			"until": "2027-02-01"
 		},
 		{
