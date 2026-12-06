@@ -3,7 +3,7 @@ module openappsec.io/log
 go 1.19
 
 require (
-	github.com/sirupsen/logrus v1.9.0
+	github.com/sirupsen/logrus v1.9.3
 	openappsec.io/ctxutils v0.6.0
 	openappsec.io/errors v0.8.0
 )

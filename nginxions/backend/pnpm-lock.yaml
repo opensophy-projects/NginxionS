@@ -63,7 +63,7 @@ importers:
         specifier: 4.18.1
         version: 4.18.1
       mysql2:
-        specifier: ^3.23.1
+        specifier: 3.24.6
         version: 3.24.6(@types/node@26.1.1)
       nodemailer:
         specifier: 10.2.1
@@ -87,7 +87,7 @@ importers:
         specifier: 5.0.1
         version: 5.0.1(express@5.2.1(supports-color@5.5.0))
       yaml:
-        specifier: ^2.8.3
+        specifier: 2.9.1
         version: 2.9.1
     devDependencies:
       '@apidevtools/swagger-parser':
