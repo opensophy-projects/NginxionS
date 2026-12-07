@@ -437,12 +437,6 @@
 		},
 		{
 			"tool": "scorecard",
-			"id": "FuzzingID",
-			"reason": "Parser fuzz tests run in CI and Nightly (scripts/fuzz.test.mjs) and the extended CI validates the API schema. Scorecard monitors separate integrations with OSS-Fuzz or ClusterFuzzLite.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "scorecard",
 			"id": "CIIBestPracticesID",
 			"reason": "the OpenSSF badge needs registering the project at bestpractices.dev; NginxionS registers nowhere",
 			"until": "2027-05-01"
@@ -752,12 +746,6 @@
 			"tool": "scorecard",
 			"id": "CITestsID",
 			"reason": "CI runs on every PR; Scorecard counts a PR merged before its checks ended",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "scorecard",
-			"id": "SecurityPolicyID",
-			"reason": "SECURITY.md is found (score 9); the point missing is a link to a reporting form of GitHub, a setting of the repository",
 			"until": "2027-05-01"
 		},
 		{
