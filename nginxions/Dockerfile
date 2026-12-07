@@ -316,7 +316,7 @@ RUN apk add --no-cache tzdata~=2026f tini~=0.19 llvm-libunwind~=22.1 libc++~=22.
                        pcre2~=10.49 luajit~=2.1 zlib-ng~=2.3 brotli~=1.2 zstd~=1.6 libxml2~=2.13 libldap~=2.6 quickjs-ng-libs~=0.11 libmaxminddb-libs~=1.13 \
                        curl~=8.23 findutils~=4.10 grep~=3.12 jq~=1.8 openssl~=3.5 shadow~=4.20 su-exec~=0.3 util-linux-misc~=2.42 \
                        bash~=5.3 bash-completion~=2.17 nano~=9.3 \
-                       logrotate~=3.22 goaccess~=1.10 fcgi~=2.4 \
+                       logrotate~=3.22 fcgi~=2.4 \
                        git~=2.54 make~=4.4 \
                        nodejs~=24.22 python3~=3.14
 RUN wget -q -t 5 -T 30 https://cdn.alpinelinux.org/v3.25/main/x86_64/sqlite-libs-3.54.1-r0.apk -O /tmp/sqlite-libs.apk && \
