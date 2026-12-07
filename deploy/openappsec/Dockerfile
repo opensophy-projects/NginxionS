@@ -133,12 +133,11 @@ LABEL org.opencontainers.image.source="https://github.com/opensophy-projects/NPM
 # healthy while the agent listens; nginxions-openappsec.sh keeps every service running
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=2s --retries=3 \
     CMD ["nc", "-z", "-w", "4", "127.0.0.1", "7777"]
-# root: the nano agent of open-appsec runs as root (its shared memory and IPC with the attachment of nginx); its own
-# services listen on 127.0.0.1 only. nginxions-control, run from this image in its container, reads the Docker socket
-# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
 # NginxionS: the image runs as an unprivileged user (uid 1000, the group of the services): the compose file sets the
-# user of every container explicitly, and the agent, whose installers need root, asks for it with its own user: ("0:0").
+# user of every container explicitly (the one-shot nginxions-init runs as 0:0, it chowns the volumes of the stack).
+# The installers of the agent accept the unprivileged user with NGINXIONS_ALLOW_NON_ROOT.
 # The scanners (Dockle CIS-DI-0001, Trivy DS-0002, KICS Missing User) read the last USER of the file.
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
 USER 1000:1000
 
 ENTRYPOINT ["/nginxions-openappsec.sh"]

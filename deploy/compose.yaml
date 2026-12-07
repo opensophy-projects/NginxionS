@@ -96,9 +96,6 @@ services:
     <<: *managed
     image: ${NGINXIONS_REGISTRY}/nginxions-openappsec:${NGINXIONS_VERSION}
     container_name: nginxions-openappsec
-    # NginxionS: root (the installers of the agent require uid 0) with the group of nginxions: the shared memory of
-    # the attachment, the learned state and the policy are written by both, so new files are group-writable (umask
-    # 0002) and belong to group NGINXIONS_GID. The runtime check still counts this container as root on purpose.
     # NginxionS: the agent runs as the unprivileged user of the other services (uid 1000). Its installers write to
     # these paths of the image at every start; the tmpfs holds them (the image stays read-only). The group is the one
     # of nginxions, so the attachment (uid 1000) and the agent share the learned state and the policy.
@@ -113,7 +110,6 @@ services:
       - /usr/share/waf2_engine:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
       - /etc/waf2_engine:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
       - /var/waf2_engine:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
-      - /var/logs/nano_agent:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755
     # no process gains privileges it did not start with (setuid binaries, file capabilities)
     security_opt:
       - no-new-privileges:true
