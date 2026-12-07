@@ -15,10 +15,8 @@ services:
 
   control:
     environment:
-      # the same for nginxions-control (control/server.js), on a volume: its root filesystem is read-only
-      NODE_V8_COVERAGE: /coverage
-    volumes:
-      - coverage-control:/coverage
+      # the same for nginxions-control (control/server.js), in the tmpfs of its read-only root filesystem
+      NODE_V8_COVERAGE: /tmp/coverage
 
   test-upstream:
     # Built by the CI job "images" from deploy/test/upstream: whoami on Alpine, with a healthcheck (the scratch image
@@ -26,8 +24,6 @@ services:
     image: ${NGINXIONS_REGISTRY}/nginxions-test-upstream:${NGINXIONS_VERSION}
     build:
       context: ./test/upstream
-      args:
-        WHOAMI_VERSION: ${WHOAMI_VERSION}
     container_name: nginxions-test-upstream
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
@@ -85,4 +81,3 @@ networks:
 
 volumes:
   test-state: {}
-  coverage-control: {}

@@ -230,6 +230,10 @@ run_installation()
     install_policy $is_debug_mode "$var_certs_dir"
     install_waap
 
+    # NginxionS: nginxions-control, the unprivileged group of this container (not root), reads the learned state and
+    # the policy the agent writes here; the folder and its files are readable to that group (it never writes them)
+    cp_exec "chmod -R g+rX $WAAP_POLICY_FOLDER_PATH"
+
     # NginxionS: the converter of Snort signatures in JavaScript (no Python in the image)
     cp_exec "cp -f scripts/snort_to_ips_local.mjs $SNORT_SCRIPTS_PATH/snort_to_ips_local.mjs"
 
@@ -305,7 +309,10 @@ run()
     fi
 }
 
-if [ "$(id -u)" != "0" ]; then
+# NginxionS: the container of the agent runs as an unprivileged user (compose.yaml); the files it installs go to
+# the tmpfs of the image and to its volumes, so no administrative privilege is needed. The check of upstream stays
+# for other installations.
+if [ "$(id -u)" != "0" ] && [ "$NGINXIONS_ALLOW_NON_ROOT" != "true" ]; then
     echo "Administrative privileges required for this package (use su or sudo)"
     exit 1
 fi

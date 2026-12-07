@@ -10,25 +10,31 @@ else
 fi
 
 if [ "$ACME_KEY_TYPE" = "rsa" ]; then
-    sed -i "s|key-type = ecdsa|key-type = rsa|g" /etc/certbot.ini
+    sed -i "s|key-type = ecdsa|key-type = rsa|g" /data/nginxions/certbot.ini
     if [ "$ACME_KEY_SIZE" != "4096" ]; then
-        sed -i "s|rsa-key-size = .*|rsa-key-size = $ACME_KEY_SIZE|g" /etc/certbot.ini
+        sed -i "s|rsa-key-size = .*|rsa-key-size = $ACME_KEY_SIZE|g" /data/nginxions/certbot.ini
     fi
 else
     if [ "$ACME_KEY_SIZE" != "secp384r1" ]; then
-        sed -i "s|elliptic-curve = .*|elliptic-curve = $ACME_KEY_SIZE|g" /etc/certbot.ini
+        sed -i "s|elliptic-curve = .*|elliptic-curve = $ACME_KEY_SIZE|g" /data/nginxions/certbot.ini
     fi
 fi
 if [ "$ACME_MUST_STAPLE" = "false" ]; then
-    sed -i "s|must-staple = true|must-staple = false|g" /etc/certbot.ini
+    sed -i "s|must-staple = true|must-staple = false|g" /data/nginxions/certbot.ini
 fi
 if [ "$ACME_SERVER_TLS_VERIFY" = "false" ]; then
-    sed -i "s|no-verify-ssl = false|no-verify-ssl = true|g" /etc/certbot.ini
+    sed -i "s|no-verify-ssl = false|no-verify-ssl = true|g" /data/nginxions/certbot.ini
 fi
 # NginxionS: the profile is a setting of each ACME server (Settings -> ACME), passed with --preferred-profile and kept
 # in the renewal file of the certificate: no profile for all in certbot.ini, the renewal files are left as they are
-sed -i -E "s/^#?(required|preferred)-profile.*$/#required-profile/" /etc/certbot.ini
+sed -i -E "s/^#?(required|preferred)-profile.*$/#required-profile/" /data/nginxions/certbot.ini
 
+
+if [ "$(id -u)" != "0" ] && { [ "$PHP83" = "true" ] || [ "$PHP84" = "true" ] || [ "$PHP85" = "true" ]; }; then
+    echo "PHP-FPM needs root and a writable root filesystem: this container runs as an unprivileged user." >&2
+    echo "Set user: \"0:0\" and read_only: false for the nginxions service in a compose override (docs/ENV-INVENTORY.md)." >&2
+    exit 1
+fi
 
 if [ "$PHP83" = "true" ]; then
     apk add --no-cache php83-fpm
@@ -525,8 +531,16 @@ find /data/tls \
      -not -perm 600 \
      -exec chmod 600 {} \;
 
-rm -vf /usr/local/nginx/logs/nginx.pid
 rm -vf /run/*.sock
+
+# NginxionS: the container runs as its unprivileged user (compose.yaml): nothing below needs root. The nginx pid file
+# is /run/nginx.pid (nginx.conf), a tmpfs, so the old path of the image is only removed when the container still
+# starts as root (an override of the image for PHP, see docs/ENV-INVENTORY.md)
+if [ "$(id -u)" = "0" ]; then
+    rm -vf /usr/local/nginx/logs/nginx.pid
+else
+    exec launch.sh
+fi
 
 if [ "$PUID" != "0" ]; then
     if [ -n "$(getent group "$PGID" 2>/dev/null)" ]; then

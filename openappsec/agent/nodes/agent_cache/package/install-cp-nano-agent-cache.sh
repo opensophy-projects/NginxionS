@@ -120,7 +120,10 @@ run()
     fi
 }
 
-if [ "$(id -u)" != "0" ]; then
+# NginxionS: the container of the agent runs as an unprivileged user (compose.yaml); the files it installs go to
+# the tmpfs of the image and to its volumes, so no administrative privilege is needed. The check of upstream stays
+# for other installations.
+if [ "$(id -u)" != "0" ] && [ "$NGINXIONS_ALLOW_NON_ROOT" != "true" ]; then
     echo "Administrative privileges required for this Package (use su or sudo)"
     exit 1
 fi

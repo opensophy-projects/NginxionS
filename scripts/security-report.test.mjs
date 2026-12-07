@@ -129,19 +129,20 @@ test("ZAP SQL injection is classified as a false positive only for the reviewed 
 });
 
 test("Grype exceptions match only the reviewed advisory, exact Alpine package and version without a fix", (t) => {
-	const sqlite = (id, name = "sqlite-libs", version = "3.53.4-r0", versions = []) => ({
+	// python3/Certbot of Alpine 3.24 has no fixed package: the entry is "unfixed" and matches one package and version
+	const python = (id, name = "python3", version = "3.14.10-r2", versions = []) => ({
 		artifact: { name, version, type: "apk" },
 		vulnerability: { id, severity: "High", fix: { versions } },
 	});
-	const known = "CVE-2026-119373";
+	const known = "CVE-2026-119170";
 	const report = runReport(t, {
 		"grype-nginxions.json": {
 			matches: [
-				sqlite(known),
-				sqlite("CVE-2026-999999"),
-				sqlite(known, "other-sqlite-libs"),
-				sqlite(known, "sqlite-libs", "3.53.5-r0"),
-				sqlite("CVE-2026-119374", "sqlite-libs", "3.53.4-r0", ["3.54.0-r0"]),
+				python(known),
+				python("CVE-2026-999999"),
+				python(known, "other-python3"),
+				python(known, "python3", "3.14.9-r0"),
+				python("CVE-2026-103995", "python3", "3.14.10-r2", ["3.14.11-r0"]),
 			],
 		},
 	}, { scope: "images" });

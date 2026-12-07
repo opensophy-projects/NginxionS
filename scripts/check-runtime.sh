@@ -32,8 +32,10 @@ docker inspect $ids | jq '
         then finding("cap-drop"; "medium"; "cap_drop без ALL") else empty end ),
       ( if (($c.HostConfig.SecurityOpt // []) | map(select(startswith("no-new-privileges"))) | length) == 0
         then finding("no-new-privileges"; "medium"; "нет security_opt no-new-privileges") else empty end ),
-      ( if (($c.Config.User // "") | IN("", "0", "root", "0:0", "root:root"))
-        then finding("root-user"; "low"; "процессы работают от root") else empty end ),
+      ( ($c.Config.User // "") as $u
+        | ($u | split(":")[0]) as $uid
+        | if ($uid == "" or $uid == "0" or $uid == "root")
+          then finding("root-user"; "low"; "процессы работают от root\(if $u == "" then "" else ": " + $u end)") else empty end ),
       ( if $c.HostConfig.ReadonlyRootfs | not
         then finding("writable-rootfs"; "low"; "корневая файловая система доступна на запись") else empty end ),
       ( ($c.HostConfig.PortBindings // {}) | to_entries[] | .key as $port | .value[]?

@@ -18,6 +18,8 @@ export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-nginxions-upgrade}"
 bash deploy/broker/manage.sh prepare "$COMPOSE_PROJECT_NAME"
 compose=(docker compose -f deploy/compose.yaml -f deploy/test/compose.airgap.yaml)
 seed_compose=("${compose[@]}")
+# before sec/update-01 the images ran as root and wrote the nginx configuration under /usr/local/nginx of the image
+seed_compose+=(-f deploy/test/compose.upgrade-legacy-root.yaml)
 net="${COMPOSE_PROJECT_NAME}_edge"
 services=(nginxions openappsec crowdsec test-upstream)
 state="${COMPOSE_PROJECT_NAME}-state"
@@ -68,7 +70,9 @@ fi
 docker volume create "$state" > /dev/null
 # The old release predates nginxions-test-upstream (test-only service): give the seed stack the image of this build.
 docker tag "$NEW_REGISTRY/nginxions-test-upstream:$NEW_VERSION" "$FROM_REGISTRY/nginxions-test-upstream:$FROM_VERSION"
-NGINXIONS_REGISTRY="$FROM_REGISTRY" NGINXIONS_VERSION="$FROM_VERSION" "${seed_compose[@]}" up -d --no-build "${services[@]}"
+# NGINXIONS_UID/GID=0: nginxions-init hands the volumes to the user the old images run as
+NGINXIONS_REGISTRY="$FROM_REGISTRY" NGINXIONS_VERSION="$FROM_VERSION" NGINXIONS_UID=0 NGINXIONS_GID=0 \
+  "${seed_compose[@]}" up -d --no-build "${services[@]}"
 wait_healthy
 check seed
 

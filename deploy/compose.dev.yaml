@@ -22,10 +22,12 @@ services:
     # the healthcheck of compose.yaml, here too: KICS checks each compose file alone (capabilities and
     # no-new-privileges come from compose.yaml; a list repeated in an overlay is refused by compose)
     healthcheck:
-      test: ["CMD", "test", "-s", "/secrets/nginxions/db_password"]
+      test: ["CMD", "test", "-s", "/secrets-nginxions/db_password"]
 
   nginxions:
     image: nginxions:dev
+    # the overlay syncs nginxions/backend into /app (docker compose watch): a read-only root filesystem would refuse it
+    read_only: false
     # the healthcheck of compose.yaml, here too: KICS checks each compose file alone (capabilities and
     # no-new-privileges come from compose.yaml; a list repeated in an overlay is refused by compose)
     healthcheck:
@@ -56,8 +58,6 @@ services:
     image: ${NGINXIONS_REGISTRY}/nginxions-test-upstream:${NGINXIONS_VERSION}
     build:
       context: ./test/upstream
-      args:
-        WHOAMI_VERSION: ${WHOAMI_VERSION}
     container_name: nginxions-test-upstream
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]

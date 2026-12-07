@@ -195,7 +195,7 @@ let providersCache = null;
 /** the codes of the DNS providers of lego (`lego dnshelp`) */
 export const dnsProviders = async () => {
 	if (providersCache) return providersCache;
-	const text = await runLego(["dnshelp"]);
+	const text = await runLego(["--path", LEGO_PATH, "dnshelp"]);
 	const at = text.indexOf("Supported DNS providers:");
 	const list = at < 0 ? "" : text.slice(at + "Supported DNS providers:".length).split(/\n\s*\n/)[0];
 	providersCache = list
@@ -208,7 +208,7 @@ export const dnsProviders = async () => {
 /** what a provider needs (`lego dnshelp -c <code>`): its variables and their meaning */
 export const dnsProviderHelp = async (code) => {
 	if (!(await dnsProviders()).includes(code)) throw new errs.ItemNotFoundError(code);
-	return runLego(["dnshelp", "-c", code]);
+	return runLego(["--path", LEGO_PATH, "dnshelp", "-c", code]);
 };
 
 export default { issue, revoke, dnsProviders, dnsProviderHelp, REASON };

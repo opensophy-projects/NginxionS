@@ -3,6 +3,7 @@
 #include "shmem_ipc.h"
 
 #include <stdlib.h>
+#include <errno.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <fcntl.h>
@@ -57,9 +58,19 @@ shareQueue(const char *shmem_path, const uint32_t user_id, const uint32_t group_
 {
     int fd = open(shmem_path, O_RDWR | O_NOFOLLOW | O_CLOEXEC);
     if (fd == -1) return -1;
-    int ret = (fchown(fd, user_id, group_id) == -1 || fchmod(fd, 0660) == -1) ? -1 : 0;
+    // NginxionS: the agent runs as root with the group of nginx and without capabilities (cap_drop: ALL). fchown to the
+    // uid of nginx fails with EPERM; the queue is shared through that group (0660) anyway, and the same holds for
+    // fchmod on a queue the attachment created. Any other error is still a failure.
+    if (fchown(fd, user_id, group_id) == -1 && errno != EPERM) {
+        close(fd);
+        return -1;
+    }
+    if (fchmod(fd, 0660) == -1 && errno != EPERM) {
+        close(fd);
+        return -1;
+    }
     close(fd);
-    return ret;
+    return 0;
 }
 
 static SharedRingQueue *

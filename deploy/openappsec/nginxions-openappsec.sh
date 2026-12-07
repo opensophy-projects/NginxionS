@@ -9,11 +9,25 @@
 # The container owns the network namespace nginxions joins: the services listen on ports nginx leaves free.
 set -u
 
+# NginxionS: the container runs as the unprivileged user of the other services (compose.yaml: NGINXIONS_UID/GID);
+# files it creates for the attachment and the learned state are group-writable (umask 0002)
+umask 0002
+
+# NginxionS: the container runs without root and with a read-only root filesystem: /etc/cp is a tmpfs (the agent
+# installs its services there at every start). The files the image carries in it (the signatures of the IPS of
+# NginxionS) are copied into it first, with the rights of the user.
+if [ -d /etc/cp-default/nginxions ]; then
+    mkdir -p /etc/cp/nginxions
+    cp -R /etc/cp-default/nginxions/. /etc/cp/nginxions/
+    chown -R "$(id -u):$(id -g)" /etc/cp/nginxions 2> /dev/null || true
+fi
+
 SHARED_STORAGE_PORT="${NGINXIONS_SHARED_STORAGE_PORT:-7811}"
 TUNING_PORT="${NGINXIONS_TUNING_PORT:-7813}"
 SMARTSYNC_PORT="${NGINXIONS_SMARTSYNC_PORT:-7815}"
 AGENT_SETTINGS=/ext/appsec/nginxions-agent.env
-AGENT_PID_FILE=/run/nginxions-agent.pid
+# NginxionS: /run is part of the read-only image; /tmp is a tmpfs of the container
+AGENT_PID_FILE=/tmp/nginxions-agent.pid
 
 log() { echo "nginxions-openappsec: $*" >&2; }
 

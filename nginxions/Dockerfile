@@ -35,8 +35,8 @@ COPY patches/*.patch /src
 COPY rootfs/usr/local/bin/git-clone-commit.sh /usr/local/bin/git-clone-commit.sh
 
 RUN apk upgrade --no-cache -a && \
-    apk add --no-cache git clang lld compiler-rt llvm-libunwind-dev libc++-dev linux-headers cmake ninja make llvm file \
-                       libatomic_ops-dev pcre2-dev luajit-dev zlib-ng-dev brotli-dev zstd-dev libxslt-dev openldap-dev quickjs-ng-dev libmaxminddb-dev clang-dev
+    apk add --no-cache git~=2.54 clang22~=22.1 lld22~=22.1 compiler-rt~=22.1 llvm-libunwind-dev~=22.1 libc++-dev~=22.1 linux-headers~=7.0 cmake~=4.2 ninja-is-really-ninja~=1.13 make~=4.4 llvm~=22 file~=5.47 \
+                       libatomic_ops-dev~=7.10 pcre2-dev~=10.49 luajit-dev~=2.1 zlib-ng-dev~=2.3 brotli-dev~=1.2 zstd-dev~=1.6 libxslt-dev~=1.1 openldap-dev~=2.6 quickjs-ng-dev~=0.11 libmaxminddb-dev~=1.13 clang22-dev~=22.1
 
 RUN for f in $(apk info --no-cache -qL libgcc-static libstdc++-dev); do rm /"$f"; done && \
     echo "-fuse-ld=lld --rtlib=compiler-rt --unwindlib=libunwind -stdlib=libc++ -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE" | tee /etc/clang*/*.cfg
@@ -206,9 +206,9 @@ ARG NODE_ENV=production
 ARG NODE_OPTIONS=--use-openssl-ca
 WORKDIR /app
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml /app/
-RUN apk upgrade --no-cache -a && \
-    apk add --no-cache nodejs pnpm llvm file && \
-    pnpm install --frozen-lockfile && \
+RUN apk upgrade --no-cache -a
+RUN apk add --no-cache nodejs~=24.22 pnpm~=11.29 llvm~=22 file~=5.47
+RUN pnpm install --frozen-lockfile && \
     pnpm cache delete && \
     find /app/node_modules -name "*.map" -delete && \
     find /app/node_modules -name "*.node" -type f -exec llvm-strip -s {} \; && \
@@ -226,9 +226,9 @@ WORKDIR /app
 COPY backend/package.json backend/pnpm-lock.yaml backend/pnpm-workspace.yaml /app/
 # NginxionS: better-sqlite3 has no prebuilt binary for every Node.js of Alpine (none for 24.22.1/musl): node-gyp,
 # a compiler and the headers of Node.js build it from its source then. Only in this stage, not in the image.
-RUN apk upgrade --no-cache -a && \
-    apk add --no-cache nodejs pnpm llvm file nodejs-dev npm python3 make g++ && \
-    ln -s /usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp && \
+RUN apk upgrade --no-cache -a
+RUN apk add --no-cache nodejs~=24.22 pnpm~=11.29 llvm~=22 file~=5.47 nodejs-dev~=24.22 npm~=11.12 python3~=3.14 make~=4.4 g++~=15.2
+RUN ln -s /usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp && \
     export npm_config_nodedir=/usr && \
     pnpm install --frozen-lockfile --prod && \
     pnpm cache delete && \
@@ -250,8 +250,8 @@ ARG LEGO_VERSION=v4.35.2
 # libraries raised over the ones of the release: their versions have known vulnerabilities (Trivy, docs/DEVSECOPS.md)
 ARG LEGO_UPGRADES="golang.org/x/crypto@v0.58.1-0.20261009181718-2f1f834330b2 golang.org/x/net@v0.62.0 golang.org/x/text@v0.43.0 google.golang.org/grpc@v1.85.0 github.com/go-jose/go-jose/v4@v4.1.9 software.sslmate.com/src/go-pkcs12@v0.7.2 go.opentelemetry.io/otel@v1.47.0 go.opentelemetry.io/otel/trace@v1.47.0 go.opentelemetry.io/otel/metric@v1.47.0"
 WORKDIR /build
-RUN apk add --no-cache file && \
-    export GOTOOLCHAIN=local GOFLAGS=-trimpath GOPATH=/go && \
+RUN apk add --no-cache file~=5.47
+RUN export GOTOOLCHAIN=local GOFLAGS=-trimpath GOPATH=/go && \
     go mod init build && \
     go get "github.com/go-acme/lego/v4/cmd/lego@$LEGO_VERSION" $LEGO_UPGRADES && \
     CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" \
@@ -307,16 +307,24 @@ WORKDIR /app
 # NginxionS: the day of the build (CI passes the UTC date): a new value rebuilds this layer, so "apk upgrade" takes the
 # security fixes of Alpine at least daily instead of an old layer of the build cache
 ARG APK_REFRESH=
-RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a && \
-    apk add --no-cache tzdata tini llvm-libunwind libc++ \
-                       pcre2 luajit zlib-ng brotli zstd libxml2 libldap quickjs-ng-libs libmaxminddb-libs \
-                       curl findutils grep jq openssl shadow su-exec util-linux-misc \
-                       bash bash-completion nano \
-                       logrotate goaccess fcgi \
-                       git make \
-                       nodejs python3 && \
-    \
-    git config --global advice.detachedHead false && \
+# NginxionS: sqlite-libs 3.54.1 from Alpine 3.25 (the fixes of the FTS/R-Tree/changeset/WAL advisories). Alpine 3.24
+# still ships 3.53.4; the package is musl-only, its soname is unchanged and apk checks the Alpine signature. The sha256
+# pins the exact file. Drop it when v3.24 has 3.54.1 (the build fails then, which is the reminder).
+RUN echo "packages of ${APK_REFRESH:-this build}"
+RUN apk upgrade --no-cache -a
+RUN apk add --no-cache tzdata~=2026f tini~=0.19 llvm-libunwind~=22.1 libc++~=22.1 \
+                       pcre2~=10.49 luajit~=2.1 zlib-ng~=2.3 brotli~=1.2 zstd~=1.6 libxml2~=2.13 libldap~=2.6 quickjs-ng-libs~=0.11 libmaxminddb-libs~=1.13 \
+                       curl~=8.23 findutils~=4.10 grep~=3.12 jq~=1.8 openssl~=3.5 shadow~=4.20 su-exec~=0.3 util-linux-misc~=2.42 \
+                       bash~=5.3 bash-completion~=2.17 nano~=9.3 \
+                       logrotate~=3.22 fcgi~=2.4 \
+                       git~=2.54 make~=4.4 \
+                       nodejs~=24.22 python3~=3.14
+RUN wget -q -t 5 -T 30 https://cdn.alpinelinux.org/v3.25/main/x86_64/sqlite-libs-3.54.1-r0.apk -O /tmp/sqlite-libs.apk && \
+    printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk > /tmp/sqlite-libs.sha256 && \
+    sha256sum -c /tmp/sqlite-libs.sha256 && \
+    apk add --no-cache /tmp/sqlite-libs.apk
+RUN rm /tmp/sqlite-libs.apk /tmp/sqlite-libs.sha256
+RUN git config --global advice.detachedHead false && \
     git config --global init.defaultBranch main && \
     \
     mkdir -p /usr/local/share/lua/5.1/resty && \
@@ -369,6 +377,18 @@ RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a &
 COPY --from=frontend /app/dist /app/frontend
 # NginxionS: offline CrowdSec seed, copied into the crowdsec volumes by nginxions-init
 COPY --from=crowdsec-seed /seed /opt/nginxions/crowdsec-seed
+
+# NginxionS: the nginx configuration of the container is generated at start into the volume nginxions-conf (and reset
+# from this pristine copy every start); /etc/certbot.ini points into the data volume, where an unprivileged start.sh
+# writes the ACME settings. The image itself stays read-only (compose.yaml: read_only: true).
+RUN cp -a /usr/local/nginx/conf /usr/local/nginx/conf-default && \
+    cp -a /app/templates /app/templates-default && \
+    ln -sfn /data/nginxions/certbot.ini /etc/certbot.ini
+
+# NginxionS: the image runs as an unprivileged user (uid 1000, the group of the services): the compose file sets the
+# user of every container explicitly, and nginxions-init, which hands the volumes over, asks for root with its own
+# user: ("0:0"). The scanners (Dockle CIS-DI-0001, Trivy DS-0002, KICS Missing User) read the last USER of the file.
+USER 1000:1000
 
 ENTRYPOINT ["tini", "--", "entrypoint.sh"]
 # NginxionS: exec form (hadolint DL3025), no shell around the check

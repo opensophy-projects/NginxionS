@@ -13,6 +13,7 @@
 | Переменная | Upstream по умолчанию | NginxionS по умолчанию | Класс | Фаза |
 |---|---|---|---|---|
 | `TZ` | — (обязательна) | `UTC` | GUI (Администрирование → Настройки → Общие) | 4 ✅ |
+| `NGINXIONS_UID`, `NGINXIONS_GID` | — | `1000:1000` | Bootstrap (`deploy/.env`) | — |
 | `PUID`, `PGID` | `0` | `0` | Bootstrap | — |
 | `HTTP_PORT`, `HTTPS_PORT`, `NPM_PORT`, `GOA_PORT` | 80, 443, 81, 91 | те же; внешние порты — `NGINXIONS_*_PORT` | Bootstrap | — |
 | `IPV4_BINDING`, `IPV6_BINDING`, `NPM_*_BINDING`, `GOA_*_BINDING`, `*_LISTEN_LOCALHOST` | все адреса | те же | Bootstrap | — |
@@ -40,7 +41,7 @@
 | `NGINXIONS_CHECK_VERSION` | — (проверка всегда включена) | **`false`** ✅ | Совместимость со старым API. Ручная проверка находится в боковом меню | 4 ✅ |
 | `LOGROTATE`, `LOGROTATIONS` | `false`, 3 | **`true`** (логи нужны CrowdSec и аналитике), 3 | NginxionS фиксирует `LOGROTATE`; `LOGROTATIONS` — GUI (Администрирование → Настройки → Журналы) | 4 ✅ |
 | `GOA`, `GOACLA` | `false` | `false` | Заменяется аналитикой NginxionS (Аналитика) | 4 ✅ |
-| `PHP83`, `PHP84`, `PHP85` | `false` | `false` | PHP нет в образе NginxionS; если понадобится — GUI | позже |
+| `PHP83`, `PHP84`, `PHP85` | `false` | `false` | PHP нет в образе NginxionS; если понадобится — GUI. PHP-FPM ставится `apk` при старте, поэтому требует root и writable image: переопределите `user: "0:0"` и `read_only: false` для сервиса `nginxions` | позже |
 | `INITIAL_DEFAULT_PAGE` | `congratulations` | то же | NginxionS фиксирует (настройка «страница по умолчанию» уже есть в GUI upstream) | — |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_DOMAIN`, `OIDC_REQUIRE_VERIFIED_EMAIL`, `OIDC_DISABLE_PASSWORD` | — | — | GUI (Администрирование → Вход через OIDC) | 3 |
 | `AUTH_REQUEST_*_UPSTREAM` (Anubis, Tinyauth, oauth2-proxy, VoidAuth, Authelia, Authentik) | — | — | GUI (Безопасность → Внешняя аутентификация) | позже |

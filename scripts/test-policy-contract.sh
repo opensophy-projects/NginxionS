@@ -31,10 +31,21 @@ node scripts/policy-contract.mjs write "$out" > "$out/cases.txt"
 mapfile -t cases < "$out/cases.txt"
 
 # the first policy is there at the start, as in the stack (the backend writes it before the agent starts)
+# NginxionS: the image runs as uid 1000 and writes the paths its installers fill at every start; the stack gives it
+# tmpfs (compose.yaml), here they are made for the test too. The agent accepts the unprivileged user on request.
+uid=1000
+gid=1000
 docker run -d --name "$name" --security-opt no-new-privileges:true --cap-drop ALL \
-  -e autoPolicyLoad=false -e TZ=UTC "$IMAGE" --hybrid-mode > /dev/null
+  --tmpfs "/ext:uid=$uid,gid=$gid,mode=0755" \
+  --tmpfs "/etc/cp:uid=$uid,gid=$gid,mode=0755,exec" \
+  --tmpfs "/usr/lib/cpnano:uid=$uid,gid=$gid,mode=0755,exec" \
+  --tmpfs "/usr/share/waf2_engine:uid=$uid,gid=$gid,mode=0755,exec" \
+  --tmpfs "/etc/waf2_engine:uid=$uid,gid=$gid,mode=0755,exec" \
+  --tmpfs "/var/waf2_engine:uid=$uid,gid=$gid,mode=0755,exec" \
+  --tmpfs "/var/log/nano_agent:uid=$uid,gid=$gid,mode=0755" \
+  -e NGINXIONS_ALLOW_NON_ROOT=true -e autoPolicyLoad=false -e TZ=UTC "$IMAGE" --hybrid-mode > /dev/null
 docker exec "$name" mkdir -p /ext/appsec
-docker cp "$out/contract.rules" "$name:/ext/appsec/contract.rules"
+docker exec -i "$name" sh -c 'cat > /ext/appsec/contract.rules' < "$out/contract.rules"
 docker exec -i "$name" sh -c 'cat > /ext/appsec/local_policy.yaml' < "$out/${cases[0]}.yaml"
 
 echo "==> the agent starts"

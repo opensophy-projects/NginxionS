@@ -97,7 +97,9 @@ fi
 
 # Prerequisites for installation
 cur_uid=$(id -u)
-if [ "${cur_uid}" != "0" ]; then
+# NginxionS: the container of the agent runs as an unprivileged user (compose.yaml): the files of the services go to
+# the tmpfs of the container and to its volumes, so the installation needs no administrative privilege.
+if [ "${cur_uid}" != "0" ] && [ "$NGINXIONS_ALLOW_NON_ROOT" != "true" ]; then
     cp_print "Error, cp-nano-agent service installation requires root permissions, please re-run as root" ${FORCE_STDOUT}
     exit 1
 fi

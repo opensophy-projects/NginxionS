@@ -398,6 +398,34 @@ static int handle_null (void *ctx)
 }
 
 /*
+ * Free what a failed parse left behind: the values already parsed (the root and the values on the stack of the
+ * context) and the stack itself. Without this, a parse that fails in the middle of a document leaks every value
+ * parsed so far (CVE-2023-33460, the leak of yajl_tree_parse): a server that parses JSON with it runs out of
+ * memory.
+ * NginxionS: upstream did not fix this (the last commit of lloyd/yajl is from 2015).
+ */
+static void context_free (context_t *ctx)
+{
+    stack_elem_t *elem;
+
+    if (ctx->root != NULL)
+    {
+        yajl_tree_free (ctx->root);
+        ctx->root = NULL;
+    }
+    while (ctx->stack != NULL)
+    {
+        elem = ctx->stack;
+        ctx->stack = elem->next;
+        if (elem->key != NULL)
+            free (elem->key);
+        if (elem->value != NULL)
+            yajl_tree_free (elem->value);
+        free (elem);
+    }
+}
+
+/*
  * Public functions
  */
 yajl_val yajl_tree_parse (const char *input,
@@ -445,6 +473,9 @@ yajl_val yajl_tree_parse (const char *input,
              YA_FREE(&(handle->alloc), internal_err_str);
         }
         yajl_free (handle);
+        /* NginxionS: the values parsed before the error are lost with the handle: free them (CVE-2023-33460,
+           the leak of yajl_tree_parse: a server that parses JSON with it leaks memory until it runs out) */
+        context_free (&ctx);
         return NULL;
     }
 

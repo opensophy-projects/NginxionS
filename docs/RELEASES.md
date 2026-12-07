@@ -14,6 +14,12 @@ sudo ./scripts/install.sh --version V1.0.0
 
 Для уже запущенной установки Compose обновите файлы развёртывания из нужного релиза, сохранив локальные значения в `deploy/.env`. Укажите версию в `NGINXIONS_VERSION`, затем выполните `docker compose -f deploy/compose.yaml up -d --pull always`. Для установки из архива без интернета следуйте [инструкции офлайн-бандла](OFFLINE.md).
 
+> **Rootless-обновление.** В этой версии `nginxions`, `nginxions-control` и `crowdsec` работают от `NGINXIONS_UID`
+> (1000), тома им передаёт `nginxions-init`, а сокет host-брокера стал `root:NGINXIONS_CONTROL_GID 0660`
+> (`deploy/broker/manage.sh`). После обновления файлов развёртывания переустановите брокер:
+> `sudo bash deploy/broker/manage.sh install nginxions`. Без этого `nginxions-control` не подключится к сокету
+> (он больше не root). PHP-FPM интерфейса по-прежнему требует root и writable image — см. `docs/ENV-INVENTORY.md`.
+
 ## Что делает автообновление
 
 Обновлятор загружает оба образа по дайджестам из GitHub-релиза и запускает существующую конфигурацию Compose. Совместимы более новые стабильные версии той же основной ветки, у которых совпадают файлы развёртывания и версии PostgreSQL, CrowdSec и ClamAV. Для смены основной версии, изменения этих файлов или перехода с `develop` обновите развёртывание вручную по инструкциям релиза.

@@ -25,9 +25,9 @@ ARG AGENT_RUNTIME=agent
 # ---------------------------------------------------------------- agent
 FROM docker.io/library/alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS agent-build
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
-RUN apk add --no-cache build-base cmake git python3 bash linux-headers \
-        boost-dev openssl-dev pcre2-dev libxml2-dev gtest-dev curl-dev hiredis-dev redis \
-        libmaxminddb-dev yq brotli-dev zlib-dev pax-utils
+RUN apk add --no-cache build-base~=0.5 cmake~=4.2 git~=2.54 python3~=3.14 bash~=5.3 linux-headers~=7.0 \
+        boost-dev~=1.84 openssl-dev~=3.5 pcre2-dev~=10.49 libxml2-dev~=2.13 gtest-dev~=1.17 curl-dev~=8.23 hiredis-dev~=1.3 redis~=8.8 \
+        libmaxminddb-dev~=1.13 yq-go~=4.53 brotli-dev~=1.2 zlib-dev~=1.4 pax-utils~=1.3
 # changes of NginxionS in the agent (grep "NginxionS:"): no cloud at all (no registration, no Fog, no message or
 # download to a host of open-appsec, no token for the local services); rate limits for hosts of the local policy (no
 # scheme) and its rules (no "action" and "match"); host:port of services; the feature dump for training. Its model
@@ -61,11 +61,12 @@ COPY --from=agent-build /out/boost.deps /tmp/boost.deps
 # the day of the build (CI passes the UTC date): a new value rebuilds this layer, so "apk upgrade" takes the security
 # fixes of Alpine at least daily; the build cache otherwise kept an old layer (OpenSSL 3.5.9-r0, 5 CVEs fixed in -r1)
 ARG APK_REFRESH=
+RUN echo "packages of ${APK_REFRESH:-this build}"
+RUN apk upgrade --no-cache -a
 # hadolint ignore=SC2046
-RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a && \
-    apk add --no-cache busybox zlib brotli bash libstdc++ icu-libs curl \
-        libunwind libxml2 pcre2 ca-certificates $(cat /tmp/boost.deps) && \
-    rm /tmp/boost.deps && \
+RUN apk add --no-cache busybox~=1.37 zlib~=1.4 brotli~=1.2 bash~=5.3 libstdc++~=15.2 icu-libs~=78.1 curl~=8.23 \
+        libunwind~=1.8 libxml2~=2.13 pcre2~=10.49 ca-certificates~=20261020 $(cat /tmp/boost.deps)
+RUN rm /tmp/boost.deps && \
     if apk info -e python3 sqlite-libs; then echo "python3 or sqlite-libs in the agent image" >&2; exit 1; fi
 COPY --from=agent-build /out/self_managed_openappsec_manifest.json /tmp/self_managed_openappsec_manifest.json
 COPY --from=agent-build /out/nano-service-installers/ /nano-service-installers/
@@ -101,8 +102,17 @@ RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ &&
 FROM ${AGENT_RUNTIME}
 ARG NGINXIONS_BUILD_VERSION=develop
 LABEL org.opencontainers.image.version=$NGINXIONS_BUILD_VERSION
+# NginxionS: sqlite-libs 3.54.1 from Alpine 3.25 (the fixes of the FTS, R-Tree, changeset and WAL advisories; 3.24
+# still ships 3.53.4). The same pin as nginxions/Dockerfile: musl-only, the soname is unchanged, apk checks the Alpine
+# signature, the sha256 pins the exact file. Node.js, for nginxions-control (its own container, deploy/compose.yaml)
+# and the Snort converter of the agent, is installed in the same layer.
+RUN wget -q -t 5 -T 30 https://cdn.alpinelinux.org/v3.25/main/x86_64/sqlite-libs-3.54.1-r0.apk -O /tmp/sqlite-libs.apk && \
+    printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk > /tmp/sqlite-libs.sha256 && \
+    sha256sum -c /tmp/sqlite-libs.sha256 && \
+    apk add --no-cache /tmp/sqlite-libs.apk
+RUN rm /tmp/sqlite-libs.apk /tmp/sqlite-libs.sha256
 # Node.js for nginxions-control (its own container, deploy/compose.yaml) and the Snort converter of the agent
-RUN apk add --no-cache nodejs
+RUN apk add --no-cache nodejs~=24.22
 COPY --from=shared-storage /out/ /opt/appsec-shared-storage/
 COPY --from=tuning /out/ /opt/appsec-tuning/
 COPY --from=smartsync /out/ /opt/appsec-smartsync/
@@ -111,7 +121,10 @@ RUN printf '{"type": "module"}\n' > /opt/nginxions-control/package.json && mkdir
 # the settings of WAF -> Agent (fail-open), applied at every start of the agent; then the services
 # the IPS signatures of NginxionS (CrowdSec virtual patching rules, scripts/update-ips-signatures.mjs): the local policy
 # gives them to the IPS when a practice turns it on (policy_maker_utils.cc)
+# NginxionS: the pristine copy of /etc/cp: the container runs with a read-only root filesystem and /etc/cp is a
+# tmpfs (the agent installs its services there at every start); the entrypoint copies this into the tmpfs
 COPY --from=openappsec agent/nginxions/ips-protections.json /etc/cp/nginxions/ips-protections.json
+RUN cp -a /etc/cp /etc/cp-default
 COPY agent/nginxions-entry.sh /nginxions-entry.sh
 COPY nginxions-openappsec.sh /nginxions-openappsec.sh
 RUN chmod 755 /nginxions-entry.sh /nginxions-openappsec.sh
@@ -120,7 +133,11 @@ LABEL org.opencontainers.image.source="https://github.com/opensophy-projects/NPM
 # healthy while the agent listens; nginxions-openappsec.sh keeps every service running
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=2s --retries=3 \
     CMD ["nc", "-z", "-w", "4", "127.0.0.1", "7777"]
-# root: the nano agent of open-appsec runs as root (its shared memory and IPC with the attachment of nginx); its own
-# services listen on 127.0.0.1 only. nginxions-control, run from this image in its container, reads the Docker socket
+# NginxionS: the image runs as an unprivileged user (uid 1000, the group of the services): the compose file sets the
+# user of every container explicitly (the one-shot nginxions-init runs as 0:0, it chowns the volumes of the stack).
+# The installers of the agent accept the unprivileged user with NGINXIONS_ALLOW_NON_ROOT.
+# The scanners (Dockle CIS-DI-0001, Trivy DS-0002, KICS Missing User) read the last USER of the file.
 # nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+USER 1000:1000
+
 ENTRYPOINT ["/nginxions-openappsec.sh"]

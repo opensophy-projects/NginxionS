@@ -1,0 +1,46 @@
+# Only for starting a previously published image in the upgrade test (scripts/test-upgrade.sh): before sec/update-01
+# nginxions (nginx and the backend), nginxions-control and crowdsec ran as root. The images of that release are seeded
+# with the current Compose config, so the seed stack runs them as they were built. nginxions-init also gets
+# NGINXIONS_UID=0/NGINXIONS_GID=0 for the seed: it hands the volumes to the user of the old images.
+services:
+  nginxions:
+    user: "0:0"
+    # the old image runs nginx as root: it needs SETGID for the group of its workers (the base no longer adds it)
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETGID
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+    # the old image writes /usr/local/nginx/logs/nginx.pid and /etc/certbot.ini in the image
+    read_only: false
+    # and listens on /run/npmplus.sock: the tmpfs belongs to root for the seed (base gives it to NGINXIONS_UID). The
+    # templates stay in /app of the old image (!override): the tmpfs of the current image is filled by its entrypoint,
+    # and the old one does not know it.
+    tmpfs: !override
+      - /tmp:uid=0,gid=0,mode=1777
+      - /run:uid=0,gid=0,mode=0775
+
+  openappsec:
+    user: "0:0"
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "nc", "-z", "-w", "4", "127.0.0.1", "7777"]
+
+  control:
+    user: "0:0"
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "--unix-socket", "/run/nginxions-control/control.sock", "http://localhost/healthz"]
+
+  crowdsec:
+    user: "0:0"
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "cscli", "lapi", "status"]
+    tmpfs:
+      - /tmp:uid=0,gid=0,mode=1777
+      - /run:uid=0,gid=0,mode=0775

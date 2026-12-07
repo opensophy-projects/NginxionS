@@ -12,7 +12,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 CROWDSEC_VERSION=$(sed -n 's/^CROWDSEC_VERSION=//p' deploy/.env)
-WHOAMI_VERSION=$(sed -n 's/^WHOAMI_VERSION=//p' deploy/.env)
 
 REGISTRY="${REGISTRY:-local}"
 TAG="${TAG:-dev}"
@@ -34,8 +33,7 @@ for image in "${images[@]}"; do
         --build-context control=nginxions/backend/nginxions/control \
         -t "$REGISTRY/nginxions-openappsec:$TAG" deploy/openappsec ;;
     test-upstream)
-      docker build --build-arg "WHOAMI_VERSION=$WHOAMI_VERSION" \
-        -t "$REGISTRY/nginxions-test-upstream:$TAG" deploy/test/upstream ;;
+      docker build -t "$REGISTRY/nginxions-test-upstream:$TAG" deploy/test/upstream ;;
     *) echo "unknown image: $image" >&2; exit 1 ;;
   esac
 done

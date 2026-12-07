@@ -42,18 +42,6 @@
 			"unfixed": true
 		},
 		{
-			"tool": "dockle-nginxions",
-			"id": "CIS-DI-0001",
-			"reason": "the last user is root: see the findings Missing User Instruction (KICS) and DS-0002 (Trivy config) of the same image",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "dockle-nginxions-openappsec",
-			"id": "CIS-DI-0001",
-			"reason": "the last user is root: see the findings Missing User Instruction (KICS) and DS-0002 (Trivy config) of the same image",
-			"until": "2027-05-01"
-		},
-		{
 			"kind": "false-positive",
 			"tool": "hadolint",
 			"id": "DL3062",
@@ -66,27 +54,6 @@
 			"id": "DL3022",
 			"where": "deploy/openappsec/Dockerfile",
 			"reason": "control is a named build context (--build-context control=nginxions/backend/nginxions/control), not a stage",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "trivy-config",
-			"id": "DS-0002",
-			"where": "nginxions/Dockerfile",
-			"reason": "NPMplus starts as root and drops to PUID/PGID itself; the container runs with cap_drop ALL, one capability (SETGID) and no-new-privileges (see the KICS finding Missing User Instruction)",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "trivy-config",
-			"id": "DS-0002",
-			"where": "deploy/openappsec/Dockerfile",
-			"reason": "the nano agent of open-appsec runs as root as upstream does (its shared memory and IPC with the attachment of nginx); its own services listen on 127.0.0.1 only",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "trivy-config",
-			"id": "DS-0002",
-			"where": "deploy/dev/Dockerfile",
-			"reason": "the development image (compose.dev.yaml), never published",
 			"until": "2027-05-01"
 		},
 		{
@@ -393,27 +360,6 @@
 		},
 		{
 			"tool": "kics",
-			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
-			"where": "deploy/openappsec/Dockerfile",
-			"reason": "see the Semgrep finding missing-user-entrypoint: the agent runs as root as upstream does",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
-			"where": "nginxions/Dockerfile",
-			"reason": "NPMplus starts as root and drops to PUID/PGID itself; NginxionS keeps PUID 0 for now (docs/ENV-INVENTORY.md) but runs the container with cap_drop ALL, one capability (SETGID) and no-new-privileges. A non-root PUID needs the start script to work without CHOWN/SETUID: open work, see docs/DEVSECOPS.md",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
-			"where": "deploy/dev/Dockerfile",
-			"reason": "the development image (compose.dev.yaml), never published",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
 			"id": "ce76b7d0-9e77-464d-b86f-c5c48e03e22d",
 			"where": "deploy/compose.yaml",
 			"reason": "KICS lists every cap_add to be checked: every service drops ALL; nginxions adds SETGID only (nginx, root, sets the groups of its workers; the ports need no capability, sysctls of openappsec), postgres and clamav run as their users with none",
@@ -460,12 +406,6 @@
 			"kind": "false-positive"
 		},
 		{
-			"tool": "kics",
-			"id": "d3499f6d-1651-41bb-a9a7-de925fea487b",
-			"reason": "Alpine keeps only the current version of a package in its repositories: a pinned apk version breaks the build at the next security update. The base images are pinned by digest and Renovate raises them; the images are scanned (Trivy, Grype) before they are published",
-			"until": "2027-05-01"
-		},
-		{
 			"kind": "false-positive",
 			"tool": "kics",
 			"id": "9b6b0f38-92a2-41f9-b881-3a1083d99f1b",
@@ -476,7 +416,7 @@
 		{
 			"tool": "kics",
 			"id": "8c978947-0ff6-485c-b0c2-0bfca6026466",
-			"reason": "volumes the services share by design (logs of nginx read by CrowdSec and the backend, the socket directory of the agent); each service mounts only its own subpath of the secrets volume",
+			"reason": "volumes the services share by design: logs of nginx read by CrowdSec and the backend (read-only), the socket directories of control and of the agent, the learned state and the policy shared with the agent, ClamAV's control volume. Secrets are no longer one shared volume: each consumer has its own (nginxions-init copies the old one once). KICS counts both ends of every mount; a full zero would need a log sidecar and a collector, a change of the architecture, not a fix of a weakness.",
 			"until": "2027-05-01"
 		},
 		{
@@ -493,12 +433,6 @@
 			"id": "zizmor/self-repository",
 			"where": ".github/workflows/ci.yml",
 			"reason": "the reusable workflow security.yml of this repository called by its path, which pins it to the same commit",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "scorecard",
-			"id": "FuzzingID",
-			"reason": "Parser fuzz tests run in CI and Nightly (scripts/fuzz.test.mjs) and the extended CI validates the API schema. Scorecard monitors separate integrations with OSS-Fuzz or ClusterFuzzLite.",
 			"until": "2027-05-01"
 		},
 		{
@@ -626,30 +560,6 @@
 			"until": "2027-05-01"
 		},
 		{
-			"tool": "grype-nginxions",
-			"id": [
-				"CVE-2026-119371",
-				"CVE-2026-119372",
-				"CVE-2026-119373",
-				"CVE-2026-119374",
-				"CVE-2026-119375",
-				"CVE-2026-119376",
-				"CVE-2026-119377",
-				"CVE-2026-119378",
-				"CVE-2026-119379",
-				"CVE-2026-119591"
-			],
-			"grypePackage": {
-				"names": [
-					"sqlite-libs"
-				],
-				"version": "3.53.4-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports specific SQLite library advisories. The NginxionS databases use PostgreSQL. SQLite is linked by Node.js or Python, and the application does not use their SQLite interfaces.",
-			"until": "2027-02-01"
-		},
-		{
 			"kind": "false-positive",
 			"tool": "grype-nginxions",
 			"id": "CVE-2026-119586",
@@ -657,33 +567,9 @@
 				"names": [
 					"sqlite-libs"
 				],
-				"version": "3.53.4-r0"
+				"version": "3.54.1-r0"
 			},
-			"reason": "This advisory concerns the SQLite CLI recovery command. The CI image SBOM contains sqlite-libs, without the sqlite3 executable from the separate Alpine sqlite package.",
-			"until": "2027-02-01"
-		},
-		{
-			"tool": "grype-nginxions-openappsec",
-			"id": [
-				"CVE-2026-119371",
-				"CVE-2026-119372",
-				"CVE-2026-119373",
-				"CVE-2026-119374",
-				"CVE-2026-119375",
-				"CVE-2026-119376",
-				"CVE-2026-119377",
-				"CVE-2026-119378",
-				"CVE-2026-119379",
-				"CVE-2026-119591"
-			],
-			"grypePackage": {
-				"names": [
-					"sqlite-libs"
-				],
-				"version": "3.53.4-r0"
-			},
-			"unfixed": true,
-			"reason": "Grype reports specific SQLite library advisories. The NginxionS databases use PostgreSQL. SQLite is linked by Node.js or Python, and the application does not use their SQLite interfaces.",
+			"reason": "the advisory is a command injection in the SQLite CLI (.recover output), not in the library: the images ship libsqlite3 only (Node.js and Certbot link it), no sqlite3 binary. Grype reports the advisory for sqlite-libs by package name. The library itself is 3.54.1, the version without the FTS/R-Tree/changeset/WAL advisories.",
 			"until": "2027-02-01"
 		},
 		{
@@ -694,9 +580,9 @@
 				"names": [
 					"sqlite-libs"
 				],
-				"version": "3.53.4-r0"
+				"version": "3.54.1-r0"
 			},
-			"reason": "This advisory concerns the SQLite CLI recovery command. The CI image SBOM contains sqlite-libs, without the sqlite3 executable from the separate Alpine sqlite package.",
+			"reason": "the advisory is a command injection in the SQLite CLI (.recover output), not in the library: the images ship libsqlite3 only (Node.js and Certbot link it), no sqlite3 binary. Grype reports the advisory for sqlite-libs by package name. The library itself is 3.54.1, the version without the FTS/R-Tree/changeset/WAL advisories.",
 			"until": "2027-02-01"
 		},
 		{
@@ -720,7 +606,7 @@
 				"version": "3.14.10-r2"
 			},
 			"unfixed": true,
-			"reason": "Grype reports these advisories for the Certbot Python runtime. Alpine 3.24 does not offer a newer package. CVE-2026-119170 affects only OpenSSL FIPS enforcement in Python 3.14.10. CVE-2026-107784 is Windows-only (tarfile drive-relative names); the image is Linux.",
+			"reason": "Grype reports these advisories for the Python 3.14.10 of Certbot (Alpine 3.24 has no newer package; CVE-2026-119170 affects only OpenSSL FIPS enforcement in 3.14.10, CVE-2026-107784 is Windows-only tarfile). Certbot is the first ACME client of Settings -> ACME and renews its lineages; lego is a second client, not a drop-in for them, so removing Python would remove a feature. Only the backend runs it, when an administrator requests or renews a certificate; no request path of the interface reaches it.",
 			"until": "2027-02-01"
 		},
 		{
@@ -864,14 +750,8 @@
 		},
 		{
 			"tool": "scorecard",
-			"id": "SecurityPolicyID",
-			"reason": "SECURITY.md is found (score 9); the point missing is a link to a reporting form of GitHub, a setting of the repository",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "scorecard",
 			"id": "VulnerabilitiesID",
-			"reason": "the count of OSV for the whole repository, upstream code included; each one is in this report (OSV-Scanner) with its own verdict",
+			"reason": "the count of OSV for the whole repository, upstream code included; each one is in this report (OSV-Scanner) with its own verdict. The four findings of the Go libraries of the agent (GO-2026-5024, GO-2026-5970, GO-2026-6629, GO-2026-6865) are closed: the versions are raised in the nested go.mod too. CVE-2023-33460 (yajl) stays: OSV reads the vendored copy of yajl as the upstream commit a0ecdde (2.1.0, the version of the CVE) by its content, and upstream has no fixed commit (the project is abandoned since 2015); the leak itself is fixed in our copy (openappsec/agent/external/yajl/src/yajl_tree.c): 200000 broken documents take 800 KB of memory with it and 107 MB with the upstream code",
 			"until": "2027-05-01"
 		},
 		{
@@ -919,55 +799,6 @@
 			"id": "port-all-addresses",
 			"where": "контейнер openappsec",
 			"reason": "the ports of the proxy (80, 443) take the traffic of the internet: that is what NginxionS is for; the interface :81 is published on 127.0.0.1 only (NGINXIONS_ADMIN_BIND_IP)",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер control",
-			"reason": "The Docker socket belongs to root:docker, whose group ID varies by host. The container runs without network, capabilities or a writable root filesystem.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер nginxions",
-			"reason": "NPMplus runs nginx and the backend as root by default (PUID/PGID 0): they write the configuration and certificates and reload nginx; the container has no capability but SETGID and no-new-privileges. Running under PUID/PGID needs SETUID/CHOWN and a test of every path (certbot, lego, bouncer), not done yet",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер openappsec",
-			"reason": "the agent of open-appsec (upstream image layout) runs its services as root inside its container; all capabilities dropped, no-new-privileges, its local services listen on 127.0.0.1",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер crowdsec",
-			"reason": "the official image of CrowdSec runs as root; read-only root filesystem, all capabilities dropped, internal network only",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "writable-rootfs",
-			"where": "контейнер nginxions",
-			"reason": "nginx, certbot/lego and the backend write configuration, certificates and caches across the image (paths of NPMplus); the data lives in volumes, the container is rebuilt on every update",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "writable-rootfs",
-			"where": "контейнер openappsec",
-			"reason": "the agent writes its configuration, policy and logs under /etc/cp and /var/log of the image (upstream layout); data in volumes, rebuilt on every update",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "cap-add",
-			"where": "контейнер nginxions",
-			"reason": "SETGID: nginx (root) sets the groups of its workers at start; every other capability is dropped",
 			"until": "2027-05-01"
 		},
 		{
@@ -1140,6 +971,27 @@
 				"setuptools": "pkg:pypi/setuptools@84.2.1"
 			},
 			"reason": "verified that pip vendors pkg_resources without the affected setuptools/wheel.py module for legacy wheel installation on Windows. The installed distribution is setuptools 84.2.1",
+			"until": "2027-02-01"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "kics",
+			"id": "0008c003-79aa-42d8-95b8-1c2fe37dbfe6",
+			"where": "nginxions/Dockerfile",
+			"reason": "style rule \"consecutive RUN instructions could be grouped\", no security effect. Grouping the apk upgrade, apk add, pinned sqlite-libs and the git/Lua setup would put commands in the same RUN after 'apk add'; KICS Unpinned Package Version then reports those commands as unpinned packages (it reads every token after the add), which hides the real pins. The layers also cache better. The instructions are unchanged.",
+			"until": "2027-05-01"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "zap-api",
+			"id": "40018",
+			"zapFinding": {
+				"method": "PUT",
+				"uriPattern": "^https://nginxions:81/api/nginx/proxy-hosts/[1-9][0-9]*$",
+				"param": "npmplus_location_config",
+				"evidence": ""
+			},
+			"reason": "ZAP infers SQL injection from different response bodies and reports no SQL evidence. npmplus_location_config, like advanced_config, is a text column of the proxy host: the PUT schema validates it as a string, Objection binds it as a value, and the response returns the stored nginx configuration and its nginx -t status. The endpoint is for an administrator (proxy_hosts:manage) and the value is rendered as nginx configuration, not SQL.",
 			"until": "2027-02-01"
 		}
 	]

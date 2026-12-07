@@ -29,6 +29,14 @@ COPY --from=backend-deps /deps/node_modules/ /app/node_modules/
 COPY rootfs /
 COPY --from=crowdsec-seed /seed /opt/nginxions/crowdsec-seed
 RUN sed -i "s|placeholder|$(jq -r .version /app/package.json)|g" /usr/local/nginx/conf/conf.d/crowdsec.conf.disabled && \
-    chmod +x /usr/local/bin/*.sh
+    chmod +x /usr/local/bin/*.sh && \
+    cp -a /usr/local/nginx/conf /usr/local/nginx/conf-default && \
+    cp -a /app/templates /app/templates-default && \
+    ln -sfn /data/nginxions/certbot.ini /etc/certbot.ini
+# NginxionS: the image runs as an unprivileged user (uid 1000, the group of the services); the compose file sets the
+# user of every container explicitly. The scanners (Dockle CIS-DI-0001, Trivy DS-0002, KICS Missing User) read the last
+# USER of the file.
+USER 1000:1000
+
 # the check of the upstream image, stated here (KICS, Trivy DS-0026)
 HEALTHCHECK CMD ["healthcheck.sh"]

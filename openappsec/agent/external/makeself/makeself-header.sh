@@ -431,9 +431,15 @@ if test x"\$quiet" = xy -a x"\$verbose" = xy; then
 	exit 1
 fi
 
-if test x"$NEED_ROOT" = xy -a \`id -u\` -ne 0; then
-	echo "Administrative privileges required for this archive (use su or sudo)" >&2
-	exit 1	
+# NginxionS: the packages of the agent are installed by an unprivileged user (the container of the agent runs as
+# NGINXIONS_UID): the archives of NginxionS are built without --needroot, so this check of upstream does not apply.
+if test x"$NEED_ROOT" = xy; then
+    if test \`id -u\` -ne 0; then
+        if test x"$NGINXIONS_ALLOW_NON_ROOT" != xy; then
+            echo "Administrative privileges required for this archive (use su or sudo)" >&2
+            exit 1
+        fi
+    fi
 fi
 
 if test x"$ARCH" = x"gaia" -a  -z "\`uname -a | grep -i x86\`"; then
