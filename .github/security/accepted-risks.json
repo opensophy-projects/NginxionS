@@ -42,18 +42,6 @@
 			"unfixed": true
 		},
 		{
-			"tool": "dockle-nginxions",
-			"id": "CIS-DI-0001",
-			"reason": "the last user is root: see the findings Missing User Instruction (KICS) and DS-0002 (Trivy config) of the same image",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "dockle-nginxions-openappsec",
-			"id": "CIS-DI-0001",
-			"reason": "the last user is root: see the findings Missing User Instruction (KICS) and DS-0002 (Trivy config) of the same image",
-			"until": "2027-05-01"
-		},
-		{
 			"kind": "false-positive",
 			"tool": "hadolint",
 			"id": "DL3062",
@@ -66,27 +54,6 @@
 			"id": "DL3022",
 			"where": "deploy/openappsec/Dockerfile",
 			"reason": "control is a named build context (--build-context control=nginxions/backend/nginxions/control), not a stage",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "trivy-config",
-			"id": "DS-0002",
-			"where": "nginxions/Dockerfile",
-			"reason": "NPMplus starts as root and drops to PUID/PGID itself; the container runs with cap_drop ALL, one capability (SETGID) and no-new-privileges (see the KICS finding Missing User Instruction)",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "trivy-config",
-			"id": "DS-0002",
-			"where": "deploy/openappsec/Dockerfile",
-			"reason": "the nano agent of open-appsec runs as root as upstream does (its shared memory and IPC with the attachment of nginx); its own services listen on 127.0.0.1 only",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "trivy-config",
-			"id": "DS-0002",
-			"where": "deploy/dev/Dockerfile",
-			"reason": "the development image (compose.dev.yaml), never published",
 			"until": "2027-05-01"
 		},
 		{
@@ -389,27 +356,6 @@
 			"id": "js/file-access-to-http",
 			"where": "nginxions/backend/nginxions/control/client.js",
 			"reason": "The stack sends the token only through the private Unix socket shared with nginxions-control. The legacy URL is a deployment setting; its default is loopback.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
-			"where": "deploy/openappsec/Dockerfile",
-			"reason": "see the Semgrep finding missing-user-entrypoint: the agent runs as root as upstream does",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
-			"where": "nginxions/Dockerfile",
-			"reason": "NPMplus starts as root and drops to PUID/PGID itself; NginxionS keeps PUID 0 for now (docs/ENV-INVENTORY.md) but runs the container with cap_drop ALL, one capability (SETGID) and no-new-privileges. A non-root PUID needs the start script to work without CHOWN/SETUID: open work, see docs/DEVSECOPS.md",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "kics",
-			"id": "fd54f200-402c-4333-a5a4-36ef6709af2f",
-			"where": "deploy/dev/Dockerfile",
-			"reason": "the development image (compose.dev.yaml), never published",
 			"until": "2027-05-01"
 		},
 		{
@@ -865,20 +811,6 @@
 			"id": "port-all-addresses",
 			"where": "контейнер openappsec",
 			"reason": "the ports of the proxy (80, 443) take the traffic of the internet: that is what NginxionS is for; the interface :81 is published on 127.0.0.1 only (NGINXIONS_ADMIN_BIND_IP)",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "root-user",
-			"where": "контейнер openappsec",
-			"reason": "the agent of open-appsec (upstream layout) installs its services and writes under /etc/cp at every start, and its installers refuse a non-root uid (nodes/*/package/install-*.sh: \"Administrative privileges required\"). The container keeps root: no capability, no-new-privileges, its services listen on 127.0.0.1 only. nginxions, nginxions-control and crowdsec run as NGINXIONS_UID/NGINXIONS_GID (compose.yaml), not root.",
-			"until": "2027-05-01"
-		},
-		{
-			"tool": "runtime",
-			"id": "writable-rootfs",
-			"where": "контейнер openappsec",
-			"reason": "the agent writes its configuration, policy and logs under /etc/cp and /var/log of the image (upstream layout; the installers run at every start); /etc/cp/conf, /etc/cp/data, /var/log/nano_agent and /db are volumes, the rest is rebuilt with the image. read_only: true would break the installers, which write outside those volumes; that is part of the same upstream root requirement as the record above.",
 			"until": "2027-05-01"
 		},
 		{

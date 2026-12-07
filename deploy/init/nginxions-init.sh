@@ -197,16 +197,19 @@ if [ -d "$conf_src" ]; then
   chown -R 0:0 /nginxions-conf
   cp -Rf "$conf_src"/. /nginxions-conf/
 fi
-chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /appsec-model /control-rpc
+# the agent of open-appsec runs as the same unprivileged user and installs its services into these volumes at every
+# start: they must belong to it (the shared files are group-readable, so control reads what it learned)
+chown -R "$uid:$gid" /appsec-conf /appsec-localconfig /appsec-model
+# the logs of the agent of open-appsec (it writes them at every start)
+chown -R "$uid:$gid" /appsec-logs
+chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /control-rpc
 # clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else.
 # init has no CAP_FOWNER: the tree is taken as its own first (CAP_CHOWN; DAC_OVERRIDE walks it), the modes are set by
 # its owner, then it is handed to the unprivileged user like the rest. On the second run the tree belongs to that user.
 chown -R 0:0 /clamav-control
 chmod -R a+rX /clamav-control
 chown -R "$uid:$gid" /clamav-control
-# appsec-conf and appsec-localconfig are written by nginxions/control (the user) and by the agent (root): the
-# directory belongs to the group of the user, the files stay readable to both
-chown -R "0:$gid" /appsec-conf /appsec-localconfig
+# the policy in /ext/appsec is read by the agent (root) and written by nginxions (the user): both need it
 chmod -R g+rwX /appsec-conf /appsec-localconfig
 # shared memory of the attachment: nginxions and the agent, a tmpfs volume (root:NGINXIONS_GID, group-writable)
 chown 0:"$gid" /appsec-shm 2>/dev/null || true

@@ -28,6 +28,11 @@ function(gen_package name dir script)
     foreach(index RANGE 3 ${lastIndex})
         set(label ${label};${ARGV${index}})
     endforeach()
+    # NginxionS: the script of the package may carry its own arguments after a semicolon ("./script;--x86"): they
+    # are the arguments of makeself (its --platform), not of the shell. The semicolon is kept as one argument here,
+    # so the wrapper can pass the script and its arguments apart.
+    set(PKG_SCRIPT "${ARGV2}")
+    string(REPLACE ";" "\\;" PKG_SCRIPT "${PKG_SCRIPT}")
     set(ARTIFACT ${CMAKE_INSTALL_PREFIX}/${name})
     set(DIR ${CMAKE_INSTALL_PREFIX}/${dir})
     set(TARGET_NAME make_package_${dir})
@@ -35,11 +40,11 @@ function(gen_package name dir script)
     set(MAKESELF ${CMAKE_SOURCE_DIR}/external/makeself/makeself.sh)
     if ("${PKG_PARAM}" STREQUAL "")
         add_custom_command(OUTPUT ${ARTIFACT}
-            COMMAND ${WRAPPER} ${MAKESELF} --needroot ${DIR} ${ARTIFACT} \"${label}\" \"${HELP}\" \"${PACKAGE_VERSION}\" \"${script}\"
+            COMMAND ${WRAPPER} ${MAKESELF} --needroot ${DIR} ${ARTIFACT} \"${label}\" \"${HELP}\" \"${PACKAGE_VERSION}\" \"${PKG_SCRIPT}\"
         )
     else()
         add_custom_command(OUTPUT ${ARTIFACT}
-            COMMAND ${WRAPPER} ${MAKESELF} --needroot\\ ${PKG_PARAM} ${DIR} ${ARTIFACT} \"${label}\" \"${HELP}\" \"${PACKAGE_VERSION}\" \"${script}\"
+            COMMAND ${WRAPPER} ${MAKESELF} --needroot\\ ${PKG_PARAM} ${DIR} ${ARTIFACT} \"${label}\" \"${HELP}\" \"${PACKAGE_VERSION}\" \"${PKG_SCRIPT}\"
         )
     endif()
     add_custom_target(${TARGET_NAME} DEPENDS ${ARTIFACT})

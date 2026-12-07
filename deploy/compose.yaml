@@ -78,6 +78,7 @@ services:
       - appsec-conf:/appsec-conf
       - appsec-localconfig:/appsec-localconfig
       - appsec-model:/appsec-model
+      - appsec-logs:/appsec-logs
       - appsec-shm:/appsec-shm
       - clamav-control:/clamav-control
     environment:
@@ -98,9 +99,21 @@ services:
     # NginxionS: root (the installers of the agent require uid 0) with the group of nginxions: the shared memory of
     # the attachment, the learned state and the policy are written by both, so new files are group-writable (umask
     # 0002) and belong to group NGINXIONS_GID. The runtime check still counts this container as root on purpose.
-    # the agent needs root (its installers refuse another uid); the group is the one of nginxions, so the attachment
-    # (uid 1000) and the agent share the learned state and the policy
-    user: "0:${NGINXIONS_GID:-1000}"
+    # NginxionS: the agent runs as the unprivileged user of the other services (uid 1000). Its installers write to
+    # these paths of the image at every start; the tmpfs holds them (the image stays read-only). The group is the one
+    # of nginxions, so the attachment (uid 1000) and the agent share the learned state and the policy.
+    user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
+    read_only: true
+    # exec: the agent unpacks its installation packages into /tmp and runs the scripts of them, and installs its
+    # services (the binaries of them) into /etc/cp; Docker mounts a tmpfs with noexec by default
+    tmpfs:
+      - /tmp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=1777,exec
+      - /etc/cp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
+      - /usr/lib/cpnano:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
+      - /usr/share/waf2_engine:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
+      - /etc/waf2_engine:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
+      - /var/waf2_engine:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755,exec
+      - /var/logs/nano_agent:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755
     # no process gains privileges it did not start with (setuid binaries, file capabilities)
     security_opt:
       - no-new-privileges:true
@@ -155,6 +168,8 @@ services:
       LOCAL_TUNING_ENABLED: "true"
       # NginxionS also asks the agent to apply each new policy at once (set-apply-policy); this is the fallback
       autoPolicyLoad: "true"
+      # the installers of the agent accept an unprivileged uid (they write to the tmpfs of the container)
+      NGINXIONS_ALLOW_NON_ROOT: "true"
       # the tuning service: its database
       QUERY_DB_HOST: postgres
       QUERY_DB_USER: appsec

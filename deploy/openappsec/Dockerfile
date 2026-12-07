@@ -121,7 +121,10 @@ RUN printf '{"type": "module"}\n' > /opt/nginxions-control/package.json && mkdir
 # the settings of WAF -> Agent (fail-open), applied at every start of the agent; then the services
 # the IPS signatures of NginxionS (CrowdSec virtual patching rules, scripts/update-ips-signatures.mjs): the local policy
 # gives them to the IPS when a practice turns it on (policy_maker_utils.cc)
+# NginxionS: the pristine copy of /etc/cp: the container runs with a read-only root filesystem and /etc/cp is a
+# tmpfs (the agent installs its services there at every start); the entrypoint copies this into the tmpfs
 COPY --from=openappsec agent/nginxions/ips-protections.json /etc/cp/nginxions/ips-protections.json
+RUN cp -a /etc/cp /etc/cp-default
 COPY agent/nginxions-entry.sh /nginxions-entry.sh
 COPY nginxions-openappsec.sh /nginxions-openappsec.sh
 RUN chmod 755 /nginxions-entry.sh /nginxions-openappsec.sh
