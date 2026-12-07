@@ -94,7 +94,7 @@ if [ "$DAST_LEVEL" = extended ]; then
   zap_api_minutes=60
   zap_pages=(zap-full-scan.py -m 5 -z "-config scanner.maxScanDurationInMins=30 -config scanner.threadPerHost=4")
 else
-  zap_api_minutes=20
+  zap_api_minutes=30
   zap_pages=(zap-baseline.py -m 3)
 fi
 # the port of the proxy of ZAP is fixed (each scan has a container of its own): the random free port its scripts take
@@ -103,7 +103,8 @@ fi
 zap_pages+=(-P 8090)
 scan zap-api zap -e ZAP_AUTH_HEADER=Cookie -e "ZAP_AUTH_HEADER_VALUE=__Host-Http-token=$cookie" \
   -e ZAP_AUTH_HEADER_SITE=nginxions "$ZAP_IMAGE" zap-api-scan.py -P 8090 -t https://nginxions:81/api/schema -f openapi \
-  -J zap-api.json -r zap-api.html -I -z "-config scanner.maxScanDurationInMins=$zap_api_minutes -config scanner.threadPerHost=4"
+  -J zap-api.json -r zap-api.html -I \
+  -z "-config scanner.maxScanDurationInMins=$zap_api_minutes -config scanner.threadPerHost=4 -config scanner.delayInMs=500"
 scan zap-ui zap "$ZAP_IMAGE" "${zap_pages[@]}" -t https://nginxions:81/ -J zap-ui.json -r zap-ui.html -I
 scan zap-host zap "$ZAP_IMAGE" "${zap_pages[@]}" -t https://dast.local/ -J zap-host.json -r zap-host.html -I
 
