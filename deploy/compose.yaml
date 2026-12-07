@@ -43,8 +43,11 @@ services:
     # run without root (nginxions, control, crowdsec) are handed to NGINXIONS_UID/NGINXIONS_GID here
     cap_drop:
       - ALL
+    # CHOWN hands the volumes to NGINXIONS_UID; DAC_OVERRIDE lets the next run walk directories that now belong to
+    # that user (0700 under /data). Both are needed only by this one-shot job, which never serves a request.
     cap_add:
       - CHOWN
+      - DAC_OVERRIDE
     entrypoint: ["/bin/sh", "/nginxions-init.sh"]
     # a one-time job: healthy once the secrets are written
     healthcheck:
@@ -291,6 +294,9 @@ services:
       DISABLE_IPV6: ${NGINXIONS_DISABLE_IPV6:-true}
       # certbot DNS plugins are installed without root, into the data volume (nginxions/backend/lib/certbot.js)
       PYTHONPATH: /data/nginxions/pip
+      # lego (dnshelp, the certificate of the TLS CA) and certbot keep their state in $HOME: a writable directory of
+      # the data volume, not /app or /root of the read-only image
+      HOME: /data/nginxions/home
     volumes:
       - nginxions-data:/data
       # the nginx configuration is generated at start; the image keeps a pristine copy in /usr/local/nginx/conf-default

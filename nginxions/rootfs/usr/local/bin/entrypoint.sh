@@ -41,7 +41,7 @@ if [ -d /app/templates-default ]; then
     mkdir -p /app/templates
     cp -Rf /app/templates-default/. /app/templates/
 fi
-mkdir -p /tmp/nginx /data/nginxions/pip
+mkdir -p /tmp/nginx /data/nginxions/pip /data/nginxions/home
 if [ -s /etc/nginxions/certbot.ini ]; then
     cp -f /etc/nginxions/certbot.ini /data/nginxions/certbot.ini
 fi
