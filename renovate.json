@@ -31,18 +31,6 @@
     },
     {
       "customType": "regex",
-      "description": "WHOAMI_VERSION in deploy/.env",
-      "managerFilePatterns": [
-        "/^deploy/\\.env$/"
-      ],
-      "matchStrings": [
-        "WHOAMI_VERSION=(?<currentValue>\\S+)"
-      ],
-      "datasourceTemplate": "docker",
-      "depNameTemplate": "traefik/whoami"
-    },
-    {
-      "customType": "regex",
       "description": "CURL_VERSION in deploy/.env",
       "managerFilePatterns": [
         "/^deploy/\\.env$/"

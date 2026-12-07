@@ -361,7 +361,6 @@ jobs:
             echo "VERSION=$v"
             echo "PROJECT_VERSION=${RELEASE_VERSION:-$v}"
             echo "CROWDSEC_VERSION=$(sed -n 's/^CROWDSEC_VERSION=//p' deploy/.env)"
-            echo "WHOAMI_VERSION=$(sed -n 's/^WHOAMI_VERSION=//p' deploy/.env)"
             # the day of the build: the "apk upgrade" layers of the images are rebuilt daily (Dockerfiles, APK_REFRESH)
             echo "APK_REFRESH=$(date -u +%F)"
           } >> "$GITHUB_ENV"
@@ -408,8 +407,6 @@ jobs:
           context: deploy/test/upstream
           load: true
           tags: docker.io/${{ env.NAMESPACE }}/nginxions-test-upstream:${{ env.VERSION }}
-          build-args: |
-            WHOAMI_VERSION=${{ env.WHOAMI_VERSION }}
       - name: policy contract with the agent of this build
         env:
           NGINXIONS_REGISTRY: docker.io/${{ env.NAMESPACE }}

@@ -26,8 +26,6 @@ services:
     image: ${NGINXIONS_REGISTRY}/nginxions-test-upstream:${NGINXIONS_VERSION}
     build:
       context: ./test/upstream
-      args:
-        WHOAMI_VERSION: ${WHOAMI_VERSION}
     container_name: nginxions-test-upstream
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
