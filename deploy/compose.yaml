@@ -184,7 +184,7 @@ services:
     # (deploy/broker/manage.sh), so the process needs that group only, not uid 0.
     user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
     tmpfs:
-      - /tmp
+      - /tmp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=1777
     group_add:
       - "${NGINXIONS_CONTROL_GID:-1000}"
     network_mode: none
@@ -248,10 +248,11 @@ services:
     # the container as root; this image does not use them.
     user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
     read_only: true
+    # Docker mounts tmpfs 0755 root unless told: the unprivileged user writes the pid of nginx (run) and the
+    # temporary files of the requests and of the tools (tmp)
     tmpfs:
-      - /tmp
-      - /run
-      - /var/cache/nginx
+      - /tmp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=1777
+      - /run:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0775
     cap_drop:
       - ALL
     security_opt:
@@ -363,8 +364,8 @@ services:
     user: "${NGINXIONS_UID:-1000}:${NGINXIONS_GID:-1000}"
     read_only: true
     tmpfs:
-      - /tmp
-      - /run
+      - /tmp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=1777
+      - /run:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0775
     cap_drop:
       - ALL
     depends_on:

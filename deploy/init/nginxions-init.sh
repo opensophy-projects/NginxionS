@@ -194,9 +194,11 @@ if [ -d /usr/local/nginx/conf-default ]; then
   chown -R 0:0 /nginxions-conf
   cp -Rf /usr/local/nginx/conf-default/. /nginxions-conf/
 fi
-chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /appsec-model /control-rpc /clamav-control
-# clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else
+chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /appsec-model /control-rpc
+# clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else.
+# The mode is set while init still owns the tree (no CAP_FOWNER), then it is handed over like the rest.
 chmod -R a+rX /clamav-control
+chown -R "$uid:$gid" /clamav-control
 # appsec-conf and appsec-localconfig are written by nginxions/control (the user) and by the agent (root): the
 # directory belongs to the group of the user, the files stay readable to both
 chown -R "0:$gid" /appsec-conf /appsec-localconfig

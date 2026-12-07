@@ -64,7 +64,7 @@ ARG APK_REFRESH=
 RUN echo "packages of ${APK_REFRESH:-this build}"
 RUN apk upgrade --no-cache -a
 # hadolint ignore=SC2046
-RUN apk add --no-cache busybox~=1.37 zlib~=1.3 brotli~=1.2 bash~=5.3 libstdc++~=15.2 icu-libs~=78.1 curl~=8.23 \
+RUN apk add --no-cache busybox~=1.37 zlib~=1.4 brotli~=1.2 bash~=5.3 libstdc++~=15.2 icu-libs~=78.1 curl~=8.23 \
         libunwind~=1.8 libxml2~=2.13 pcre2~=10.49 ca-certificates~=20261020 $(cat /tmp/boost.deps)
 RUN rm /tmp/boost.deps && \
     if apk info -e python3 sqlite-libs; then echo "python3 or sqlite-libs in the agent image" >&2; exit 1; fi

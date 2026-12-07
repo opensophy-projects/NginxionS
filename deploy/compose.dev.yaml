@@ -26,6 +26,8 @@ services:
 
   nginxions:
     image: nginxions:dev
+    # the overlay syncs nginxions/backend into /app (docker compose watch): a read-only root filesystem would refuse it
+    read_only: false
     # the healthcheck of compose.yaml, here too: KICS checks each compose file alone (capabilities and
     # no-new-privileges come from compose.yaml; a list repeated in an overlay is refused by compose)
     healthcheck:
