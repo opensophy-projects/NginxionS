@@ -186,13 +186,16 @@ fi
 # NginxionS: ownership of the volumes of the non-root services, after every file above is written. This is the one
 # place that needs CAP_CHOWN (cap_add of nginxions-init); the services write their own files from then on.
 # the nginx configuration is generated at start from the pristine copy of the image (volume nginxions-conf)
-if [ -d /usr/local/nginx/conf-default ]; then
+# (the image of a previous release has no conf-default: the upgrade test seeds the volume from its own conf)
+conf_src=/usr/local/nginx/conf-default
+[ -d "$conf_src" ] || conf_src=/usr/local/nginx/conf
+if [ -d "$conf_src" ]; then
   mkdir -p /nginxions-conf
   # always from the image: conf.d and nginx.conf of an older image must not survive an update. The volume may hold
   # files of the unprivileged user (0600): init has no CAP_DAC_OVERRIDE, so it takes the tree as its own, writes and
   # hands it over below
   chown -R 0:0 /nginxions-conf
-  cp -Rf /usr/local/nginx/conf-default/. /nginxions-conf/
+  cp -Rf "$conf_src"/. /nginxions-conf/
 fi
 chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /appsec-model /control-rpc
 # clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else.
