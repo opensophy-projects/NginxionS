@@ -253,6 +253,10 @@ services:
     tmpfs:
       - /tmp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=1777
       - /run:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0775
+      # start.sh writes the certificate of the default site into the template (the backend renders conf.d/default.conf
+      # from it) and nginx opens logs/error.log before it reads the configuration: both need a writable place
+      - /app/templates:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755
+      - /usr/local/nginx/logs:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755
     cap_drop:
       - ALL
     security_opt:
@@ -366,6 +370,10 @@ services:
     tmpfs:
       - /tmp:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=1777
       - /run:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0775
+      # start.sh writes the certificate of the default site into the template (the backend renders conf.d/default.conf
+      # from it) and nginx opens logs/error.log before it reads the configuration: both need a writable place
+      - /app/templates:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755
+      - /usr/local/nginx/logs:uid=${NGINXIONS_UID:-1000},gid=${NGINXIONS_GID:-1000},mode=0755
     cap_drop:
       - ALL
     depends_on:

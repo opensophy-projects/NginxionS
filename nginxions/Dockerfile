@@ -382,6 +382,7 @@ COPY --from=crowdsec-seed /seed /opt/nginxions/crowdsec-seed
 # from this pristine copy every start); /etc/certbot.ini points into the data volume, where an unprivileged start.sh
 # writes the ACME settings. The image itself stays read-only (compose.yaml: read_only: true).
 RUN cp -a /usr/local/nginx/conf /usr/local/nginx/conf-default && \
+    cp -a /app/templates /app/templates-default && \
     ln -sfn /data/nginxions/certbot.ini /etc/certbot.ini
 
 ENTRYPOINT ["tini", "--", "entrypoint.sh"]

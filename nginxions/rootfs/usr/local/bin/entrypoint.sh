@@ -35,6 +35,12 @@ if [ -d /usr/local/nginx/conf-default ]; then
     # start.sh keeps its own copy; an older one must not override the configuration of this image
     rm -f /usr/local/nginx/conf/nginx.conf.nginxions-orig
 fi
+# start.sh writes the certificate of the default site into /app/templates/default.conf; the image is read-only, so the
+# templates live in a tmpfs, from the pristine copy made at build time (the backend renders the config from them)
+if [ -d /app/templates-default ]; then
+    mkdir -p /app/templates
+    cp -Rf /app/templates-default/. /app/templates/
+fi
 mkdir -p /tmp/nginx /data/nginxions/pip
 if [ -s /etc/nginxions/certbot.ini ]; then
     cp -f /etc/nginxions/certbot.ini /data/nginxions/certbot.ini
