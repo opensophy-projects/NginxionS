@@ -309,7 +309,9 @@ WORKDIR /app
 ARG APK_REFRESH=
 # NginxionS: sqlite-libs 3.54.1 from Alpine 3.25 (the fixes of the FTS/R-Tree/changeset/WAL advisories). Alpine 3.24
 # still ships 3.53.4; the package is musl-only, its soname is unchanged and apk checks the Alpine signature. The sha256
-# pins the exact file. Drop it when v3.24 has 3.54.1 (the build fails then, which is the reminder).
+# pins the exact file, of the architecture of the build (x86_64 and aarch64 have different files): the build fails if
+# the file of the architecture is not the one of the sum. Drop it when v3.24 has 3.54.1 (the build fails then, which is
+# the reminder).
 RUN echo "packages of ${APK_REFRESH:-this build}"
 RUN apk upgrade --no-cache -a
 RUN apk add --no-cache tzdata~=2026f tini~=0.19 llvm-libunwind~=22.1 libc++~=22.1 \
@@ -319,8 +321,12 @@ RUN apk add --no-cache tzdata~=2026f tini~=0.19 llvm-libunwind~=22.1 libc++~=22.
                        logrotate~=3.22 fcgi~=2.4 \
                        git~=2.54 make~=4.4 \
                        nodejs~=24.22 python3~=3.14
-RUN wget -q -t 5 -T 30 https://cdn.alpinelinux.org/v3.25/main/x86_64/sqlite-libs-3.54.1-r0.apk -O /tmp/sqlite-libs.apk && \
-    printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk > /tmp/sqlite-libs.sha256 && \
+RUN wget -q -t 5 -T 30 "https://cdn.alpinelinux.org/v3.25/main/$(apk --print-arch)/sqlite-libs-3.54.1-r0.apk" -O /tmp/sqlite-libs.apk && \
+    case "$(apk --print-arch)" in \
+      x86_64) printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk ;; \
+      aarch64) printf '%s  %s\n' a7c1a639e294538e1ee773bbd8b13abb6c02bbd5400222f31d1627f4ca8e92ce /tmp/sqlite-libs.apk ;; \
+      *) echo "no pinned sqlite-libs for this architecture" >&2; exit 1 ;; \
+    esac > /tmp/sqlite-libs.sha256 && \
     sha256sum -c /tmp/sqlite-libs.sha256 && \
     apk add --no-cache /tmp/sqlite-libs.apk
 RUN rm /tmp/sqlite-libs.apk /tmp/sqlite-libs.sha256
