@@ -207,6 +207,8 @@ chmod -R g+rwX /appsec-conf /appsec-localconfig
 chown -R "$uid:$gid" /appsec-conf /appsec-localconfig /appsec-model
 # the logs of the agent of open-appsec (it writes them at every start)
 chown -R "$uid:$gid" /appsec-logs
+# the learned state and the database of its services (the same user)
+chown -R "$uid:$gid" /appsec-data /appsec-storage
 chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /control-rpc
 # clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else.
 chown -R 0:0 /clamav-control

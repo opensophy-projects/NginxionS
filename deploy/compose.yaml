@@ -76,6 +76,8 @@ services:
       - crowdsec-conf:/crowdsec-conf
       - crowdsec-data:/crowdsec-data
       - appsec-conf:/appsec-conf
+      - appsec-data:/appsec-data
+      - appsec-storage:/appsec-storage
       - appsec-localconfig:/appsec-localconfig
       - appsec-model:/appsec-model
       - appsec-logs:/appsec-logs
