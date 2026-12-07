@@ -199,7 +199,9 @@ if [ -d "$conf_src" ]; then
 fi
 chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-data /appsec-model /control-rpc
 # clamav (uid 100) reads the flag and the signatures nginxions writes: world-readable, no write for anyone else.
-# The mode is set while init still owns the tree (no CAP_FOWNER), then it is handed over like the rest.
+# init has no CAP_FOWNER: the tree is taken as its own first (CAP_CHOWN; DAC_OVERRIDE walks it), the modes are set by
+# its owner, then it is handed to the unprivileged user like the rest. On the second run the tree belongs to that user.
+chown -R 0:0 /clamav-control
 chmod -R a+rX /clamav-control
 chown -R "$uid:$gid" /clamav-control
 # appsec-conf and appsec-localconfig are written by nginxions/control (the user) and by the agent (root): the

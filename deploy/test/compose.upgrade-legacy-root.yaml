@@ -14,8 +14,10 @@ services:
       test: ["CMD", "healthcheck.sh"]
     # the old image writes /usr/local/nginx/logs/nginx.pid and /etc/certbot.ini in the image
     read_only: false
-    # and listens on /run/npmplus.sock: the tmpfs belongs to root for the seed (base gives it to NGINXIONS_UID)
-    tmpfs:
+    # and listens on /run/npmplus.sock: the tmpfs belongs to root for the seed (base gives it to NGINXIONS_UID). The
+    # templates stay in /app of the old image (!override): the tmpfs of the current image is filled by its entrypoint,
+    # and the old one does not know it.
+    tmpfs: !override
       - /tmp:uid=0,gid=0,mode=1777
       - /run:uid=0,gid=0,mode=0775
 
