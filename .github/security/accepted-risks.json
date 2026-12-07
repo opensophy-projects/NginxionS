@@ -1052,6 +1052,14 @@
 			},
 			"reason": "verified that pip vendors pkg_resources without the affected setuptools/wheel.py module for legacy wheel installation on Windows. The installed distribution is setuptools 84.2.1",
 			"until": "2027-02-01"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "kics",
+			"id": "0008c003-79aa-42d8-95b8-1c2fe37dbfe6",
+			"where": "nginxions/Dockerfile",
+			"reason": "the rule wants consecutive RUN instructions grouped, a style rule without a security effect. The final stage keeps apk upgrade, apk add, the pinned sqlite-libs and the git/Lua setup in separate layers on purpose: KICS' Unpinned Package Version reads the text after 'apk add', so commands chained after it are reported as unpinned packages, and a failed apk add must not throw away the cache of the setup. The instructions are the same.",
+			"until": "2027-05-01"
 		}
 	]
 }
