@@ -3,6 +3,7 @@
 #include "shmem_ipc.h"
 
 #include <stdlib.h>
+#include <errno.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <fcntl.h>
