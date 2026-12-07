@@ -168,6 +168,11 @@ services:
       autoPolicyLoad: "true"
       # the installers of the agent accept an unprivileged uid (they write to the tmpfs of the container)
       NGINXIONS_ALLOW_NON_ROOT: "true"
+      # NginxionS: the IPC sockets of the agent (in the shared memory of the attachment) belong to the group of the
+      # services (0660, openappsec/agent/core/socket_is/socket_is.cc): the attachment of nginx, which runs as
+      # NGINXIONS_UID with the group NGINXIONS_GID, opens them. Without this group they would belong to the agent
+      # alone, and the attachment would get no answer from the WAF.
+      NGINXIONS_IPC_GID: "${NGINXIONS_GID:-1000}"
       # the tuning service: its database
       QUERY_DB_HOST: postgres
       QUERY_DB_USER: appsec
@@ -517,8 +522,14 @@ volumes:
     driver_opts:
       type: tmpfs
       device: tmpfs
-      # shared by nginxions (NGINXIONS_UID) and the agent (root, group NGINXIONS_GID): 0770, the same group
-      o: uid=0,gid=${NGINXIONS_GID:-1000},mode=0770
+      # NginxionS: the shared memory of the attachment (the IPC sockets of the agent). The mode of the root of a
+      # tmpfs comes from the options of the mount, not from what a container changes in it: every container of the
+      # stack gets its own mount with these options, so they must not depend on NGINXIONS_GID. Otherwise the stack
+      # of the release before (its services ran as root) leaves a volume with other options, Docker recreates it
+      # (the sockets of the agent are lost) and the agent, now an unprivileged user, cannot write in it.
+      # 0777: the agent (NGINXIONS_GID) and the attachment (NGINXIONS_UID) write there; the sockets themselves are
+      # 0660 with the group of their creator (the agent), so nobody else can use them.
+      o: uid=0,gid=0,mode=0777
   appsec-conf: {}
   appsec-data: {}
   appsec-logs: {}

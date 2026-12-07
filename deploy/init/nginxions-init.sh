@@ -214,8 +214,12 @@ chown -R "$uid:$gid" /nginxions-data /nginxions-conf /crowdsec-conf /crowdsec-da
 chown -R 0:0 /clamav-control
 chmod -R a+rX /clamav-control
 chown -R "$uid:$gid" /clamav-control
-# shared memory of the attachment: nginxions and the agent, a tmpfs volume (root:NGINXIONS_GID, group-writable)
-chown 0:"$gid" /appsec-shm 2>/dev/null || true
+# shared memory of the attachment: nginxions and the agent, a tmpfs volume (the same group, group-writable).
+# An install of an older version ran the agent as root and left its sockets owned by root (an update keeps the
+# volume): the tree belongs to the user of the services, so the agent can replace the sockets it finds and the
+# attachment can open them.
+chown -R "$uid:$gid" /appsec-shm 2>/dev/null || true
+chmod -R g+rwX /appsec-shm 2>/dev/null || true
 chmod 0770 /appsec-shm 2>/dev/null || true
 
 echo "nginxions-init: ready"

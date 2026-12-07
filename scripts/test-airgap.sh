@@ -65,7 +65,7 @@ collect_coverage() {
     "${compose[@]}" exec -T control sh -c 'kill -USR2 1' || true
     sleep 2
     mkdir -p reports/coverage-stack/control
-    docker cp "$control_id:/coverage/." reports/coverage-stack/control > /dev/null \
+    docker cp "$control_id:/tmp/coverage/." reports/coverage-stack/control > /dev/null \
       || echo "WARNING: could not collect nginxions-control coverage" >&2
   fi
   command -v node > /dev/null && node scripts/coverage-report.mjs --trim reports/coverage-stack
