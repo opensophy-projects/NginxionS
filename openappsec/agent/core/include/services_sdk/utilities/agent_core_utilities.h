@@ -18,8 +18,11 @@ namespace Filesystem
 bool exists(const std::string &path);
 bool isDirectory(const std::string &path);
 Maybe<std::vector<std::string>> getDirectoryFiles(const std::string &path);
-bool makeDir(const std::string &path, mode_t permission = S_IRWXU);
-bool makeDirRecursive(const std::string &path, mode_t permission = S_IRWXU);
+// NginxionS: the directories the agent creates under /etc/cp/conf (the learned state of a site) are read by
+// nginxions-control, which runs as the unprivileged group of this container: group read and traverse (0750), the
+// owner still writes. A directory of 0700 made that read fail with EACCES.
+bool makeDir(const std::string &path, mode_t permission = S_IRWXU | S_IRGRP | S_IXGRP);
+bool makeDirRecursive(const std::string &path, mode_t permission = S_IRWXU | S_IRGRP | S_IXGRP);
 bool deleteDirectory(const std::string &path, bool delete_content = false);
 bool touchFile(const std::string &path);
 std::string resolveFullPath(const std::string &input_path);
