@@ -1060,6 +1060,19 @@
 			"where": "nginxions/Dockerfile",
 			"reason": "style rule \"consecutive RUN instructions could be grouped\", no security effect. Grouping the apk upgrade, apk add, pinned sqlite-libs and the git/Lua setup would put commands in the same RUN after 'apk add'; KICS Unpinned Package Version then reports those commands as unpinned packages (it reads every token after the add), which hides the real pins. The layers also cache better. The instructions are unchanged.",
 			"until": "2027-05-01"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "zap-api",
+			"id": "40018",
+			"zapFinding": {
+				"method": "PUT",
+				"uriPattern": "^https://nginxions:81/api/nginx/proxy-hosts/[1-9][0-9]*$",
+				"param": "npmplus_location_config",
+				"evidence": ""
+			},
+			"reason": "ZAP infers SQL injection from different response bodies and reports no SQL evidence. npmplus_location_config, like advanced_config, is a text column of the proxy host: the PUT schema validates it as a string, Objection binds it as a value, and the response returns the stored nginx configuration and its nginx -t status. The endpoint is for an administrator (proxy_hosts:manage) and the value is rendered as nginx configuration, not SQL.",
+			"until": "2027-02-01"
 		}
 	]
 }

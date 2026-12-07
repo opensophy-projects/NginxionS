@@ -230,6 +230,10 @@ run_installation()
     install_policy $is_debug_mode "$var_certs_dir"
     install_waap
 
+    # NginxionS: nginxions-control, the unprivileged group of this container (not root), reads the learned state and
+    # the policy the agent writes here; the folder and its files are readable to that group (it never writes them)
+    cp_exec "chmod -R g+rX $WAAP_POLICY_FOLDER_PATH"
+
     # NginxionS: the converter of Snort signatures in JavaScript (no Python in the image)
     cp_exec "cp -f scripts/snort_to_ips_local.mjs $SNORT_SCRIPTS_PATH/snort_to_ips_local.mjs"
 

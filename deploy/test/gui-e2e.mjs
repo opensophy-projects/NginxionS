@@ -1417,8 +1417,9 @@ for (const s of scenarios) {
 		const lines = String(err.message || err).split("\n");
 		const waited = lines.find((l) => /waiting for/.test(l))?.trim();
 		// the errors of the page itself (a failed chunk, a 5xx of the API) explain a control that is not there
-		const page = pageErrors.length ? `page: ${pageErrors.join("; ")}` : "";
-		r.error = [lines[0], waited, page].filter(Boolean).join(" — ").slice(0, 500);
+		// (not "page": that is the Playwright page used for the screenshot below)
+		const pageNote = pageErrors.length ? `page: ${pageErrors.join("; ")}` : "";
+		r.error = [lines[0], waited, pageNote].filter(Boolean).join(" — ").slice(0, 500);
 		console.log(`FAIL: ${r.error}`);
 		await page.screenshot({ path: `${OUT}/${s.name}.png`, fullPage: true }).catch(() => {});
 	}
