@@ -104,7 +104,8 @@ ARG NGINXIONS_BUILD_VERSION=develop
 LABEL org.opencontainers.image.version=$NGINXIONS_BUILD_VERSION
 # NginxionS: sqlite-libs 3.54.1 from Alpine 3.25 (the fixes of the FTS, R-Tree, changeset and WAL advisories; 3.24
 # still ships 3.53.4). The same pin as nginxions/Dockerfile: musl-only, the soname is unchanged, apk checks the Alpine
-# signature, the sha256 pins the exact file.
+# signature, the sha256 pins the exact file. Node.js, for nginxions-control (its own container, deploy/compose.yaml)
+# and the Snort converter of the agent, is installed in the same layer.
 RUN wget -q -t 5 -T 30 https://cdn.alpinelinux.org/v3.25/main/x86_64/sqlite-libs-3.54.1-r0.apk -O /tmp/sqlite-libs.apk && \
     printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk > /tmp/sqlite-libs.sha256 && \
     sha256sum -c /tmp/sqlite-libs.sha256 && \
