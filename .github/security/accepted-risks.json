@@ -751,7 +751,7 @@
 		{
 			"tool": "scorecard",
 			"id": "VulnerabilitiesID",
-			"reason": "the count of OSV for the whole repository, upstream code included; each one is in this report (OSV-Scanner) with its own verdict",
+			"reason": "the count of OSV for the whole repository, upstream code included; each one is in this report (OSV-Scanner) with its own verdict. The four findings of the Go libraries of the agent (GO-2026-5024, GO-2026-5970, GO-2026-6629, GO-2026-6865) are closed: the versions are raised in the nested go.mod too. CVE-2023-33460 (yajl) stays: OSV reads the vendored copy of yajl as the upstream commit a0ecdde (2.1.0, the version of the CVE) by its content, and upstream has no fixed commit (the project is abandoned since 2015); the leak itself is fixed in our copy (openappsec/agent/external/yajl/src/yajl_tree.c): 200000 broken documents take 800 KB of memory with it and 107 MB with the upstream code",
 			"until": "2027-05-01"
 		},
 		{
