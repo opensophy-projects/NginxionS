@@ -133,4 +133,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --start-interval=2s 
 # root: the nano agent of open-appsec runs as root (its shared memory and IPC with the attachment of nginx); its own
 # services listen on 127.0.0.1 only. nginxions-control, run from this image in its container, reads the Docker socket
 # nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+# NginxionS: the image runs as an unprivileged user (uid 1000, the group of the services): the compose file sets the
+# user of every container explicitly, and the agent, whose installers need root, asks for it with its own user: ("0:0").
+# The scanners (Dockle CIS-DI-0001, Trivy DS-0002, KICS Missing User) read the last USER of the file.
+USER 1000:1000
+
 ENTRYPOINT ["/nginxions-openappsec.sh"]

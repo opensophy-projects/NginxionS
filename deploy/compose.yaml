@@ -48,6 +48,9 @@ services:
     cap_add:
       - CHOWN
       - DAC_OVERRIDE
+    # the image runs as an unprivileged user (its Dockerfile); this one-shot job needs root: it hands the volumes
+    # over and writes the secrets
+    user: "0:0"
     entrypoint: ["/bin/sh", "/nginxions-init.sh"]
     # a one-time job: healthy once the secrets are written
     healthcheck:
@@ -95,6 +98,8 @@ services:
     # NginxionS: root (the installers of the agent require uid 0) with the group of nginxions: the shared memory of
     # the attachment, the learned state and the policy are written by both, so new files are group-writable (umask
     # 0002) and belong to group NGINXIONS_GID. The runtime check still counts this container as root on purpose.
+    # the agent needs root (its installers refuse another uid); the group is the one of nginxions, so the attachment
+    # (uid 1000) and the agent share the learned state and the policy
     user: "0:${NGINXIONS_GID:-1000}"
     # no process gains privileges it did not start with (setuid binaries, file capabilities)
     security_opt:

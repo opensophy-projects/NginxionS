@@ -385,6 +385,11 @@ RUN cp -a /usr/local/nginx/conf /usr/local/nginx/conf-default && \
     cp -a /app/templates /app/templates-default && \
     ln -sfn /data/nginxions/certbot.ini /etc/certbot.ini
 
+# NginxionS: the image runs as an unprivileged user (uid 1000, the group of the services): the compose file sets the
+# user of every container explicitly, and nginxions-init, which hands the volumes over, asks for root with its own
+# user: ("0:0"). The scanners (Dockle CIS-DI-0001, Trivy DS-0002, KICS Missing User) read the last USER of the file.
+USER 1000:1000
+
 ENTRYPOINT ["tini", "--", "entrypoint.sh"]
 # NginxionS: exec form (hadolint DL3025), no shell around the check
 HEALTHCHECK CMD ["healthcheck.sh"]
