@@ -154,3 +154,11 @@ for m in TRACK DEBUG TRACE; do
   code=$(curl -sS -k -o /dev/null -w '%{http_code}' --max-time 10 -X $m "$ADMIN/api/")
   [ "$code" = 405 ] || fail "$m on the interface: expected 405, got $code"
 done
+
+step "Via header removed from proxied responses (DAST: ZAP 40025 Proxy Disclosure)"
+for m in GET HEAD; do
+  via=$(curl -sS -k -o /dev/null -w '%{header_via}' --max-time 10 -X $m "http://basic.local/")
+  [ "$via" = "" ] || fail "$m basic.local: Via header present: $via"
+  via=$(curl -sS -k -o /dev/null -w '%{header_via}' --max-time 10 -X $m "$ADMIN/api/")
+  [ "$via" = "" ] || fail "$m $ADMIN/api/: Via header present: $via"
+done
