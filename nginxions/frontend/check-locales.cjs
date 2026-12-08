@@ -8,27 +8,7 @@
 
 const allLocales = [
 	["en", "en-US"],
-	["bg", "bg-BG"],
-	["cs", "cs-CZ"],
-	["de", "de-DE"],
-	["es", "es-ES"],
-	["et", "et-EE"],
-	["fr", "fr-FR"],
-	["ga", "ga-IE"],
-	["hu", "hu-HU"],
-	["id", "id-ID"],
-	["it", "it-IT"],
-	["ja", "ja-JP"],
-	["ko", "ko-KR"],
-	["nl", "nl-NL"],
-	["no", "no-NO"],
-	["pl", "pl-PL"],
-	["pt", "pt-PT"],
 	["ru", "ru-RU"],
-	["sk", "sk-SK"],
-	["tr", "tr-TR"],
-	["vi", "vi-VN"],
-	["zh", "zh-CN"],
 ];
 
 const ignoreUnused = [/^.*$/];
@@ -121,9 +101,11 @@ const compareLocale = (locale) => {
   });
 };
 
-// NginxionS: the strings of NginxionS are translated into en and ru only (CLAUDE.md, scripts/check-i18n.mjs fails on a
-// missing one); the other languages of NPMplus show them in English. Missing keys are listed one by one for en and
-// ru, as one line per language for the others (thousands of warnings hid the real ones).
+// NginxionS: the strings of the interface are translated into English and Russian only (CLAUDE.md,
+// scripts/check-i18n.mjs fails on a missing one). The languages of NPMplus were dropped: they carried a few
+// hundred strings of a few years ago and showed the rest of the interface in English, which is worse than one
+// language that is complete. A language that is wanted again is a file of the source folder, a line in
+// lang-list.json, an entry in check-locales.cjs and the import in IntlProvider.tsx.
 const FULL_LOCALES = ["en", "ru"];
 const fallbackSummary = [];
 
