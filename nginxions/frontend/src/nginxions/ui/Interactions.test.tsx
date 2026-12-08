@@ -11,7 +11,7 @@ import { event } from "../test/fixtures";
 import { answer, mockApi, renderApp } from "../test/harness";
 import { Dropdown } from "./Dropdown";
 import { Popover } from "./Popover";
-import { ReleaseInfo } from "./ReleaseInfo";
+import { ReleaseInfo, ReleaseVersion } from "./ReleaseInfo";
 import { SearchField } from "./SearchField";
 import { Shell } from "./Shell";
 
@@ -39,7 +39,12 @@ it("shows the running version, checks GitHub on demand and saves the automatic u
 		}
 		return Response.json(answer(path));
 	});
-	await renderApp(<ReleaseInfo />);
+	await renderApp(
+		<>
+			<ReleaseInfo />
+			<ReleaseVersion />
+		</>,
+	);
 
 	// the version and the check of the updates are a button of the sidebar, like the theme and the language
 	expect(await screen.findByText("Version V1.0.0")).toBeVisible();
