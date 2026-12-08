@@ -189,7 +189,8 @@ function UnknownHosts({ data }: { data: Traffic }) {
 				<Link className="btn btn-sm" to="/hosts">
 					<T id="nginxions.traffic.unknown-hosts.add" />
 				</Link>
-				<Link className="btn btn-sm" to="/settings?section=default-site">
+				{/* NginxionS: the page for an unknown host is in Agents → Response pages now */}
+				<Link className="btn btn-sm" to="/agents/block-page?page=default">
 					<T id="nginxions.traffic.unknown-hosts.default" />
 				</Link>
 			</div>

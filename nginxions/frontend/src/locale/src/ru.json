@@ -1052,6 +1052,9 @@
 	"nginxions.block-page.accent": {
 		"defaultMessage": "Цвет"
 	},
+	"nginxions.block-page.builder": {
+		"defaultMessage": "Конструктор страницы 403"
+	},
 	"nginxions.block-page.contact": {
 		"defaultMessage": "Контакт (необязательно)"
 	},
@@ -1073,8 +1076,23 @@
 	"nginxions.block-page.language": {
 		"defaultMessage": "Язык подписей"
 	},
+	"nginxions.block-page.mode.code": {
+		"defaultMessage": "YAML"
+	},
+	"nginxions.block-page.mode.gui": {
+		"defaultMessage": "Настройки"
+	},
+	"nginxions.block-page.mode.html": {
+		"defaultMessage": "HTML"
+	},
 	"nginxions.block-page.off": {
 		"defaultMessage": "Страница NginxionS выключена: посетители видят страницы компонентов."
+	},
+	"nginxions.block-page.pages": {
+		"defaultMessage": "Страницы"
+	},
+	"nginxions.block-page.pages.hint": {
+		"defaultMessage": "HTML каждой страницы, которой отвечает NginxionS. Справа — страница так, как её видит посетитель."
 	},
 	"nginxions.block-page.preview": {
 		"defaultMessage": "Предпросмотр"
@@ -5569,9 +5587,6 @@
 	},
 	"nginxions.pages.kind.welcome": {
 		"defaultMessage": "Приветствие"
-	},
-	"nginxions.pages.open-default": {
-		"defaultMessage": "Открыть страницу по умолчанию в разделе «Страницы ответов»"
 	},
 	"nginxions.pages.restore": {
 		"defaultMessage": "Вернуть встроенную страницу"

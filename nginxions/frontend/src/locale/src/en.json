@@ -1052,6 +1052,9 @@
 	"nginxions.block-page.accent": {
 		"defaultMessage": "Colour"
 	},
+	"nginxions.block-page.builder": {
+		"defaultMessage": "403 page builder"
+	},
 	"nginxions.block-page.contact": {
 		"defaultMessage": "Contact (optional)"
 	},
@@ -1073,8 +1076,23 @@
 	"nginxions.block-page.language": {
 		"defaultMessage": "Language of the labels"
 	},
+	"nginxions.block-page.mode.code": {
+		"defaultMessage": "YAML"
+	},
+	"nginxions.block-page.mode.gui": {
+		"defaultMessage": "Settings"
+	},
+	"nginxions.block-page.mode.html": {
+		"defaultMessage": "HTML"
+	},
 	"nginxions.block-page.off": {
 		"defaultMessage": "The page of NginxionS is off: visitors see the pages of the components."
+	},
+	"nginxions.block-page.pages": {
+		"defaultMessage": "Pages"
+	},
+	"nginxions.block-page.pages.hint": {
+		"defaultMessage": "The HTML of every page NginxionS answers with. The page as the visitor sees it is on the right."
 	},
 	"nginxions.block-page.preview": {
 		"defaultMessage": "Preview"
@@ -5569,9 +5587,6 @@
 	},
 	"nginxions.pages.kind.welcome": {
 		"defaultMessage": "Welcome page"
-	},
-	"nginxions.pages.open-default": {
-		"defaultMessage": "Open the default site in Response pages"
 	},
 	"nginxions.pages.restore": {
 		"defaultMessage": "Restore built-in page"

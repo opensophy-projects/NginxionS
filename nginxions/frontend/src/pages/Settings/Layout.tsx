@@ -1,6 +1,6 @@
 import cn from "classnames";
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { T } from "src/locale";
 import { useCan } from "src/nginxions/rbac/hooks";
 // NginxionS: sections of NginxionS (env settings of NPMplus, retention of events), see src/nginxions/system
@@ -9,11 +9,14 @@ import { NGINXIONS_SETTINGS_SECTIONS, RestartBanner } from "src/nginxions/system
 export default function Layout() {
 	// NginxionS: the selected section; ?section=<id> opens one (a link "Settings → ACME" from a certificate form)
 	const [section, setSection] = useState(
-		() => new URLSearchParams(window.location.search).get("section") || "default-site",
+		() => new URLSearchParams(window.location.search).get("section") || "nginxions-general",
 	);
 	const can = useCan();
 	// NginxionS: ACME moved to Certificates → ACME; old links ?section=nginxions-acme lead there
 	if (section === "nginxions-acme") return <Navigate to="/certificates?section=acme" replace />;
+	// NginxionS: the default site (the page for an unknown host) moved to Agents → Response pages: the section
+	// "default-site" of NPMplus is gone, its old address leads to the pages of the answer.
+	if (section === "default-site") return <Navigate to="/agents/block-page?page=default" replace />;
 	// Taken from https://preview.tabler.io/settings.html
 	// Refer to that when updating this content
 
@@ -32,19 +35,7 @@ export default function Layout() {
 					<div className="col-12 col-md-3 border-end">
 						<div className="card-body mt-0 pt-0">
 							<div className="list-group list-group-transparent">
-								<a
-									href="#"
-									className={cn("list-group-item list-group-item-action d-flex align-items-center", {
-										active: section === "default-site",
-									})}
-									onClick={(e) => {
-										e.preventDefault();
-										setSection("default-site");
-									}}
-								>
-									<T id="settings.default-site" />
-								</a>
-								{/* NginxionS: sections of NginxionS after the upstream one */}
+								{/* NginxionS: sections of NginxionS; the section of the default site of NPMplus is gone */}
 								{NGINXIONS_SETTINGS_SECTIONS.map((s) => (
 									<a
 										key={s.id}
@@ -68,15 +59,7 @@ export default function Layout() {
 					</div>
 					<div className="col-12 col-md-9 d-flex flex-column">
 						<RestartBanner />
-						{section === "default-site" ? (
-							<div className="card-body">
-								<Link to="/agents/block-page?page=default">
-									<T id="nginxions.pages.open-default" />
-								</Link>
-							</div>
-						) : (
-							NGINXIONS_SETTINGS_SECTIONS.find((s) => s.id === section)?.render(can("settings", "manage"))
-						)}
+						{NGINXIONS_SETTINGS_SECTIONS.find((s) => s.id === section)?.render(can("settings", "manage"))}
 					</div>
 				</div>
 			</div>

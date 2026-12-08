@@ -122,6 +122,25 @@ const trafficFilters = { host: "app.example.com", country: "DE", status: "200", 
 const DEFAULT_PROPS = { onClose: noop, visible: true, remove: noop, hide: noop, resolve: noop, refresh: noop };
 const PROPS: Record<string, Record<string, unknown>> = {
 	"components/PagePreview.tsx default": { html: "<main>403</main>" },
+	"pages/BlockPage/PreviewFrame.tsx default": { html: "<main>403</main>" },
+	"pages/BlockPage/ResponsePageEditor.tsx default": {
+		id: "413",
+		page: { html: "<main>413</main>", custom: false },
+		manage: false,
+	},
+	"pages/BlockPage/Builder.tsx BlockPageForm": {
+		initial: {
+			enabled: true,
+			title: "Access denied",
+			text: "Your request was blocked.",
+			contact: "",
+			details: true,
+			accent: "#d63939",
+			language: "en",
+		},
+		manage: false,
+		onPreview: noop,
+	},
 	ActiveFilters: {
 		filters: { q: "app", rules: [{ field: "type", op: "is", value: "proxy" }] },
 		options: { accessLists: [], groups: ["prod"], types: ["proxy", "stream"] },

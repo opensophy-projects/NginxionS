@@ -98,8 +98,19 @@ const ROUTES: [RegExp, unknown][] = [
 	[/\/nginxions\/crowdsec$/, f.crowdsecOverview],
 	[/\/nginxions\/waf\/files$/, f.wafFiles],
 	[/\/nginxions\/waf\/policy\/custom$/, f.wafCustomPolicy],
-	[/\/nginxions\/response-pages$/, ["403", "502"]],
-	[/\/nginxions\/response-pages\/(403|502)$/, { html: "<main>403</main>", custom: false }],
+	[
+		/\/nginxions\/response-pages$/,
+		["400", "401", "403", "404", "405", "408", "413", "414", "429", "500", "502", "503", "504", "4xx", "5xx"],
+	],
+	[
+		/\/nginxions\/response-pages\/(403|502|413)$/,
+		// the server sends the names of the placeholders as they are (snake case)
+		{
+			html: "<h1>{{en_title}}</h1><p>{{en_text}}</p><h1>{{ru_title}}</h1><p>{{ru_text}}</p>",
+			custom: false,
+			variables: { en_title: "Bad request", en_text: "The text.", ru_title: "Ошибка", ru_text: "Текст." },
+		},
+	],
 	[/\/nginxions\/block-page$/, f.blockPage],
 	[/\/nginxions\/mtls\/[a-z_]+\/\d+$/, f.mtlsHost],
 	[/\/nginxions\/learning\/snapshots$/, f.snapshots],

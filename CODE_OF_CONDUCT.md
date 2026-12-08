@@ -427,9 +427,11 @@ flowchart LR
     - `login-guard.js` — блокировка входа: после 5 неверных паролей (или кодов 2FA) за 15 минут учётная запись закрыта на 15 минут, с любых адресов
     - `acme.js` — certbot для ACME-сервера из настроек (регистрация аккаунта, EAB)
     - `acme-csr.js`, `acme-csr-check.js` — выпуск по своему CSR и проверки этого CSR
-    - `PagePreview.tsx` — визуальный предпросмотр черновика HTML с примерами значений.
+    - `PagePreview.tsx` — визуальный предпросмотр страницы NginxionS (shadow root: стили страницы не выходят за её пределы).
     - `nginxions-error-texts.json` — общие тексты ошибок для nginx и предпросмотра.
     - `Templates.tsx` (frontend/src/nginxions/pages/BlockPage) — выбор и редактирование HTML страниц ответов.
+    - `ResponsePageEditor.tsx` (frontend/src/nginxions/pages/BlockPage) — редактор HTML страницы ответа (страница как её видит посетитель рисуется панелью вокруг).
+    - `Builder.tsx` (frontend/src/nginxions/pages/BlockPage) — конструктор страницы 403: настройки отказа в интерфейсе или YAML.
     - `response-pages.js` — каталог HTML-шаблонов ответов nginx и CrowdSec, чтение, сохранение и возврат встроенного шаблона.
     - `block-page.js` — Агенты → Страница блокировки: настройки и файл страницы
     - `stream-ports.js` — один входящий порт (диапазон) на протокол у потоков

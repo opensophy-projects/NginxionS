@@ -82,6 +82,34 @@ const T = ({
 	);
 };
 
+// NginxionS: a translation without a wrapper: inside an <option> a <span> is not allowed (the browser breaks the
+// markup of the list), and the text of an option needs no element around it.
+const TText = ({
+	id,
+	data,
+	tData,
+}: {
+	id: string;
+	data?: Record<string, string | number | undefined>;
+	tData?: Record<string, string>;
+}) => {
+	const currentIntl = useIntl();
+	const translatedData: Record<string, string> = {};
+	if (tData) {
+		// iterate over tData and translate each value
+		Object.entries(tData).forEach(([key, value]) => {
+			translatedData[key] = currentIntl.formatMessage({ id: value });
+		});
+	}
+	return currentIntl.formatMessage(
+		{ id },
+		{
+			...data,
+			...translatedData,
+		},
+	);
+};
+
 //console.log("L:", localeOptions);
 
-export { localeOptions, getFlagCodeForLocale, getLocale, createIntl, changeLocale, intl, T };
+export { localeOptions, getFlagCodeForLocale, getLocale, createIntl, changeLocale, intl, T, TText };

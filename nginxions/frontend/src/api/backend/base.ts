@@ -8,6 +8,29 @@ import { isNotJson, notJsonError } from "src/nginxions/apiErrors";
 const queryClient = new QueryClient();
 const contentTypeHeader = "Content-Type";
 
+/**
+ * NginxionS: the names the server sends as they are.
+ *
+ * The columns of the database are in snake case and the interface of NPMplus reads the answers camelized
+ * (domain_names → domainNames). A few names of NginxionS the interface reads as they are: camelizing them broke
+ * the placeholders of the pages ({{en_title}}, {{ru_text}}), the switch of the online updates of ClamAV and the
+ * answer of the hub of CrowdSec. They keep their names here.
+ */
+const AS_SENT = new Set(["data_files", "en_text", "en_title", "online_updates", "ru_text", "ru_title"]);
+
+/** the answer of the API with the names as the interface reads them */
+function toInterfaceNames(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(toInterfaceNames);
+	if (value === null || typeof value !== "object") return value;
+	const result: Record<string, unknown> = {};
+	for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+		// a name that stays as it is, or the camelized one (the columns of the database are in snake case)
+		const name = AS_SENT.has(key) ? key : Object.keys(camelizeKeys({ [key]: item }))[0];
+		result[name] = toInterfaceNames(item);
+	}
+	return result;
+}
+
 interface BuildUrlArgs {
 	url: string;
 	params?: StringifiableRecord;
@@ -66,7 +89,7 @@ async function processResponse(response: Response, reload = true) {
 		(error as any).payload = payload;
 		throw error;
 	}
-	return camelizeKeys(payload) as any;
+	return toInterfaceNames(payload) as any;
 }
 
 interface GetArgs {
