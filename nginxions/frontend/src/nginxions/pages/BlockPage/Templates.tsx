@@ -65,7 +65,7 @@ function Block403({ manage, managePage }: { manage: boolean; managePage: boolean
 					) : page.error ? (
 						<div role="alert">{page.error.message}</div>
 					) : page.data ? (
-						<ResponsePageEditor id="403" page={page.data} manage={managePage} />
+						<ResponsePageEditor id="403" page={page.data} manage={managePage} onPreview={setPreview} />
 					) : (
 						<Loading noLogo />
 					)}
@@ -79,8 +79,6 @@ function Block403({ manage, managePage }: { manage: boolean; managePage: boolean
 					<p className="text-secondary small p-3 mb-0">
 						<T id="nginxions.block-page.off" />
 					</p>
-				) : mode === "html" && page.data ? (
-					<PageFrame html={page.data.html} variables={page.data.variables} />
 				) : (
 					<PageFrame html={preview ?? data.preview} />
 				)}
@@ -92,6 +90,7 @@ function Block403({ manage, managePage }: { manage: boolean; managePage: boolean
 /** a page of NginxionS with its HTML: the HTML on the left, the page as the visitor sees it on the right */
 function PageWithHtml({ id }: { id: string }) {
 	const can = useCan();
+	const [draft, setDraft] = useState<string | null>(null);
 	const page = useQuery({
 		queryKey: ["response-page", id],
 		queryFn: () => getResponsePage(id),
@@ -101,13 +100,13 @@ function PageWithHtml({ id }: { id: string }) {
 	return (
 		<div className={own.layout}>
 			<div className={own.form}>
-				<ResponsePageEditor id={id} page={page.data} manage={can("settings", "manage")} />
+				<ResponsePageEditor id={id} page={page.data} manage={can("settings", "manage")} onPreview={setDraft} />
 			</div>
 			<div className={own.preview}>
 				<div className={own.previewHead}>
 					<T id="nginxions.block-page.preview" />
 				</div>
-				<PageFrame html={page.data.html} variables={page.data.variables} />
+				<PageFrame html={draft ?? page.data.html} variables={page.data.variables} />
 			</div>
 		</div>
 	);

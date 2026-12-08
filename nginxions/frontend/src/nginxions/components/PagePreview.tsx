@@ -49,6 +49,7 @@ export function PageFrame({ html, variables }: { html: string; variables?: Recor
 		<div
 			ref={ref}
 			role="img"
+			data-testid="page-preview"
 			aria-label={intl.formatMessage({ id: "nginxions.block-page.preview" })}
 			className={styles.frame}
 		/>

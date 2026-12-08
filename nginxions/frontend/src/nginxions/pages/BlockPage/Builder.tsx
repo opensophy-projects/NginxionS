@@ -71,7 +71,7 @@ export function BlockPageForm({
 	};
 
 	return (
-		<div>
+		<fieldset disabled={!manage}>
 			<label className="form-check form-switch">
 				<input
 					className="form-check-input"
@@ -173,7 +173,7 @@ export function BlockPageForm({
 					<T id="save" />
 				</Button>
 			)}
-		</div>
+		</fieldset>
 	);
 }
 

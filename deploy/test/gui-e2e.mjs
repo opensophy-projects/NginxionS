@@ -1200,12 +1200,12 @@ const scenarios = [
 	},
 	{
 		name: "default-site",
-		title: "Settings → default site: «404» makes an unknown domain answer 404, «congratulations» brings the page back",
+		title: "Agents → Response pages → default site: «404» makes an unknown domain answer 404, «congratulations» brings the page back",
 		async run() {
 			const unknown = "gui-nobody.local";
 			const choose = async (value) => {
-				await go("/settings");
-				await page.locator('a[href="/agents/block-page?page=default"]').click();
+				// the section of the default site left the settings: the page is in Agents → Response pages now
+				await go("/agents/block-page?page=default");
 				const form = page.locator("form").filter({ has: page.locator("input[name=value]") });
 				await form.locator(`input[name='value'][value='${value}']`).check({ force: true });
 				await form.getByRole("button", { name: "Save", exact: true }).click();
@@ -1223,7 +1223,7 @@ const scenarios = [
 	},
 	{
 		name: "block-page",
-		title: "Agents → Block page: the title set in the form is on the 403 page of an attack",
+		title: "Agents → Response pages: the title set in the form is on the 403 page of an attack",
 		async run() {
 			const d = "gui-block.local";
 			const title = "Blocked by the GUI test";
@@ -1237,14 +1237,21 @@ const scenarios = [
 			assert.ok(catalogue.includes("502") && catalogue.includes("captcha"));
 			for (const id of catalogue) {
 				await page.locator("#response-selection").selectOption(id);
+				// the page of 403 is changed in three ways: the settings, the HTML of the page and the YAML of the
+				// settings; the HTML of the other pages is the only way to change them
+				if (id === "403") await page.locator('[data-translation-id="nginxions.block-page.mode.html"]').click();
 				const editor = page.locator("fieldset").filter({ has: page.locator("#response-html") });
 				const marker = `draft-preview-${id}`;
 				await editor.locator("textarea").fill(`<h1>${marker}</h1>`);
+				// the preview is a shadow root: the page is drawn inside it, as it will look
 				await page.waitForFunction((text) => {
-					const img = document.querySelector("#response-html")?.closest("fieldset")?.querySelector("img");
-					return img?.complete && img.naturalWidth > 0 && decodeURIComponent(img.src).includes(text);
+					const frame = document.querySelector("[data-testid='page-preview']");
+					return frame?.shadowRoot?.querySelector(".page")?.textContent?.includes(text);
 				}, marker);
 			}
+			// the settings of the page of 403 are in the panel of the page of 403
+			await page.locator("#response-selection").selectOption("403");
+			await page.locator('[data-translation-id="nginxions.block-page.mode.gui"]').click();
 			await page.locator("#bp-title").fill(title);
 			await page.locator("fieldset").filter({ has: page.locator("#bp-title") }).getByRole("button", { name: "Save", exact: true }).click();
 			await page.waitForTimeout(800);
