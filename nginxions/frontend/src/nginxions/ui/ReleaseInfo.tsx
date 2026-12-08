@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { IconRefresh } from "@tabler/icons-react";
 import { useState } from "react";
 import { useHealth } from "src/hooks";
-import { T } from "src/locale";
+import { intl, T } from "src/locale";
 import { type ReleaseCheck, checkRelease, getReleaseSettings, setAutoUpdate } from "../api";
 import { useCan, useRbacMe } from "../rbac/hooks";
+import { Dropdown } from "./Dropdown";
 import styles from "./Shell.module.css";
 
 const releaseSettingsKey = ["nginxions-release"];
@@ -14,6 +16,24 @@ const releaseStatus = {
 	unpublished: "nginxions.release.unpublished",
 } satisfies Record<ReleaseCheck["status"], string>;
 
+/**
+ * The version of the installation, under the row of the switches of the sidebar.
+ */
+export function ReleaseVersion() {
+	const current = useHealth().data?.version;
+	if (!current) return null;
+	return (
+		<span className={styles.releaseVersion}>
+			<T id="nginxions.release.version" data={{ version: current }} />
+		</span>
+	);
+}
+
+/**
+ * The check of the updates, as the first of the three switches of the sidebar: the same look as the theme and the
+ * language (an inset button that opens a menu upwards). The menu holds the check, the result of it, the link to
+ * the notes of the release and the automatic updates.
+ */
 export function ReleaseInfo() {
 	const [open, setOpen] = useState(false);
 	const current = useHealth().data?.version;
@@ -39,60 +59,71 @@ export function ReleaseInfo() {
 	const tag = check.data?.tag;
 
 	if (!current) return null;
-	if (!canCheck) {
-		return (
-			<p className={styles.release}>
-				<T id="nginxions.release.version" data={{ version: current }} />
-			</p>
-		);
-	}
-	return (
-		<details className={styles.release} onToggle={(event) => setOpen(event.currentTarget.open)}>
-			<summary>
-				<T id="nginxions.release.version" data={{ version: current }} />
-			</summary>
-			<div className={styles.releaseActions}>
-				<button
-					type="button"
-					className="btn btn-outline-secondary btn-sm"
-					disabled={check.isPending}
-					onClick={() => check.mutate()}
-				>
-					<T id="nginxions.release.check" />
-				</button>
-				<div aria-live="polite">
-					{check.isError ? <T id="nginxions.release.unavailable" /> : null}
-					{check.data ? <T id={releaseStatus[check.data.status]} data={{ version: tag ?? "" }} /> : null}
-					{check.data?.status === "available" && tag && (
-						<>
-							{" "}
-							<a
-								href={`https://github.com/opensophy-projects/NginxionS/releases/tag/${encodeURIComponent(tag)}`}
-								target="_blank"
-								rel="noreferrer"
-							>
-								<T id="nginxions.release.notes" />
-							</a>
-						</>
-					)}
-				</div>
-				{settings.data?.canAutoUpdate && canManage && (
-					<label className={styles.releaseToggle}>
-						<input
-							type="checkbox"
-							checked={settings.data.autoUpdate}
-							disabled={save.isPending}
-							onChange={(event) => save.mutate(event.target.checked)}
-						/>
-						<T id="nginxions.release.automatic" />
-					</label>
+
+	// without the rights to check: the version alone, as before
+	if (!canCheck) return null;
+
+	const result = (
+		<div className={styles.releaseMenu}>
+			<div aria-live="polite">
+				{check.isError ? <T id="nginxions.release.unavailable" /> : null}
+				{check.data ? <T id={releaseStatus[check.data.status]} data={{ version: tag ?? "" }} /> : null}
+				{check.data?.status === "available" && tag && (
+					<a
+						href={`https://github.com/opensophy-projects/NginxionS/releases/tag/${encodeURIComponent(tag)}`}
+						target="_blank"
+						rel="noreferrer"
+					>
+						<T id="nginxions.release.notes" />
+					</a>
 				)}
-				{settings.data?.canAutoUpdate && !canManage && (
-					<T id={settings.data.autoUpdate ? "nginxions.release.auto-on" : "nginxions.release.auto-off"} />
-				)}
-				{settings.data && !settings.data.canAutoUpdate && <T id="nginxions.release.host-required" />}
-				{settings.isError || save.isError ? <T id="nginxions.release.settings-error" /> : null}
 			</div>
-		</details>
+			{settings.data?.canAutoUpdate && canManage && (
+				<label className={styles.releaseToggle}>
+					<input
+						type="checkbox"
+						checked={settings.data.autoUpdate}
+						disabled={save.isPending}
+						onChange={(event) => save.mutate(event.target.checked)}
+					/>
+					<T id="nginxions.release.automatic" />
+				</label>
+			)}
+			{settings.data?.canAutoUpdate && !canManage && (
+				<T id={settings.data.autoUpdate ? "nginxions.release.auto-on" : "nginxions.release.auto-off"} />
+			)}
+			{settings.data && !settings.data.canAutoUpdate && <T id="nginxions.release.host-required" />}
+			{settings.isError || save.isError ? <T id="nginxions.release.settings-error" /> : null}
+		</div>
+	);
+
+	return (
+		<span className={styles.toggleWrap}>
+			<Dropdown
+				inline
+				up
+				ariaLabel={intl.formatMessage({ id: "nginxions.release.check" })}
+				triggerClassName={styles.toggle}
+				menuClassName={styles.menuRelease}
+				onToggle={setOpen}
+				trigger={
+					<span className={styles.releaseIcon}>
+						<IconRefresh width={16} />
+					</span>
+				}
+				items={[
+					{
+						key: "check",
+						label: <T id="nginxions.release.check" />,
+						icon: <IconRefresh width={16} />,
+						disabled: check.isPending,
+						// the menu stays open: the answer of the check is in it
+						keepOpen: true,
+						onSelect: () => check.mutate(),
+					},
+				]}
+				header={result}
+			/>
+		</span>
 	);
 }

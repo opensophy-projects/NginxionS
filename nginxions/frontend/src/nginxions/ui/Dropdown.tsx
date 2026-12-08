@@ -12,6 +12,8 @@ export interface DropdownItem {
 	/** draws a divider above the item */
 	divider?: boolean;
 	disabled?: boolean;
+	/** the menu stays open after the choice (a check that answers in a moment) */
+	keepOpen?: boolean;
 	onSelect: () => void;
 }
 
@@ -33,6 +35,8 @@ interface Props {
 	/** a tooltip of the trigger */
 	title?: string;
 	ariaLabel: string;
+	/** tells the parent that the menu was opened or closed (the content beside the trigger) */
+	onToggle?: (open: boolean) => void;
 }
 
 export function Dropdown({
@@ -46,6 +50,7 @@ export function Dropdown({
 	floating,
 	title,
 	ariaLabel,
+	onToggle,
 }: Props) {
 	const [open, setOpen] = useState(false);
 	const box = useRef<HTMLDivElement>(null);
@@ -56,6 +61,11 @@ export function Dropdown({
 		right: false,
 		maxHeight: 320,
 	});
+
+	// the parent shows what the menu holds (the result of a check) beside the trigger
+	useEffect(() => {
+		onToggle?.(open);
+	}, [open, onToggle]);
 
 	const menu = useRef<HTMLDivElement>(null);
 	const measured = useRef(false);
@@ -181,7 +191,7 @@ export function Dropdown({
 						className={cn(styles.menuItem, item.active && styles.menuItemActive)}
 						disabled={item.disabled}
 						onClick={() => {
-							close();
+							if (!item.keepOpen) close();
 							item.onSelect();
 						}}
 					>

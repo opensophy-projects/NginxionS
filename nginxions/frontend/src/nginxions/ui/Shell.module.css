@@ -355,24 +355,26 @@
 	overflow-wrap: anywhere;
 }
 
-.release > summary {
-	cursor: pointer;
+/* the check of the updates: the third switch of the sidebar, next to the theme and the language */
+.releaseIcon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 }
-
-.releaseActions {
+.releaseVersion {
+	font-size: 0.8rem;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+}.releaseMenu {
 	display: grid;
 	gap: 0.5rem;
-	padding: 0.5rem 0 0;
+	flex-basis: 100%;
+	font-size: 0.8rem;
+	color: var(--muted-foreground);
 }
-
-.releaseActions > button {
-	justify-self: start;
-}
-
-.releaseActions > div:empty {
+.releaseMenu > div:empty {
 	display: none;
 }
-
 .releaseToggle {
 	display: flex;
 	align-items: center;
@@ -502,6 +504,12 @@
 	min-width: 9rem;
 	max-width: 11rem;
 	max-height: min(14rem, var(--menu-max, 14rem));
+}
+/* the check of the updates: one item, the result of it stays under the button */
+.menuRelease {
+	border: 1px solid var(--border-strong);
+	box-shadow: none;
+	min-width: 11rem;
 }
 .menuCompact .menuItem {
 	white-space: nowrap;

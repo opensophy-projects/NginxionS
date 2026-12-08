@@ -11,7 +11,7 @@ import { event } from "../test/fixtures";
 import { answer, mockApi, renderApp } from "../test/harness";
 import { Dropdown } from "./Dropdown";
 import { Popover } from "./Popover";
-import { ReleaseInfo } from "./ReleaseInfo";
+import { ReleaseInfo, ReleaseVersion } from "./ReleaseInfo";
 import { SearchField } from "./SearchField";
 import { Shell } from "./Shell";
 
@@ -39,12 +39,19 @@ it("shows the running version, checks GitHub on demand and saves the automatic u
 		}
 		return Response.json(answer(path));
 	});
-	await renderApp(<ReleaseInfo />);
+	await renderApp(
+		<>
+			<ReleaseInfo />
+			<ReleaseVersion />
+		</>,
+	);
 
-	const version = await screen.findByText("Version V1.0.0");
+	// the version and the check of the updates are a button of the sidebar, like the theme and the language
+	expect(await screen.findByText("Version V1.0.0")).toBeVisible();
+	const trigger = screen.getByRole("button", { name: "Check for updates" });
 	expect(actions).toEqual([]);
-	fireEvent.click(version);
-	fireEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+	fireEvent.click(trigger);
+	fireEvent.click(await screen.findByRole("menuitem", { name: "Check for updates" }));
 	expect(await screen.findByRole("link", { name: "Release notes" })).toHaveAttribute(
 		"href",
 		"https://github.com/opensophy-projects/NginxionS/releases/tag/V1.2.0",

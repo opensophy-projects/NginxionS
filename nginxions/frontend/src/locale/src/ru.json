@@ -5501,6 +5501,84 @@
 	"nginxions.overview.waf.modes.value": {
 		"defaultMessage": "{prevent} · {detect} · {off}"
 	},
+	"nginxions.pages.403-hint": {
+		"defaultMessage": "Для этого шаблона включите страницу блокировки ниже. Свой HTML имеет приоритет над настройками оформления."
+	},
+	"nginxions.pages.captcha-hint": {
+		"defaultMessage": "Сохраните переменные провайдера капчи, форму и функцию её отправки."
+	},
+	"nginxions.pages.choose": {
+		"defaultMessage": "Страница"
+	},
+	"nginxions.pages.kind.400": {
+		"defaultMessage": "400 · Неверный запрос"
+	},
+	"nginxions.pages.kind.401": {
+		"defaultMessage": "401 · Требуется вход"
+	},
+	"nginxions.pages.kind.403": {
+		"defaultMessage": "403 · Доступ заблокирован"
+	},
+	"nginxions.pages.kind.404": {
+		"defaultMessage": "404 · Страница не найдена"
+	},
+	"nginxions.pages.kind.405": {
+		"defaultMessage": "405 · Метод не разрешён"
+	},
+	"nginxions.pages.kind.408": {
+		"defaultMessage": "408 · Время запроса истекло"
+	},
+	"nginxions.pages.kind.413": {
+		"defaultMessage": "413 · Слишком большой запрос"
+	},
+	"nginxions.pages.kind.414": {
+		"defaultMessage": "414 · Слишком длинный адрес"
+	},
+	"nginxions.pages.kind.429": {
+		"defaultMessage": "429 · Слишком много запросов"
+	},
+	"nginxions.pages.kind.4xx": {
+		"defaultMessage": "4xx · Другие ошибки клиента"
+	},
+	"nginxions.pages.kind.500": {
+		"defaultMessage": "500 · Ошибка сервера"
+	},
+	"nginxions.pages.kind.502": {
+		"defaultMessage": "502 · Сайт не отвечает"
+	},
+	"nginxions.pages.kind.503": {
+		"defaultMessage": "503 · Сервис недоступен"
+	},
+	"nginxions.pages.kind.504": {
+		"defaultMessage": "504 · Время ответа истекло"
+	},
+	"nginxions.pages.kind.5xx": {
+		"defaultMessage": "5xx · Другие ошибки сервера"
+	},
+	"nginxions.pages.kind.ban": {
+		"defaultMessage": "Блокировка CrowdSec"
+	},
+	"nginxions.pages.kind.captcha": {
+		"defaultMessage": "Капча CrowdSec"
+	},
+	"nginxions.pages.kind.dead": {
+		"defaultMessage": "404-хост"
+	},
+	"nginxions.pages.kind.mtls": {
+		"defaultMessage": "Отказ mTLS"
+	},
+	"nginxions.pages.kind.welcome": {
+		"defaultMessage": "Приветствие"
+	},
+	"nginxions.pages.open-default": {
+		"defaultMessage": "Открыть страницу по умолчанию в разделе «Страницы ответов»"
+	},
+	"nginxions.pages.restore": {
+		"defaultMessage": "Вернуть встроенную страницу"
+	},
+	"nginxions.pages.stock": {
+		"defaultMessage": "Встроенный HTML"
+	},
 	"nginxions.pki": {
 		"defaultMessage": "PKI и mTLS"
 	},
@@ -9418,83 +9496,5 @@
 	},
 	"waf_learning": {
 		"defaultMessage": "Обучение"
-	},
-	"nginxions.pages.choose": {
-		"defaultMessage": "Страница"
-	},
-	"nginxions.pages.stock": {
-		"defaultMessage": "Встроенный HTML"
-	},
-	"nginxions.pages.restore": {
-		"defaultMessage": "Вернуть встроенную страницу"
-	},
-	"nginxions.pages.open-default": {
-		"defaultMessage": "Открыть страницу по умолчанию в разделе «Страницы ответов»"
-	},
-	"nginxions.pages.403-hint": {
-		"defaultMessage": "Для этого шаблона включите страницу блокировки ниже. Свой HTML имеет приоритет над настройками оформления."
-	},
-	"nginxions.pages.captcha-hint": {
-		"defaultMessage": "Сохраните переменные провайдера капчи, форму и функцию её отправки."
-	},
-	"nginxions.pages.kind.400": {
-		"defaultMessage": "400 · Неверный запрос"
-	},
-	"nginxions.pages.kind.401": {
-		"defaultMessage": "401 · Требуется вход"
-	},
-	"nginxions.pages.kind.404": {
-		"defaultMessage": "404 · Страница не найдена"
-	},
-	"nginxions.pages.kind.405": {
-		"defaultMessage": "405 · Метод не разрешён"
-	},
-	"nginxions.pages.kind.408": {
-		"defaultMessage": "408 · Время запроса истекло"
-	},
-	"nginxions.pages.kind.413": {
-		"defaultMessage": "413 · Слишком большой запрос"
-	},
-	"nginxions.pages.kind.414": {
-		"defaultMessage": "414 · Слишком длинный адрес"
-	},
-	"nginxions.pages.kind.429": {
-		"defaultMessage": "429 · Слишком много запросов"
-	},
-	"nginxions.pages.kind.500": {
-		"defaultMessage": "500 · Ошибка сервера"
-	},
-	"nginxions.pages.kind.502": {
-		"defaultMessage": "502 · Сайт не отвечает"
-	},
-	"nginxions.pages.kind.503": {
-		"defaultMessage": "503 · Сервис недоступен"
-	},
-	"nginxions.pages.kind.504": {
-		"defaultMessage": "504 · Время ответа истекло"
-	},
-	"nginxions.pages.kind.4xx": {
-		"defaultMessage": "4xx · Другие ошибки клиента"
-	},
-	"nginxions.pages.kind.5xx": {
-		"defaultMessage": "5xx · Другие ошибки сервера"
-	},
-	"nginxions.pages.kind.403": {
-		"defaultMessage": "403 · Доступ заблокирован"
-	},
-	"nginxions.pages.kind.dead": {
-		"defaultMessage": "404-хост"
-	},
-	"nginxions.pages.kind.mtls": {
-		"defaultMessage": "Отказ mTLS"
-	},
-	"nginxions.pages.kind.ban": {
-		"defaultMessage": "Блокировка CrowdSec"
-	},
-	"nginxions.pages.kind.captcha": {
-		"defaultMessage": "Капча CrowdSec"
-	},
-	"nginxions.pages.kind.welcome": {
-		"defaultMessage": "Приветствие"
 	}
 }

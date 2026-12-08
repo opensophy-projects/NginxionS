@@ -171,6 +171,7 @@ flowchart LR
 ### Корень
 
 - `README.md` — что такое NginxionS, установка, ссылки на документацию
+- `README.en.md` — тот же README на английском (переключатель языка вверху обоих файлов)
 - `LICENSE` — NginxionS Source-Available License
 - `CODE_OF_CONDUCT.md` — этот файл: правила общения, issue, архитектура, дерево файлов
 - `CONTRIBUTING.md` — как вносить изменения: ветки, коммиты, проверки
@@ -526,7 +527,10 @@ flowchart LR
   - `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `biome.json` — зависимости и настройки инструментов
   - `public/` — статические ресурсы сайта. `src/main.tsx` — точка входа. `src/api/`, `src/context/`, `src/modules/`, `src/notifications/` — клиент старого API, контексты, авторизация и уведомления
   - `src/App.tsx`, `src/Router.tsx`, `src/pages/`, `src/modals/`, `src/components/`, `src/hooks/` — код NPMplus; наши правки помечены `NginxionS:`
-  - `src/locale/src/en.json`, `ru.json` — все строки интерфейса (другие языки — от NPMplus)
+  - `src/locale/src/en.json`, `ru.json` — все строки интерфейса: только два языка, английский и русский. Языки
+    NPMplus (bg, cs, de, es, et, fr, ga, hu, id, it, ja, ko, nl, no, pl, pt, sk, tr, vi, zh) убраны: в них было
+    по 220–260 строк из 3166, а остальное показывалось по-английски. Чтобы вернуть язык, нужен файл в `src/locale/src/`,
+    строка в `lang-list.json`, запись в `check-locales.cjs` и импорт в `src/locale/IntlProvider.tsx`
   - **`src/nginxions/`** — интерфейс NginxionS
     - `api.ts` — клиент `/api/nginxions/*`
     - `apiErrors.ts` — понятная ошибка, если вместо API ответил не backend NginxionS

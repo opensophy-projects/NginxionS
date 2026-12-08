@@ -1,54 +1,14 @@
 import { createIntl, createIntlCache, useIntl } from "react-intl";
 import langEn from "./lang/en.json";
-import langBg from "./lang/bg.json";
-import langCs from "./lang/cs.json";
-import langDe from "./lang/de.json";
-import langEs from "./lang/es.json";
-import langEt from "./lang/et.json";
-import langFr from "./lang/fr.json";
-import langGa from "./lang/ga.json";
-import langHu from "./lang/hu.json";
-import langId from "./lang/id.json";
-import langIt from "./lang/it.json";
-import langJa from "./lang/ja.json";
-import langKo from "./lang/ko.json";
-import langNl from "./lang/nl.json";
-import langNo from "./lang/no.json";
-import langPl from "./lang/pl.json";
-import langPt from "./lang/pt.json";
-import langRu from "./lang/ru.json";
-import langSk from "./lang/sk.json";
-import langTr from "./lang/tr.json";
-import langVi from "./lang/vi.json";
-import langZh from "./lang/zh.json";
 import langList from "./lang/lang-list.json";
+import langRu from "./lang/ru.json";
 
 // first item of each array should be the language code,
 // not the country code
 // Remember when adding to this list, also update check-locales.js script
 const localeOptions = [
 	["en", "en-US", langEn],
-	["bg", "bg-BG", langBg],
-	["cs", "cs-CZ", langCs],
-	["de", "de-DE", langDe],
-	["es", "es-ES", langEs],
-	["et", "et-EE", langEt],
-	["fr", "fr-FR", langFr],
-	["ga", "ga-IE", langGa],
-	["hu", "hu-HU", langHu],
-	["id", "id-ID", langId],
-	["it", "it-IT", langIt],
-	["ja", "ja-JP", langJa],
-	["ko", "ko-KR", langKo],
-	["nl", "nl-NL", langNl],
-	["no", "no-NO", langNo],
-	["pl", "pl-PL", langPl],
-	["pt", "pt-PT", langPt],
 	["ru", "ru-RU", langRu],
-	["sk", "sk-SK", langSk],
-	["tr", "tr-TR", langTr],
-	["vi", "vi-VN", langVi],
-	["zh", "zh-CN", langZh],
 ];
 
 const loadMessages = (locale?: string): typeof langList & typeof langEn => {
@@ -62,22 +22,10 @@ const loadMessages = (locale?: string): typeof langList & typeof langEn => {
 	return Object.assign({}, langList, langEn, localeOptions.find(([code]) => code === thisLocale)?.[2]);
 };
 
+// NginxionS: the interface is in English and Russian only, so the flag of the language is its code. The special
+// cases of NPMplus (Japan, China, Vietnam, Korea, Czechia, Ireland) went with their languages.
 const getFlagCodeForLocale = (locale?: string) => {
 	const thisLocale = (locale || "en").slice(0, 2);
-
-	// only add to this if your flag is different from the locale code
-	const specialCases: Record<string, string> = {
-		ja: "jp", // Japan
-		zh: "cn", // China
-		vi: "vn", // Vietnam
-		ko: "kr", // Korea
-		cs: "cz", // Czechia
-		ga: "ie", // Ireland (Irish)
-	};
-
-	if (specialCases[thisLocale]) {
-		return specialCases[thisLocale].toUpperCase();
-	}
 	return thisLocale.toUpperCase();
 };
 

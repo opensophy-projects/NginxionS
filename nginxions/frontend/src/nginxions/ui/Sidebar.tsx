@@ -9,7 +9,7 @@ import { intl, T } from "src/locale";
 import { useCan } from "../rbac/hooks";
 import { Brand, LocaleSwitch, ThemeToggle, UserMenu } from "./Controls";
 import { containsActive, isActivePath, type NavItem, navigation, visibleItems } from "./menu";
-import { ReleaseInfo } from "./ReleaseInfo";
+import { ReleaseInfo, ReleaseVersion } from "./ReleaseInfo";
 import styles from "./Shell.module.css";
 
 /** how long the active line follows a group that opens or closes (the panel transition) */
@@ -214,11 +214,13 @@ export function Sidebar({ onLeave }: Props) {
 			</div>
 
 			<div className={styles.bottom}>
-				<ReleaseInfo />
+				{/* the three switches of the sidebar: the check of the updates, the theme and the language */}
 				<div className={styles.bottomControls}>
+					<ReleaseInfo />
 					<ThemeToggle />
 					<LocaleSwitch />
 				</div>
+				<ReleaseVersion />
 			</div>
 		</aside>
 	);

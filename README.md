@@ -19,6 +19,8 @@
 
 [**Документация (DeepWiki)**](https://deepwiki.com/opensophy-projects/NginxionS/1-overview) · [**Быстрая установка**](#быстрая-установка) · [**Возможности**](#возможности) · [**Контакты**](#безопасность-и-контакты)
 
+> **Язык README:** [Русский](README.md) · [English](README.en.md)
+
 
 </div>
 
