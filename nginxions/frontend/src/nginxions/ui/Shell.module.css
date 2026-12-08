@@ -356,13 +356,6 @@
 }
 
 /* the check of the updates: the third switch of the sidebar, next to the theme and the language */
-.releaseBox {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.25rem 0.5rem;
-	width: 100%;
-}
 .releaseIcon {
 	display: inline-flex;
 	align-items: center;
@@ -372,8 +365,7 @@
 	font-size: 0.8rem;
 	color: var(--muted-foreground);
 	overflow-wrap: anywhere;
-}
-.releaseMenu {
+}.releaseMenu {
 	display: grid;
 	gap: 0.5rem;
 	flex-basis: 100%;
