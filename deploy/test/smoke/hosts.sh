@@ -159,7 +159,7 @@ step "Via header removed from proxied responses (DAST: ZAP 40025 Proxy Disclosur
 # the host is asked for with the Host header (the name is not in DNS), and the header of the answer is read with
 # %header{Via}: curl has no %header_via, it prints the name of the variable instead of the value
 for m in GET HEAD; do
-  via=$(curl -sS -k -o /dev/null -w '%header{Via}' --max-time 10 -X $m -H 'Host: test.local' "$HTTP/")
+  via=$(curl -sS -k -o /dev/null -w '%header{Via}' --max-time 10 -X $m -H 'Host: test.local' http://localhost/)
   [ "$via" = "" ] || fail "$m test.local: Via header present: $via"
   via=$(curl -sS -k -o /dev/null -w '%header{Via}' --max-time 10 -X $m "$ADMIN/api/")
   [ "$via" = "" ] || fail "$m $ADMIN/api/: Via header present: $via"
