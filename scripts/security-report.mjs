@@ -557,7 +557,9 @@ const CHECKS = [
 		what,
 		match: new RegExp(`^${name}\\.json$`),
 		parse: (doc) => zap(doc, { target }),
-		blocks: (f) => f.severity === "high" && f.confidence >= 2,
+		// dast.local is a whoami site behind NginxionS: what ZAP finds in its headers and cookies is a property of
+		// that test site, not of NginxionS. The interface (:81) is where NginxionS answers itself and stays blocking.
+		blocks: (f) => name !== "zap-host" && f.severity === "high" && f.confidence >= 2,
 	})),
 	{
 		id: "nuclei",
@@ -581,7 +583,10 @@ const CHECKS = [
 		what: "протоколы, шифры, HSTS, известные атаки на TLS",
 		match: new RegExp(`^${name}\\.json$`),
 		parse: (doc) => testssl(doc, { target }),
-		blocks: (f) => severe(f.severity),
+		// the TLS configuration is shared by every server of NginxionS: testssl-ui (:81) checks it on the interface
+		// NginxionS answers itself. dast.local is a whoami site behind a proxy host: its HSTS and headers are the
+		// test site's, not NginxionS's, so they do not block the run.
+		blocks: (f) => name !== "testssl-host" && severe(f.severity),
 	})),
 	{
 		id: "schemathesis",

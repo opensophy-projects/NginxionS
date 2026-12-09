@@ -243,7 +243,7 @@ COPY backend /app
 # the CSR, which some CAs require and certbot does not do. Built from the source of its release (Go module proxy).
 # NginxionS: lego is built with the Go of the golang image (the same as deploy/openappsec/Dockerfile, raised by
 # Renovate): the go package of Alpine lags behind the fixes of its standard library (Trivy, Grype: GO-2026-6859)
-FROM --platform="$BUILDPLATFORM" docker.io/library/golang:1.27-alpine@sha256:eb61c3873c97416fff0116553fff65d67a3549f72e11d9758849a689cdd8b523 AS lego
+FROM --platform="$BUILDPLATFORM" docker.io/library/golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS lego
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 ARG TARGETARCH
 ARG LEGO_VERSION=v4.35.2
