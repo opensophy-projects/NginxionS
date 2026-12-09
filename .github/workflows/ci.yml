@@ -634,8 +634,18 @@ jobs:
           NGINXIONS_DIGEST: ${{ steps.digests.outputs.nginxions }}
           APPSEC_DIGEST: ${{ steps.digests.outputs.nginxions_openappsec }}
         run: |
-          cosign sign --yes "docker.io/$NAMESPACE/nginxions@$NGINXIONS_DIGEST"
-          cosign sign --yes "docker.io/$NAMESPACE/nginxions-openappsec@$APPSEC_DIGEST"
+          # rekor, the transparency log of sigstore, answers 500 at times (an outage of a service that is not ours):
+          # retry a keyless signature instead of failing the release on it
+          sign() {
+            for attempt in 1 2 3 4 5; do
+              if cosign sign --yes "$1"; then return 0; fi
+              echo "cosign sign failed (attempt $attempt), retrying in $((attempt * 10))s" >&2
+              sleep $((attempt * 10))
+            done
+            return 1
+          }
+          sign "docker.io/$NAMESPACE/nginxions@$NGINXIONS_DIGEST"
+          sign "docker.io/$NAMESPACE/nginxions-openappsec@$APPSEC_DIGEST"
       - name: provenance of nginxions (SLSA)
         if: env.PUBLISH == 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -762,7 +772,17 @@ jobs:
         if: env.PUBLISH == 'true'
         env:
           DIGEST: ${{ steps.manifest.outputs.digest }}
-        run: cosign sign --yes "docker.io/$NAMESPACE/nginxions@$DIGEST"
+        run: |
+          # rekor, the transparency log of sigstore, answers 500 at times: retry instead of failing the release on it
+          sign() {
+            for attempt in 1 2 3 4 5; do
+              if cosign sign --yes "$1"; then return 0; fi
+              echo "cosign sign failed (attempt $attempt), retrying in $((attempt * 10))s" >&2
+              sleep $((attempt * 10))
+            done
+            return 1
+          }
+          sign "docker.io/$NAMESPACE/nginxions@$DIGEST"
 
   release:
     name: Publish GitHub release
