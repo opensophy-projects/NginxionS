@@ -158,7 +158,7 @@ done
 step "Via header removed from proxied responses (DAST: ZAP 40025 Proxy Disclosure)"
 # the header of the answer is read with %header{Via}: curl has no %header_via, it prints the name of the variable
 # instead of the value. The admin API answers over HTTPS on port 81, which is reachable from inside the container.
-via=$(curl -sS -k -o /dev/null -w '%header{Via}' --max-time 10 -X GET "$ADMIN/api/")
+via=$($CURL -o /dev/null -w '%header{Via}' --max-time 10 -X GET "$ADMIN/api/")
 [ "$via" = "" ] || fail "GET $ADMIN/api/: Via header present: $via"
-via=$(curl -sS -k -o /dev/null -w '%header{Via}' --max-time 10 -X HEAD "$ADMIN/api/")
+via=$($CURL -o /dev/null -w '%header{Via}' --max-time 10 -X HEAD "$ADMIN/api/")
 [ "$via" = "" ] || fail "HEAD $ADMIN/api/: Via header present: $via"
