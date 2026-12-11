@@ -272,6 +272,10 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   new_id() { json | grep -o '^{"id":[0-9]*' | grep -o '[0-9]*$'; }
   last_version() { $CURL "$ADMIN/api/nginxions/waf/policy/versions" | json | grep -o '^\[{"id":[0-9]*' | grep -o '[0-9]*$'; }
   post_json() { $CURL -X "$1" -H 'Content-Type: application/json' "$ADMIN/api/nginxions/waf/policy$2" -d "$3"; }
+  step "WAF -> Policy: create trusted source values without an identifier object"
+  trusted=$(post_json POST /objects '{"kind":"trusted_sources","name":"smoke-trusted-values","spec":{"minNumOfSources":2,"sourcesIdentifiers":["192.0.2.10","192.0.2.11"]}}' | new_id)
+  [ -n "$trusted" ] || fail "the API refused literal trusted source addresses"
+  $CURL -X DELETE "$ADMIN/api/nginxions/waf/policy/objects/$trusted" > /dev/null
   step "WAF -> Policy: an exception object in the default policy lets the attack through, a rollback blocks it again"
   recommended=$(object_id threat_prevention nginxions-recommended)
   trigger=$(object_id log_trigger nginxions-log)

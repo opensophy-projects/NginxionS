@@ -59,7 +59,7 @@ const example = {
 		},
 		{ name: "e2", action: "suppressLog", condition: [{ key: "countryCode", value: "US" }] },
 	],
-	trustedSources: [{ name: "ts", minNumOfSources: 3, sourcesIdentifiers: ["si"] }],
+	trustedSources: [{ name: "ts", minNumOfSources: 3, sourcesIdentifiers: ["192.0.2.10", "192.0.2.11"] }],
 	sourcesIdentifiers: [{ name: "si", sourcesIdentifiers: [{ identifier: "headerkey", value: ["x-user"] }] }],
 };
 
@@ -86,6 +86,7 @@ test("v1beta2 → v1beta1 → v1beta2 keeps the meaning", () => {
 	assert.deepEqual(back.exceptions, example.exceptions);
 	assert.equal(back.threatPreventionPractices[0].webAttacks.overrideMode, "inherited");
 	assert.equal(back.threatPreventionPractices[0].webAttacks.minimumConfidence, "medium");
+	assert.deepEqual(back.trustedSources, example.trustedSources);
 	assert.deepEqual(back.sourcesIdentifiers, example.sourcesIdentifiers);
 	assert.equal(back.policies.default.customResponse, "r");
 });
@@ -116,8 +117,8 @@ test("fragments in either syntax; the agent always gets v1beta2, without copies 
 	assert.deepEqual(danglingRefs(example), []);
 	const dangling = structuredClone(example);
 	dangling.policies.specificRules[0].exceptions = ["gone"];
-	dangling.trustedSources[0].sourcesIdentifiers = ["si", "nope"];
-	assert.deepEqual(danglingRefs(dangling), ["one:gone", "ts:nope"]);
+	dangling.policies.specificRules[0].sourceIdentifiers = "nope";
+	assert.deepEqual(danglingRefs(dangling), ["one:nope", "one:gone"]);
 	assert.deepEqual(extraRefs(example), []);
 	const extra = structuredClone(example);
 	extra.policies.default.triggers = ["t", "t2"];

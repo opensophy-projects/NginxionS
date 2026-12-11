@@ -55,7 +55,6 @@ const createException = async (event: SecurityEvent) => {
 		for (let n = 2; data.objects.some((o) => o.kind === "exception" && o.name === name); n++) name = `${base}-${n}`;
 		showObjectModal({
 			kind: "exception",
-			objects: data.objects,
 			addToDefault: data.policy,
 			initial: {
 				name,

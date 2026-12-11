@@ -277,7 +277,7 @@ const MODALS: Record<string, unknown[]> = {
 	],
 	showRequestModal: [f.request, noop, noop],
 	showImportModal: [{ onImported: noop }],
-	showObjectModal: [{ kind: "exception", object: f.policyObject, objects: [f.policyObject], onSaved: noop }],
+	showObjectModal: [{ kind: "exception", object: f.policyObject, onSaved: noop }],
 	showReviewModal: [{ change: { policy: f.defaultPolicy }, title: "Review", onApply: async () => {} }],
 	showAccessModal: [{ data: f.pkiOverview, host: f.hostRef, onDone: noop }],
 	showIssueModal: [{ data: f.pkiOverview, onDone: noop }],
