@@ -102,22 +102,8 @@ RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ &&
 FROM ${AGENT_RUNTIME}
 ARG NGINXIONS_BUILD_VERSION=develop
 LABEL org.opencontainers.image.version=$NGINXIONS_BUILD_VERSION
-# NginxionS: sqlite-libs 3.54.1 from Alpine 3.25 (the fixes of the FTS, R-Tree, changeset and WAL advisories; 3.24
-# still ships 3.53.4). The same pin as nginxions/Dockerfile: musl-only, the soname is unchanged, apk checks the Alpine
-# signature, the sha256 pins the exact file of the architecture of the build (the agent image is amd64 only today, but
-# the pin must not break an arm64 build). Node.js, for nginxions-control (its own container, deploy/compose.yaml)
-# and the Snort converter of the agent, is installed in the same layer.
-RUN wget -q -t 5 -T 30 "https://cdn.alpinelinux.org/v3.25/main/$(apk --print-arch)/sqlite-libs-3.54.1-r0.apk" -O /tmp/sqlite-libs.apk && \
-    case "$(apk --print-arch)" in \
-      x86_64) printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk ;; \
-      aarch64) printf '%s  %s\n' a7c1a639e294538e1ee773bbd8b13abb6c02bbd5400222f31d1627f4ca8e92ce /tmp/sqlite-libs.apk ;; \
-      *) echo "no pinned sqlite-libs for this architecture" >&2; exit 1 ;; \
-    esac > /tmp/sqlite-libs.sha256 && \
-    sha256sum -c /tmp/sqlite-libs.sha256 && \
-    apk add --no-cache /tmp/sqlite-libs.apk
-RUN rm /tmp/sqlite-libs.apk /tmp/sqlite-libs.sha256
 # Node.js for nginxions-control (its own container, deploy/compose.yaml) and the Snort converter of the agent
-RUN apk add --no-cache nodejs~=24.22
+RUN apk add --no-cache nodejs~=24 'sqlite-libs>=3.54.1'
 COPY --from=shared-storage /out/ /opt/appsec-shared-storage/
 COPY --from=tuning /out/ /opt/appsec-tuning/
 COPY --from=smartsync /out/ /opt/appsec-smartsync/
