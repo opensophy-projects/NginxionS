@@ -238,7 +238,9 @@ const everything = () => {
 		]),
 	);
 	doc.trustedSources.push(
-		...objects("trusted_sources", [{ name: "office", minNumOfSources: 1, sourcesIdentifiers: ["behind-proxy"] }]),
+		...objects("trusted_sources", [
+			{ name: "office", minNumOfSources: 1, sourcesIdentifiers: ["192.0.2.10", "192.0.2.11"] },
+		]),
 	);
 	doc.policies = {
 		default: {
@@ -247,7 +249,6 @@ const everything = () => {
 			accessControlPractices: ["rate-limits"],
 			triggers: ["nginxions-log"],
 			customResponse: "nginxions-403",
-			sourceIdentifiers: "behind-proxy",
 			trustedSources: "office",
 			exceptions: ["skip-health"],
 		},

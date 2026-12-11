@@ -207,7 +207,7 @@ ARG NODE_OPTIONS=--use-openssl-ca
 WORKDIR /app
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml /app/
 RUN apk upgrade --no-cache -a
-RUN apk add --no-cache nodejs~=24.22 pnpm~=11.29 llvm~=22 file~=5.47
+RUN apk add --no-cache nodejs~=24 pnpm~=11.29 llvm~=22 file~=5.47
 RUN pnpm install --frozen-lockfile && \
     pnpm cache delete && \
     find /app/node_modules -name "*.map" -delete && \
@@ -227,7 +227,7 @@ COPY backend/package.json backend/pnpm-lock.yaml backend/pnpm-workspace.yaml /ap
 # NginxionS: better-sqlite3 has no prebuilt binary for every Node.js of Alpine (none for 24.22.1/musl): node-gyp,
 # a compiler and the headers of Node.js build it from its source then. Only in this stage, not in the image.
 RUN apk upgrade --no-cache -a
-RUN apk add --no-cache nodejs~=24.22 pnpm~=11.29 llvm~=22 file~=5.47 nodejs-dev~=24.22 npm~=11.12 python3~=3.14 make~=4.4 g++~=15.2
+RUN apk add --no-cache nodejs~=24 pnpm~=11.29 llvm~=22 file~=5.47 nodejs-dev~=24 npm~=11.12 python3~=3.14 make~=4.4 g++~=15.2
 RUN ln -s /usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js /usr/local/bin/node-gyp && \
     export npm_config_nodedir=/usr && \
     pnpm install --frozen-lockfile --prod && \
@@ -307,11 +307,6 @@ WORKDIR /app
 # NginxionS: the day of the build (CI passes the UTC date): a new value rebuilds this layer, so "apk upgrade" takes the
 # security fixes of Alpine at least daily instead of an old layer of the build cache
 ARG APK_REFRESH=
-# NginxionS: sqlite-libs 3.54.1 from Alpine 3.25 (the fixes of the FTS/R-Tree/changeset/WAL advisories). Alpine 3.24
-# still ships 3.53.4; the package is musl-only, its soname is unchanged and apk checks the Alpine signature. The sha256
-# pins the exact file, of the architecture of the build (x86_64 and aarch64 have different files): the build fails if
-# the file of the architecture is not the one of the sum. Drop it when v3.24 has 3.54.1 (the build fails then, which is
-# the reminder).
 RUN echo "packages of ${APK_REFRESH:-this build}"
 RUN apk upgrade --no-cache -a
 RUN apk add --no-cache tzdata~=2026f tini~=0.19 llvm-libunwind~=22.1 libc++~=22.1 \
@@ -320,16 +315,7 @@ RUN apk add --no-cache tzdata~=2026f tini~=0.19 llvm-libunwind~=22.1 libc++~=22.
                        bash~=5.3 bash-completion~=2.17 nano~=9.3 \
                        logrotate~=3.22 fcgi~=2.4 \
                        git~=2.54 make~=4.4 \
-                       nodejs~=24.22 python3~=3.14
-RUN wget -q -t 5 -T 30 "https://cdn.alpinelinux.org/v3.25/main/$(apk --print-arch)/sqlite-libs-3.54.1-r0.apk" -O /tmp/sqlite-libs.apk && \
-    case "$(apk --print-arch)" in \
-      x86_64) printf '%s  %s\n' 5dfd76936e795efd988d6bad4949b8d20c410d6dc9dd256da884111f668f3915 /tmp/sqlite-libs.apk ;; \
-      aarch64) printf '%s  %s\n' a7c1a639e294538e1ee773bbd8b13abb6c02bbd5400222f31d1627f4ca8e92ce /tmp/sqlite-libs.apk ;; \
-      *) echo "no pinned sqlite-libs for this architecture" >&2; exit 1 ;; \
-    esac > /tmp/sqlite-libs.sha256 && \
-    sha256sum -c /tmp/sqlite-libs.sha256 && \
-    apk add --no-cache /tmp/sqlite-libs.apk
-RUN rm /tmp/sqlite-libs.apk /tmp/sqlite-libs.sha256
+                       nodejs~=24 python3~=3.14 'sqlite-libs>=3.54.1'
 RUN git config --global advice.detachedHead false && \
     git config --global init.defaultBranch main && \
     \

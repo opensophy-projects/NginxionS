@@ -44,8 +44,6 @@ interface Props extends InnerModalProps {
 	object?: PolicyObject;
 	/** a new object from this one (duplicate) or from an event (exception) */
 	initial?: { name?: string; description?: string; spec?: Record<string, any> };
-	/** all objects: names of other objects (trusted sources) */
-	objects: PolicyObject[];
 	/** a new exception is also added to the exceptions of the default policy */
 	addToDefault?: DefaultPolicy;
 	onSaved?: () => void;
@@ -93,12 +91,10 @@ function FieldInput({
 	field,
 	spec,
 	set,
-	objects,
 }: {
 	field: Field;
 	spec: Record<string, any>;
 	set: (path: string, value: unknown) => void;
-	objects: PolicyObject[];
 }) {
 	const value = getPath(spec, field.path);
 	const id = `policy-${field.path}`;
@@ -165,6 +161,25 @@ function FieldInput({
 					onChange={(e) => set(field.path, e.target.value)}
 				/>
 			);
+		case "trustedValues":
+			return (
+				<textarea
+					id={id}
+					className="form-control font-monospace"
+					rows={3}
+					placeholder={"192.0.2.10\n192.0.2.11"}
+					defaultValue={(value || []).join("\n")}
+					onChange={(e) =>
+						set(
+							field.path,
+							e.target.value
+								.split("\n")
+								.map((line) => line.trim())
+								.filter(Boolean),
+						)
+					}
+				/>
+			);
 		case "strings":
 			return (
 				<textarea
@@ -206,37 +221,6 @@ function FieldInput({
 			);
 		case "schemas":
 			return <SchemaFiles id={id} value={value} onChange={(files) => set(field.path, files)} />;
-		case "names": {
-			const names: string[] = value || [];
-			const options = objects.filter((o) => o.kind === field.kind);
-			if (!options.length) {
-				return (
-					<div className="text-secondary small">
-						<T id="nginxions.policy.no-objects" />
-					</div>
-				);
-			}
-			return (
-				<div>
-					{options.map((o) => (
-						<label className="form-check" key={o.id}>
-							<input
-								className="form-check-input"
-								type="checkbox"
-								checked={names.includes(o.name)}
-								onChange={(e) =>
-									set(
-										field.path,
-										e.target.checked ? [...names, o.name] : names.filter((n) => n !== o.name),
-									)
-								}
-							/>
-							<span className="form-check-label">{o.name}</span>
-						</label>
-					))}
-				</div>
-			);
-		}
 		case "conditions":
 			return (
 				<>
@@ -504,12 +488,10 @@ function ObjectForm({
 	kind,
 	spec,
 	onChange,
-	objects,
 }: {
 	kind: Kind;
 	spec: Record<string, any>;
 	onChange: (spec: Record<string, any>) => void;
-	objects: PolicyObject[];
 }) {
 	const set = (path: string, value: unknown) => onChange(setPath(spec, path, value));
 	return (
@@ -524,9 +506,15 @@ function ObjectForm({
 					) : (
 						<div key={field.path} className="mb-3">
 							<label className="form-label" htmlFor={`policy-${field.path}`}>
-								<T id={`nginxions.policy.f.${field.path}`} />
+								<T
+									id={
+										field.type === "trustedValues"
+											? "nginxions.policy.kind.trusted_sources"
+											: `nginxions.policy.f.${field.path}`
+									}
+								/>
 							</label>
-							<FieldInput field={field} spec={spec} set={set} objects={objects} />
+							<FieldInput field={field} spec={spec} set={set} />
 						</div>
 					),
 				)}
@@ -534,140 +522,138 @@ function ObjectForm({
 	);
 }
 
-const ObjectModal = EasyModal.create(
-	({ visible, remove, kind, object, initial, objects, addToDefault, onSaved }: Props) => {
-		const [name, setName] = useState(object?.name ?? initial?.name ?? "");
-		const [description, setDescription] = useState(object?.description ?? initial?.description ?? "");
-		const [spec, setSpec] = useState<Record<string, any>>(
-			structuredClone(object?.spec ?? initial?.spec ?? NEW_SPEC[kind]()),
-		);
-		const [preview, setPreview] = useState<Preview | null>(null);
-		const [busy, setBusy] = useState(false);
-		const [error, setError] = useState<string | null>(null);
-		const readOnly = !!object?.builtin;
-		const input = { kind, name, description, spec };
+const ObjectModal = EasyModal.create(({ visible, remove, kind, object, initial, addToDefault, onSaved }: Props) => {
+	const [name, setName] = useState(object?.name ?? initial?.name ?? "");
+	const [description, setDescription] = useState(object?.description ?? initial?.description ?? "");
+	const [spec, setSpec] = useState<Record<string, any>>(
+		structuredClone(object?.spec ?? initial?.spec ?? NEW_SPEC[kind]()),
+	);
+	const [preview, setPreview] = useState<Preview | null>(null);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
+	const readOnly = !!object?.builtin;
+	const input = { kind, name, description, spec };
 
-		const review = async () => {
-			if (!NAME.test(name)) {
-				setError(t("nginxions.policy.name.invalid"));
-				return;
-			}
-			setBusy(true);
-			setError(null);
-			try {
-				setPreview(await previewChange(object ? { object: input, id: object.id } : { object: input }));
-			} catch (err: any) {
-				setError(err.message);
-			} finally {
-				setBusy(false);
-			}
-		};
+	const review = async () => {
+		if (!NAME.test(name)) {
+			setError(t("nginxions.policy.name.invalid"));
+			return;
+		}
+		setBusy(true);
+		setError(null);
+		try {
+			setPreview(await previewChange(object ? { object: input, id: object.id } : { object: input }));
+		} catch (err: any) {
+			setError(err.message);
+		} finally {
+			setBusy(false);
+		}
+	};
 
-		const save = async () => {
-			setBusy(true);
-			setError(null);
-			try {
-				const saved = object ? await updateObject(object.id, input) : await createObject(input);
-				if (!object && addToDefault) {
-					await setDefaultPolicy({
-						...addToDefault,
-						exceptions: [...(addToDefault.exceptions || []), saved.id],
-					});
-				}
-				showSuccess(t("nginxions.policy.saved"));
-				onSaved?.();
-				remove();
-			} catch (err: any) {
-				setError(err.message);
-				setBusy(false);
+	const save = async () => {
+		setBusy(true);
+		setError(null);
+		try {
+			const saved = object ? await updateObject(object.id, input) : await createObject(input);
+			if (!object && addToDefault) {
+				await setDefaultPolicy({
+					...addToDefault,
+					exceptions: [...(addToDefault.exceptions || []), saved.id],
+				});
 			}
-		};
+			showSuccess(t("nginxions.policy.saved"));
+			onSaved?.();
+			remove();
+		} catch (err: any) {
+			setError(err.message);
+			setBusy(false);
+		}
+	};
 
-		return (
-			<Modal show={visible} onHide={remove} size="lg">
-				<Modal.Header closeButton>
-					<Modal.Title>
-						<T id={`nginxions.policy.kind.${kind}`} />
-						{object ? `: ${object.name}` : ""}
-					</Modal.Title>
-				</Modal.Header>
-				<Modal.Body>
-					{error && <Alert variant="danger">{error}</Alert>}
-					{readOnly && (
-						<Alert variant="info">
-							<T id="nginxions.policy.builtin-readonly" />
-						</Alert>
-					)}
-					{preview ? (
-						<>
-							{addToDefault && preview.valid && (
-								<p className="text-secondary small">
-									<T id="nginxions.policy.add-to-default" />
-								</p>
-							)}
-							<Review preview={preview} />
-						</>
-					) : (
-						<fieldset disabled={readOnly}>
-							<div className="row">
-								<div className="col-md-5 mb-3">
-									<label className="form-label" htmlFor="policy-name">
-										<T id="nginxions.policy.name" />
-									</label>
-									<input
-										id="policy-name"
-										className="form-control font-monospace"
-										value={name}
-										maxLength={100}
-										onChange={(e) => setName(e.target.value.toLowerCase())}
-									/>
-									<div className="form-hint">
-										<T id="nginxions.policy.name.hint" />
-									</div>
-								</div>
-								<div className="col-md-7 mb-3">
-									<label className="form-label" htmlFor="policy-description">
-										<T id="nginxions.policy.description" />
-									</label>
-									<input
-										id="policy-description"
-										className="form-control"
-										value={description}
-										maxLength={500}
-										onChange={(e) => setDescription(e.target.value)}
-									/>
+	return (
+		<Modal show={visible} onHide={remove} size="lg">
+			<Modal.Header closeButton>
+				<Modal.Title>
+					<T id={`nginxions.policy.kind.${kind}`} />
+					{object ? `: ${object.name}` : ""}
+				</Modal.Title>
+			</Modal.Header>
+			<Modal.Body>
+				{error && <Alert variant="danger">{error}</Alert>}
+				{readOnly && (
+					<Alert variant="info">
+						<T id="nginxions.policy.builtin-readonly" />
+					</Alert>
+				)}
+				{preview ? (
+					<>
+						{addToDefault && preview.valid && (
+							<p className="text-secondary small">
+								<T id="nginxions.policy.add-to-default" />
+							</p>
+						)}
+						<Review preview={preview} />
+					</>
+				) : (
+					<fieldset disabled={readOnly}>
+						<div className="row">
+							<div className="col-md-5 mb-3">
+								<label className="form-label" htmlFor="policy-name">
+									<T id="nginxions.policy.name" />
+								</label>
+								<input
+									id="policy-name"
+									className="form-control font-monospace"
+									value={name}
+									maxLength={100}
+									onChange={(e) => setName(e.target.value.toLowerCase())}
+								/>
+								<div className="form-hint">
+									<T id="nginxions.policy.name.hint" />
 								</div>
 							</div>
-							<ObjectForm kind={kind} spec={spec} onChange={setSpec} objects={objects} />
-						</fieldset>
-					)}
-				</Modal.Body>
-				<Modal.Footer>
-					{preview ? (
-						<>
-							<Button onClick={() => setPreview(null)} disabled={busy}>
-								<T id="nginxions.policy.back" />
+							<div className="col-md-7 mb-3">
+								<label className="form-label" htmlFor="policy-description">
+									<T id="nginxions.policy.description" />
+								</label>
+								<input
+									id="policy-description"
+									className="form-control"
+									value={description}
+									maxLength={500}
+									onChange={(e) => setDescription(e.target.value)}
+								/>
+							</div>
+						</div>
+						<ObjectForm kind={kind} spec={spec} onChange={setSpec} />
+					</fieldset>
+				)}
+			</Modal.Body>
+			<Modal.Footer>
+				{preview ? (
+					<>
+						<Button onClick={() => setPreview(null)} disabled={busy}>
+							<T id="nginxions.policy.back" />
+						</Button>
+						<Button actionType="primary" isLoading={busy} disabled={!preview.valid} onClick={save}>
+							<T id="nginxions.policy.apply" />
+						</Button>
+					</>
+				) : (
+					<>
+						<Button onClick={remove} disabled={busy}>
+							<T id="cancel" />
+						</Button>
+						{!readOnly && (
+							<Button actionType="primary" isLoading={busy} onClick={review}>
+								<T id="nginxions.policy.review" />
 							</Button>
-							<Button actionType="primary" isLoading={busy} disabled={!preview.valid} onClick={save}>
-								<T id="nginxions.policy.apply" />
-							</Button>
-						</>
-					) : (
-						<>
-							<Button onClick={remove} disabled={busy}>
-								<T id="cancel" />
-							</Button>
-							{!readOnly && (
-								<Button actionType="primary" isLoading={busy} onClick={review}>
-									<T id="nginxions.policy.review" />
-								</Button>
-							)}
-						</>
-					)}
-				</Modal.Footer>
-			</Modal>
-		);
-	},
-);
+						)}
+					</>
+				)}
+			</Modal.Footer>
+		</Modal>
+	);
+});
 
 export const showObjectModal = (props: Omit<Props, keyof InnerModalProps>) => EasyModal.show(ObjectModal, props);

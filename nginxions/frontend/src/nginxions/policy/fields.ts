@@ -49,7 +49,7 @@ export type Field = {
 	| { type: "identifiers" }
 	/** one log server of a list (the agent sends to one): address, port, protocol */
 	| { type: "service" }
-	| { type: "names"; kind: Kind }
+	| { type: "trustedValues" }
 	| { type: "heading" }
 );
 
@@ -208,7 +208,7 @@ export const FIELDS: Record<Kind, Field[]> = {
 	],
 	trusted_sources: [
 		{ path: "minNumOfSources", type: "number", min: 1 },
-		{ path: "sourcesIdentifiers", type: "names", kind: "source_identifiers" },
+		{ path: "sourcesIdentifiers", type: "trustedValues" },
 	],
 	source_identifiers: [{ path: "sourcesIdentifiers", type: "identifiers" }],
 };

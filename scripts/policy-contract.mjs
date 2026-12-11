@@ -72,6 +72,17 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".doc.json")).sort(
 	} else {
 		const applied = JSON.parse(readFileSync(appliedFile, "utf8"));
 		problems = compareApplied(doc, applied);
+		if (name === "everything") {
+			const apps = applied.waap?.WAAP?.WebApplicationSecurity ?? [];
+			for (const [asset, identifier] of [["Any", "sourceip"], ["everything.contract.test", "headerkey:x-real-ip"]]) {
+				const app = apps.find((entry) => entry.assetName === asset);
+				const office = app?.trustedSources?.find((group) => group.name === "office");
+				const values = office?.sourcesIdentifiers?.filter((entry) => entry.sourceIdentifier === identifier).map((entry) => entry.value).sort();
+				if (office?.numOfSources !== 1 || JSON.stringify(values) !== JSON.stringify(["192.0.2.10", "192.0.2.11"])) {
+					problems.push(`trusted sources: ${asset} did not apply both office addresses for ${identifier}`);
+				}
+			}
+		}
 		const expected = 1 + (doc.policies?.specificRules?.length ?? 0);
 		const found = assets(applied).size;
 		if (found < expected) problems.push(`assets: ${found} of ${expected} rules`);

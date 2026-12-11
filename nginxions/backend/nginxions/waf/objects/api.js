@@ -135,18 +135,11 @@ const checkObject = (input, objects, id, onDropped) => {
 	}
 	const { spec, errors, dropped } = normalize(kind, input.spec, { lenient: Boolean(onDropped) });
 	if (errors) throw new errs.ValidationError(`${input.name}: ${errors.join("; ")}`);
-	if (kind === "trusted_sources") {
-		const missing = (spec.sourcesIdentifiers || []).filter(
-			(name) => !objects.some((o) => o.kind === "source_identifiers" && o.name === name),
-		);
-		if (missing.length)
-			throw new errs.ValidationError(`${input.name}: no source identifiers ${missing.join(", ")}`);
-	}
 	for (const path of dropped || []) onDropped?.(path);
 	return { kind, name: input.name, description: (input.description || "").slice(0, 500), spec };
 };
 
-/** who uses an object: the default policy, hosts (by id), trusted sources (by name) */
+/** who uses an object: the default policy, hosts and locations (by id) */
 const usersOf = async (object, objects) => {
 	const users = [];
 	const refers = (refs) =>
@@ -174,13 +167,6 @@ const usersOf = async (object, objects) => {
 		);
 	for (const l of locations) {
 		if (refers(parse(l.objects))) users.push(`host:${l.proxy_host_id}${l.path}`);
-	}
-	if (object.kind === "source_identifiers") {
-		for (const o of objects) {
-			if (o.kind === "trusted_sources" && (o.spec.sourcesIdentifiers || []).includes(object.name)) {
-				users.push(`object:${o.name}`);
-			}
-		}
 	}
 	return users;
 };
@@ -372,7 +358,7 @@ const importPlan = (content, objects) => {
 			incoming.push({ kind, name: item.name, spec: item, id: existing?.id });
 		}
 	}
-	// trusted sources refer to source identifiers of the same file
+	// Include new objects when checking names within this import.
 	const withIncoming = [
 		...objects,
 		...incoming.filter((o) => !o.id).map((o, i) => ({ id: -1 - i, kind: o.kind, name: o.name, spec: {} })),
@@ -518,10 +504,6 @@ const internalWafObjects = {
 		if (old.builtin) throw new errs.ValidationError(`${old.name} is built in and read-only (duplicate it)`);
 		if (data.kind !== old.kind) throw new errs.ValidationError("the kind of an object cannot change");
 		const object = checkObject(data, objects, id);
-		if (old.name !== object.name && old.kind === "source_identifiers") {
-			const users = (await usersOf(old, objects)).filter((u) => u.startsWith("object:"));
-			if (users.length) throw new errs.ValidationError(`${old.name} is used by name: ${users.join(", ")}`);
-		}
 		await ensureBaseline();
 		await db()("nginxions_waf_object")
 			.where("id", id)

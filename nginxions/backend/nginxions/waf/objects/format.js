@@ -434,7 +434,7 @@ const RULE_REFS = {
 };
 
 /**
- * Names a rule (or trusted sources) refers to that are not in the document: "<rule>:<name>".
+ * Names a rule refers to that are not in the document: "<rule>:<name>".
  * The agent skips them without telling, so the GUI does.
  */
 export const danglingRefs = (doc) => {
@@ -447,11 +447,6 @@ export const danglingRefs = (doc) => {
 			for (const name of refs) {
 				if (!names[section].has(name)) out.push(`${rule.name || "default"}:${name}`);
 			}
-		}
-	}
-	for (const ts of list(doc.trustedSources)) {
-		for (const name of list(ts.sourcesIdentifiers)) {
-			if (!names.sourcesIdentifiers.has(name)) out.push(`${ts.name}:${name}`);
 		}
 	}
 	return [...new Set(out)];

@@ -183,7 +183,7 @@ export function ObjectsTab({
 }) {
 	const objects = data.objects.filter((o) => o.kind === kind);
 	const open = (props: { object?: PolicyObject; initial?: { name?: string; description?: string; spec?: any } }) =>
-		showObjectModal({ kind, objects: data.objects, onSaved: refresh, ...props });
+		showObjectModal({ kind, onSaved: refresh, ...props });
 	const remove = (o: PolicyObject) =>
 		showReviewModal({
 			change: { delete: o.id },
