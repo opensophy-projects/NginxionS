@@ -238,7 +238,9 @@ const everything = () => {
 		]),
 	);
 	doc.trustedSources.push(
-		...objects("trusted_sources", [{ name: "office", minNumOfSources: 1, sourcesIdentifiers: ["192.0.2.10", "192.0.2.11"] }]),
+		...objects("trusted_sources", [
+			{ name: "office", minNumOfSources: 1, sourcesIdentifiers: ["192.0.2.10", "192.0.2.11"] },
+		]),
 	);
 	doc.policies = {
 		default: {
