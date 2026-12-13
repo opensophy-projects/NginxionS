@@ -112,7 +112,7 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     size_t distinct = state.paths.size();
     if (distinct >= pathBuckets[0]) {
         result.names.push_back("bhw_paths_" + to_string(pathBuckets[bucketOf(pathBuckets,
-            sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]));
+            sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]) + "_"));
     }
 
     // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
@@ -131,7 +131,7 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
 
     if (total >= 5 && notFound * 2 >= total) {
         result.names.push_back("bhw_notfound_" + to_string(notFoundBuckets[bucketOf(notFoundBuckets,
-            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound)]));
+            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound])) + "_"));
     }
 
     // the client does not load the files of the site: a browser does, a fuzzer does not
