@@ -1,0 +1,1 @@
+STRING x=$(curl ifconfig.me)

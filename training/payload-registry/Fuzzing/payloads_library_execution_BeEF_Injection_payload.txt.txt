@@ -1,0 +1,3 @@
+CTRL l
+CTRL t
+CTRL d

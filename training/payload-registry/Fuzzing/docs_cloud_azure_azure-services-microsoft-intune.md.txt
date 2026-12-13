@@ -1,0 +1,9 @@
+Get-AzureADGroup -Filter "DisplayName eq 'Intune Administrators'"
+Get-DeviceManagementScripts -FolderPath C:\temp -FileName myScript.ps1
+Get-DeviceHealthScripts -FolderPath C:\temp\HealthScripts
+python3 pytune.py download_apps -d Windows_pytune -m Windows_pytune_mdm.pfx
+$DaysBack = 30
+Get-IntuneManagedDevice -Filter "Platform eq 'Windows'" |
+Foreach-Object {Get-LapsAADPassword -DevicesIds $_.DisplayName} |
+Where-Object {$_.PasswordExpirationTime -lt (Get-Date).AddDays(-$DaysBack)} |
+Export-Excel -Path "c:\temp\lapsdata.xlsx" - ClearSheet -AutoSize -Show

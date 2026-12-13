@@ -1,0 +1,2 @@
+DELAY 700
+STRING nd reset

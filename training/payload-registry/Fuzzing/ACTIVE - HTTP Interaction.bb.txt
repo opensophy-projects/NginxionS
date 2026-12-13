@@ -1,0 +1,4 @@
+INJECTX.burpcollaborator.net
+http://INJECTX.burpcollaborator.net
+https://INJECTX.burpcollaborator.net
+//INJECTX.burpcollaborator.net

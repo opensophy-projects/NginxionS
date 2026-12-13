@@ -1,0 +1,2 @@
+STRING .
+DELAY 1000

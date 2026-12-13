@@ -1,0 +1,114 @@
+{
+  "classes": {
+    "API Key Leaks": {
+      "files": 2,
+      "payloads": 3637
+    },
+    "Account Takeover": {
+      "files": 1,
+      "payloads": 28
+    },
+    "CRLF Injection": {
+      "files": 1,
+      "payloads": 17
+    },
+    "CVE": {
+      "files": 8,
+      "payloads": 266
+    },
+    "Command Injection": {
+      "files": 12,
+      "payloads": 2122
+    },
+    "Directory Traversal": {
+      "files": 12,
+      "payloads": 92769
+    },
+    "File Inclusion": {
+      "files": 15,
+      "payloads": 4505
+    },
+    "File Upload": {
+      "files": 34,
+      "payloads": 671
+    },
+    "Fuzzing": {
+      "files": 513,
+      "payloads": 81091
+    },
+    "Insecure Management Interface": {
+      "files": 1,
+      "payloads": 52
+    },
+    "Insecure Source Code Management": {
+      "files": 5,
+      "payloads": 1516
+    },
+    "Insecure_Deserialization": {
+      "files": 6,
+      "payloads": 398
+    },
+    "LDAP_Injection": {
+      "files": 3,
+      "payloads": 58
+    },
+    "Log4Shell": {
+      "files": 2,
+      "payloads": 115
+    },
+    "Methodology and Resources": {
+      "files": 33,
+      "payloads": 37
+    },
+    "NoSQL_Injection": {
+      "files": 2,
+      "payloads": 26
+    },
+    "Open_Redirect": {
+      "files": 4,
+      "payloads": 306
+    },
+    "Remote_Code_Execution": {
+      "files": 1,
+      "payloads": 10
+    },
+    "SQL Injection": {
+      "files": 31,
+      "payloads": 2215
+    },
+    "Server Side Include Injection": {
+      "files": 1,
+      "payloads": 92
+    },
+    "Server_Side_Request_Forgery": {
+      "files": 3,
+      "payloads": 206
+    },
+    "Shellshock": {
+      "files": 2,
+      "payloads": 26
+    },
+    "Template_Injection": {
+      "files": 8,
+      "payloads": 579
+    },
+    "Web_Cache_Deception": {
+      "files": 1,
+      "payloads": 1120
+    },
+    "XML_External_Entities": {
+      "files": 5,
+      "payloads": 148
+    },
+    "XSLT_Injection": {
+      "files": 14,
+      "payloads": 97
+    },
+    "XSS Injection": {
+      "files": 32,
+      "payloads": 23384
+    }
+  },
+  "total_payloads": 215491,
+  "total_files": 752
+}

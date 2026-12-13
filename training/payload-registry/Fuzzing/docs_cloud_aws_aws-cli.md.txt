@@ -1,0 +1,19 @@
+aws configure
+[default]
+aws_access_key_id = <default-access-key>
+aws_secret_access_key = <default-secret-key>
+[dev-profile]
+aws_access_key_id = <dev-access-key>
+aws_secret_access_key = <dev-secret-key>
+[prod-profile]
+aws_access_key_id = <prod-access-key>
+aws_secret_access_key = <prod-secret-key>
+region = us-east-1
+output = json
+[profile dev-profile]
+region = us-west-2
+output = yaml
+[profile prod-profile]
+region = eu-west-1
+aws configure --profile dev-profile
+aws s3 ls --profile dev-profile

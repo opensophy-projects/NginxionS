@@ -1,0 +1,2 @@
+/Library/WebServer/Documents/index.html
+/private/var/log/appstore.log

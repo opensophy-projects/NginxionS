@@ -1,0 +1,8 @@
+DEFINE URL example.com
+DEFINE PATH $home\XXX.jpg
+STRING i
+STRING Invoke-WebRequest https://
+STRING URL
+STRING -OutFile
+STRING PATH
+STRING ; reg add "HKEY_CURRENT_USER\Control Panel\Desktop" /v Wallpaper /t REG_SZ /d "

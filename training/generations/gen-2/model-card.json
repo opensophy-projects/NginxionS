@@ -1,0 +1,16 @@
+{
+  "generation": 2,
+  "model_version": "V3.0",
+  "license": "Opensophy License",
+  "sha256": "efea58ea3b0c038a4679463ff43771e6807a90d27c4201f02414c1826f3a7a59",
+  "source": "openappsec/agent/components/security_apps/waap/resources/waap.data (the model of the image)",
+  "notes": "the model of NginxionS in the image of the agent: a linear model (logistic regression) over the keywords of the signatures, trained on the data of the WAF Comparison Project",
+  "stats": {
+    "signatures": 1289,
+    "pools": {
+      "base_scores_old": 8795,
+      "base_scores": 9187,
+      "init_pavel_lbfgs_reg_0_7": 9187
+    }
+  }
+}

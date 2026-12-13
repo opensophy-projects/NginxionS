@@ -1,0 +1,53 @@
+nmap --script shodan-hq.nse --script-args 'apikey=<yourShodanAPIKey>,target=<hackme>'
+python3 favUp.py --favicon-file favicon.ico -sc
+python3 favUp.py --favicon-url https://domain.behind.cloudflare/assets/favicon.ico -sc
+python3 favUp.py --web domain.behind.cloudflare -s
+urlhunter --keywords keywords.txt --date 2020-11-20
+curl -sX GET "http://web.archive.org/cdx/search/cdx?url=<targetDomain.com>&output=text&fl=original&collapse=urlkey&matchType=prefix"
+python theHarvester.py -b all -d domain.com
+gitrob analyze johndoe --site=https://github.acme.com --endpoint=https://github.acme.com/api/v3 --access-tokens=token1,token2
+site: *.example.com -www
+intext:"dhcpd.conf" "index of"
+intitle:"SSL Network Extender Login" -checkpoint.com
+curl --silent 'https://api.hackertarget.com/hostsearch/?q=targetdomain.com' | grep -o '\w.*targetdomain.com'
+echo "targetdomain.com" | xargs -I domain curl -s "http://index.commoncrawl.org/CC-MAIN-2018-22-index?url=*.targetdomain.com&output=json" | jq -r .url | sort -u
+subfinder -d hackerone.com
+amass enum -passive -dir /tmp/amass_output/ -d example.com -o dir/example.com
+massdns -r resolvers.txt -o S -w massdns.out subdomains.txt
+host -t ns domain.local
+domain.local name server master.domain.local.
+host master.domain.local
+master.domain.local has address 192.168.1.1
+dig axfr domain.local @192.168.1.1
+Contact: mailto:security@example.com
+<urlset>
+<url><loc>https://example.com/</loc></url>
+<url><loc>https://example.com/about</loc></url>
+</urlset>
+User-agent: *
+Disallow: /admin/
+ffuf -H 'User-Agent: Mozilla' -v -t 30 -w mydirfilelist.txt -b 'NAME1=VALUE1; NAME2=VALUE2' -u 'https://example.com/FUZZ'
+gobuster dir -a 'Mozilla' -e -k -l -t 30 -w mydirfilelist.txt -c 'NAME1=VALUE1; NAME2=VALUE2' -u 'https://example.com/'
+bfac --url http://example.com/test.php --level 4
+bfac --list testing_list.txt
+katana -u https://tesla.com
+echo https://google.com | hakrawler
+console.log(window.__BUILD_MANIFEST)
+console.log(__BUILD_MANIFEST.sortedPages)
+{__rewrites: {…}, /: Array(10), /404: Array(8), /500: Array(4), /_error: Array(1), …}
+/: (10) ['static/chunks/2852872c-b605aca0298c2109.js', 'static/chunks/3748-2a8cf394c7270ee0.js']
+/404: (8) ['static/chunks/2852872c-b605aca0298c2109.js', 'static/chunks/3748-2a8cf394c7270ee0.js']
+/500: (4) ['static/chunks/3748-2a8cf394c7270ee0.js', 'static/chunks/1221-b44c330d41258365.js']
+/[slug]: (30) ['static/chunks/2852872c-b605aca0298c2109.js', 'static/chunks/29107295-4cc022cea922dbb4.js']
+/_error: ['static/chunks/pages/_error-6ddff449d199572c.js']
+/about/[slug]: (31) ['static/chunks/2852872c-b605aca0298c2109.js']
+<!-- HTML Comment -->
+// JS Comment
+gau --o example-urls.txt example.com
+gau --blacklist png,jpg,gif example.com
+x8 -u "https://example.com/?something=1" -w <wordlist>
+httpx -title -tech-detect -status-code -follow-redirects -jarm -asn -json -silent -ports 80,443 -l urls.txt
+echo www.hackerone.com | cdncheck -resp
+www.hackerone.com [waf] [cloudflare]
+nuclei -u https://example.com
+./nikto.pl -h http://www.example.com

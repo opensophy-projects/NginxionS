@@ -1,0 +1,2 @@
+IF ( $FOO < $BAR ) THEN
+STRING 42 is less than 1337

@@ -1,0 +1,6 @@
+DEFINE #SizeOfOtherFilesInLength example
+if(Test-Path $env:USERPROFILE\.ssh\id_rsa*) {
+if ($DONE -ne 1) {
+if ( $SEARCH_FOR_KEYS.Count -gt 0){
+if( $path.extension.tolower() -eq ".crt"){
+else{

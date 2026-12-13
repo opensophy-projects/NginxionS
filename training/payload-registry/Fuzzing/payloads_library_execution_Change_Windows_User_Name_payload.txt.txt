@@ -1,0 +1,4 @@
+DEFINE NEW_NAME example
+STRING explorer
+STRING Control Panel\All Control Panel Items\User Accounts
+STRING NEW_NAME

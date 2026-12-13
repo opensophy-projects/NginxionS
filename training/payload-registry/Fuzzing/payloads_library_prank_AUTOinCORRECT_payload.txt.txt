@@ -1,0 +1,6 @@
+STRING winword
+ALT q
+STRING options spelling
+STRING the
+STRING teh
+ALT a

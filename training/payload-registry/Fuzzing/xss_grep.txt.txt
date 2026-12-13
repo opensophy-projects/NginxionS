@@ -1,0 +1,10 @@
+XXXXXXX
+alert(
+prompt(
+onload=
+onerror=
+onmouseover=
+location.href=
+document.cookie(
+crowdshield
+<script

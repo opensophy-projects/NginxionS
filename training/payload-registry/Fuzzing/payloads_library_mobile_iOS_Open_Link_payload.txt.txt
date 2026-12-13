@@ -1,0 +1,3 @@
+DEFINE TARGET_URL https://example.com
+STRING TARGET_URL
+DELAY 70

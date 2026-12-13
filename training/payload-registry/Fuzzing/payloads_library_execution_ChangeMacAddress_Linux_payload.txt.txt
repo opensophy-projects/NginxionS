@@ -1,0 +1,7 @@
+STRING apt install net-tools
+DEFINE NEW_MAC FF:FF:FF:FF:FF:FF
+STRING INTERFACE=$(ip route get 8.8.8.8 | awk '{print $5}')
+STRING ifconfig $INTERFACE down
+STRING ifconfig $INTERFACE hw ether
+STRING NEW_MAC
+STRING ifconfig $INTERFACE up

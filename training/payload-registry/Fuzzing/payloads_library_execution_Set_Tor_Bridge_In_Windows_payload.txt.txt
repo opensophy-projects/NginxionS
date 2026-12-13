@@ -1,0 +1,5 @@
+DEFINE #BRIDGE example
+DEFINE #BRIDGE-N example-n
+STRING tor browser
+STRING Add a new Bridge
+ALT TAB

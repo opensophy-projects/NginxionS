@@ -105,12 +105,18 @@ def mgm_false_positives(root):
 
 
 def cases(root):
-    """model/cases/*.json: {"label": 0|1, "category": "...", "requests": [{method, url, headers, data}]}"""
+    """model/cases/*.json: {"label": 0|1, "category": "...", "requests": [{method, url, headers, data}]}
+
+    The split is by payload, not by request: the GET and the POST form of one payload stay together, and the
+    payloads of one file are spread over the train and the test parts (a model that has seen every payload of
+    the file in training proves nothing on it).
+    """
     for path in sorted(Path(root).glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
         for item in doc["requests"]:
+            sample = norm(item)
             yield {"label": int(doc["label"]), "source": "cases", "category": doc.get("category", path.stem),
-                   "group": f"case:{path.stem}", **norm(item)}
+                   "group": f"case:{path.stem}:{payload_of(sample)}", **sample}
 
 
 def norm(item):

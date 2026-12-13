@@ -1,0 +1,6 @@
+DEFINE #SERVER_NAME example
+DEFINE #DISCORD_WEBHOOK example
+STRING Discord
+CTRL k
+STRING $Payload = @{content = "
+CTRL v

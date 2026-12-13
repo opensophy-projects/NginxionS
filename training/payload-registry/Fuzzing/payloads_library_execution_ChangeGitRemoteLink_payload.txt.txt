@@ -1,0 +1,3 @@
+DEFINE #FULL-PATH example
+DEFINE #NEW-GIT-LINK example.git
+DEFINE #BRANCH example

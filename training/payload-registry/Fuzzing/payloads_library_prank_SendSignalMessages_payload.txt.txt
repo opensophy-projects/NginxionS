@@ -1,0 +1,6 @@
+DEFINE NUMBER 3332211000
+DEFINE MESSAGE YOUR_MESSAGE
+STRING Stop-Process -Name "Signal"
+STRING Start-Process $Env:USERPROFILE\AppData\Local\Programs\signal-desktop\Signal.exe; exit
+STRING NUMBER
+STRING YOUR_MESSAGE

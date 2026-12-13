@@ -1,0 +1,3 @@
+STRING http://geektyper.com/plain
+STRING qwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiopqwertyuiop
+SHIFT

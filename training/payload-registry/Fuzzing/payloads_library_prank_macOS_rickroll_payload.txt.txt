@@ -1,0 +1,1 @@
+STRING osascript -e 'set volume 7' && killall Terminal

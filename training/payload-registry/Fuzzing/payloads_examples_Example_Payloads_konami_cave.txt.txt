@@ -1,0 +1,62 @@
+DEFINE RIGHT 0
+DEFINE LEFT 1
+DEFINE GAME_MAX_WIDTH 40
+DEFINE GAME_SPEED 200
+IF ($D == 0) THEN
+STRING 0
+ELSE IF ($D == 1) THEN
+STRING 1
+ELSE IF ($D == 2) THEN
+STRING 2
+ELSE IF ($D == 3) THEN
+STRING 3
+ELSE IF ($D == 4) THEN
+STRING 4
+ELSE IF ($D == 5) THEN
+STRING 5
+ELSE IF ($D == 6) THEN
+STRING 6
+ELSE IF ($D == 7) THEN
+STRING 7
+ELSE IF ($D == 8) THEN
+STRING 8
+ELSE IF ($D == 9) THEN
+STRING 9
+ELSE
+STRING ?
+IF (($D > 0) || ($P == TRUE)) THEN
+IF ( $INPUT >= 10000) THEN
+IF (($INPUT >= 1000) || ($P == TRUE)) THEN
+IF (($INPUT >= 100) || ($P == TRUE)) THEN
+IF (($INPUT >= 10) || ($P == TRUE)) THEN
+IF ($INPUT == TRUE) THEN
+STRING TRUE
+ELSE IF ($INPUT == FALSE) THEN
+STRING FALSE
+IF ($_CAPSLOCK_ON == TRUE) THEN
+IF ($_CAPSLOCK_ON != $lock_state) THEN
+IF ($mode == RIGHT) THEN
+IF ($CHANCE > 45) THEN
+IF ($l_wall < GAME_MAX_WIDTH) THEN
+IF ($l_wall > 0) THEN
+IF ($r_wall > 0) THEN
+IF ($r_wall < GAME_MAX_WIDTH) THEN
+IF ($player < GAME_MAX_WIDTH) THEN
+ELSE IF ($mode == LEFT) THEN
+IF ($player > 0) THEN
+IF (($player <= $l_wall) || ($player >= $r_wall)) THEN
+STRING BONK
+IF ($l_wall > 1) THEN
+STRING |
+STRING >
+STRING <
+STRING Game Starting in 3s
+STRING GOOD LUCK!
+DELAY GAME_SPEED
+STRING Left wall
+STRING Right wall:
+STRING Player position:
+STRING GAME OVER. SCORE:
+STRING Player Moves:
+STRING Press CAPS to play again.
+DELAY 100

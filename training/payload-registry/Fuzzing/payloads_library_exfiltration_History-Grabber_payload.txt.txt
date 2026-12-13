@@ -1,0 +1,1 @@
+STRING history > /Volumes/DUCKY/history.txt

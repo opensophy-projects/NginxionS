@@ -1,0 +1,1 @@
+STRING cmd.exe /c reg add "HKEY_CURRENT_USER\AppEvents\Schemes\Apps\.Default\DeviceConnect\.Current" /t REG_SZ /d "%SystemRoot%\media\Windows Hardware Fail.wav" /f

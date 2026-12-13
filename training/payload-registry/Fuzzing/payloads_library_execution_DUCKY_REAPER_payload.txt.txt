@@ -1,0 +1,1 @@
+STRING iexplore https://jonnybanana.github.io/safari-ie-reaper.github.io

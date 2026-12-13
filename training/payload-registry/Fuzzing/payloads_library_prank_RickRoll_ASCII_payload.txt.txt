@@ -1,0 +1,64 @@
+STRING K00KKKKKKKKOOOOOOOOOOO0KKKKXKK00O000OOOOOOkkkkOO0KKKKKKXKKKKXKKKKK0OkxxkxxxxxxkO000KKKKKKKK000000000
+STRING 0000OO0O0OOOO000OO0000KKKK000OkkkkkkkkxxxxkkkkxkkkkkkOO00OOO00KKKKK0OkxxxxxxxxxkO00KKKKKKKKKK0000000
+STRING KKK0000OOOOOO0000000000OOOkkkkkOOOOkkkkkkxoolcclc:;;:clodkOOkkOOOOOOOkxxxxxkkkxxkkOOO000O00000000000
+STRING XXXXXXXKKKKK00000000000000OOkOOOOOkkkkkOOo:,'',,,,,,,',,:ldkkkkkkxxxxxxxxxkkkkxxkxxkkOOOO00KKKXK00KK
+STRING XXXXXXXXXNNXXK00000000KKXKKK00OOkkkOkkkkdl;,'.'..''''''',;;lxOkOOOkkkkxxkkkkkkkkkkkO0KKKKKXNNNNXK0KX
+STRING XXXXXXXNNNNXKK000000000KXXXXKKKOOOO0OOOkoc:;;;,,',,,,,,,,,,;lO00K000OkkkkkkkkO00KKKKXKXXXXXNNNNNX00K
+STRING XNNXXXXXKKKK00000000KK00KKKKK000OOO00kdloolooodoooddddool;,,cOKK000OkkkkkkkkkkO0KKKKXXXXXXXXNNNNK000
+STRING XXXXKK000000KXK0000KKK0000OOOOOOOkkkkd:codlloddddxxxxxxxxl;,lkOOkkkkkkkkxkkkkkkOO000KKKXXXXXNNNNXK00
+STRING K0K0000000KXXXK00000KXK0000000000Okkkdcldolccloddddxxxkxxo:;lkkkkxxxk00kxkkkkkkkkkkkk00KXKXXXNNNNNXK
+STRING 000000000XXNNX000000K0000KXXXXXXXK0Okkdddl::::codolllodddo::x0OkkkxxkOOkxkkkkOOOkkkkkkOO000KXNNNXXXX
+STRING KKKK0000KXNNNXKK000000KKKXNNNNXXXXX0xkOkdllccccoxxdolloodlcx0KKKKOkxxkkkkkkkkO000OkkkkkkkkOO0XXXXXXK
+STRING XXNXXKKKKXNWNXKKKKKKKXNNNNNNXXXXXXXOodOkolllllloxxxxxxxxdooOKKKKKKOOkkkkkkkkkOK000kkkkkkkkkkOO0KKXKK
+STRING XNNXXNXKKKXNNXKKKKKKKKNNNNNNXXXXXXX0xdkkollllccoddxxxxxxdddOKKKKKK0K0OkkkkkkkOKKKOkkkkO000OkkkkkO0KK
+STRING XXXXKK00KKKKKKK00K000KXNNNNNNNXXXXXK0O0kolllllodxxxxxxxddxk0KKK0KK0K0kkxxkkkkO00OkkOO000000OkkkkkkkO
+STRING KXXK000KXXXK0K000K00KXNWNNNNNNXXXXXK0KKkollcccloddddxxxkOOKK0KK0KK0K0kxxxxkkxkkkkkkkOO000K00OOkkkkkk
+STRING 00000KXNNNNNKK0000000KNNNNNNNNXXXXXK000kdollloodxxxdddx0K0KK0KK0KK0KKOkxxxxxxxxk00OkkkOKKK0OOkkOOOOO
+STRING 00000XNNNNNNXK0000000000KNNXNNXXXK0Okkkdolllclodddddddk000KK0KK0K000Okkxxxxxxkk000K0OkO000Okkkk00K0O
+STRING XXK00XNNNNNNX00000KKK0000KXXNNXXKOkkkkkdllccccclooodddxdxO0KKKKKK0OkkkkkkxxxxkO0KKKKK0OOOOOOOkkO00Ok
+STRING XNNK0KXNNNNNK00000KXNXK00OO00000Okkkkkkdllllloddddxddkx:;lx00K00OkkxkkOOkxxkkkO0KKKKK0O0KKXK0Okkkkkk
+STRING XXNK00XNNXNNK000000KK000OOOOkkkkkkOOOxooolllloodddddkOo'..';loddxxxkO00OkkkkkkO000KKKOOKXXXKK0OkkkO0
+STRING XXXX0OKXXXXXKOOOOO00OOO00KK0OOxxdxkOOxoodoollooooxxk0Oc.......'';::cllodxxkkkkO000KK0O0KXXXXK0OkkkO0
+STRING XXXXKO0KXXXX0OOOOOOOOO0KK0Oxol:;:okOOkooooolllodkO00Oo,................',;:cldO00000Ok0XXKXK0kkxkkkk
+STRING KXXXKOO00KXKOkkkkOOOOkkxoc:,'...'lkkkxlccclddxkOO00kl'.......................,oO0000kk0KKKX0kkkkkxxk
+STRING 0KK00OOOOOO0Okkkkkkdl:;,'.......'cxxddc:ccoxkOO00xo:..........................,d0OOkkk0KKK0kkxO0OOkx
+STRING OOOOO0KKK0OOOkkkkkx:.............',':lc::clolodxd:,............................lOkkkkkkO00kxkkO000Ox
+STRING kOOO0XXXXXX0OOOkkkd;................;cc::cloooll:'.............................'okOOOkxkkkxxkO0KKKOk
+STRING kkO0KXXXXNNKOOOkkko,................;cccccllllc:,...............................,dO00OkkxxxxxkkOO0Ok
+STRING kkkOKXXXXXXKOOOkkko'................;cloolccc::;................................,dOO0OOkkxxxxkkkkkkk
+STRING kkkkO0XKKXX0Okkkkko,................;cldxoc::;;'.................................cxOOOOkkkxxkO0000Ok
+STRING OkkkkOKKKXX0Okkkkxl'................;:oxxo:;;;,...................................;k0Okkkkkkkk0KKXK0
+STRING 0kkkkO0KXXX0OOkkkx:.................';lxkl;;;;,.........................    .......:dxkkkOOOkk0XXXXX
+STRING 00OkkOO0KXX0OOkkkx:.................',:loc;:::'........''..............     .........':okO00OkOKXXXN
+STRING KKOkOOOOKXX0OOkkkx:..................,;::::::;.........:llolcccc:'.....     .. .........;lk00OkOKXXX
+STRING OOkkO0OO0KX0OOkkkx:..... ............;:c::::;'.........:::clllllol;.....    .   ..........';okkk0KXX
+STRING xkkk0K0OO0KOkkkkkkl....  ............;:::;;;,..........';:cllllllol:....       ..............:xkk0KK
+STRING xkkkO0K0OOOOkkkkkko....   ...........,;;;,,,'...........';:ccllllloo:........................;xkkO0K
+STRING OO00OOOOkkkkkkkxxkc.....   ..........',;;,''.............';:ccllllooc'.......................;xkxk0K
+STRING 00KKK0Okkkkkkkxxxxc.....    ..........,;;,,,......... .........,;cllc,.......................'oxxxOO
+STRING 000KK0OOOkkkkkxxxd;........  .........';;,,,...                 ..,,'.. ......................:dxxxx
+STRING 000K0K000Okkkxxxxd:,,'...,:ccllc::;'..,;;;;,.                            ..,;,................:dddxx
+STRING OO00OO000Okkkxxxxxo,...,clolcc::;;,...,;;;,'.                           . ..................,cdddddx
+STRING O0000000Okkxxxxxdxo,..,,':l:;;;;;;,...,;;,'..                             .'''........'',;:oxkxddodd
+STRING OOO0OOkkkxxxxxxxddd:''...';;;;;;;;'...,,,'..               ...            .cddoollloodxxxkkkkkxdoood
+STRING OO0Okxxxxxxxxxxdddddc,....',;;,;;,. .'',,...               ....           .,dddxxxddddxxxxkxxdoooooo
+STRING kkkxxxxxxxxxddddddxdolc:,...',,''.. ..',,...                             ..'lddxxddddddxxxxxdooooooo
+STRING dddddxkkkxddddddddxkdoooc;'.....     ..''..                          .......cddddddddddddddddoddoooo
+STRING ooddxkkOkxdddddddxxkkxdooollc:,.      .''.                         .........;dddddddddddddooodddoooo
+STRING oodxkkkkkxddddddddxkkkkdollool,... .''','..                        .........,lddddddddddddddddddoooo
+STRING oodxkkkkkdddddddodxxxxxdollol:......,;;,,'.                         .........:oooddddddddoodddddoooo
+STRING ooodxxkkxddddoooodxkkxdollllc;......,;;,,'.                         .........,looooooooooooooddooooo
+STRING             #    # ###### #    # ###### #####       ####   ####  #    # #    #   ##
+STRING             ##   # #      #    # #      #    #     #    # #    # ##   # ##   #  #  #
+STRING             # #  # #####  #    # #####  #    #     #      #    # # #  # # #  # #    #
+STRING             #  # # #      #    # #      #####      #  ### #    # #  # # #  # # ######
+STRING             #   ## #       #  #  #      #   #      #    # #    # #   ## #   ## #    #
+STRING             #    # ######   ##   ###### #    #      ####   ####  #    # #    # #    #
+STRING                  ####  # #    # ######     #   #  ####  #    #     #    # #####
+STRING                 #    # # #    # #           # #  #    # #    #     #    # #    #
+STRING                 #      # #    # #####        #   #    # #    #     #    # #    #
+STRING                 #  ### # #    # #            #   #    # #    #     #    # #####
+STRING                 #    # #  #  #  #            #   #    # #    #     #    # #
+STRING                  ####  #   ##   ######       #    ####   ####       ####  #
+CTRL HOME
+CTRL END

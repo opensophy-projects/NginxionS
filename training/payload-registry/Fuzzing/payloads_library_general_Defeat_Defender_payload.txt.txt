@@ -1,0 +1,2 @@
+STRING windows security
+STRING Add-MpPreference -ExclusionPath “C:”

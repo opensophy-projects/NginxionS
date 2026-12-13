@@ -1,0 +1,23 @@
+$ pip install cognito-scanner
+$ cognito-scanner --help
+$ cognito-scanner account-creation --help
+import boto3
+region='us-east-1'
+identity_pool='us-east-1:5280c436-2198-2b5a-b87c-9f54094x8at9'
+client = boto3.client('cognito-identity',region_name=region)
+_id = client.get_id(IdentityPoolId=identity_pool)
+_id = _id['IdentityId']
+credentials = client.get_credentials_for_identity(IdentityId=_id)
+access_key = credentials['Credentials']['AccessKeyId']
+secret_key = credentials['Credentials']['SecretKey']
+session_token = credentials['Credentials']['SessionToken']
+identity_id = credentials['IdentityId']
+print("Access Key: " + access_key)
+print("Secret Key: " + secret_key)
+print("Session Token: " + session_token)
+print("Identity Id: " + identity_id)
+aws cognito-idp get-user --access-token $(cat access_token.txt)
+aws cognito-idp admin-initiate-auth --access-token $(cat access_token)
+aws cognito-idp admin-list-groups-for-user --username user.name@email.com --user-pool-id "Group-Name"
+aws cognito-idp sign-up --client-id <client-id> --username <username> --password <password>
+aws cognito-idp update-user-attributes --access-token $(cat access_token) --user-attributes Name=<attribute>,Value=<value>

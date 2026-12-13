@@ -1,0 +1,5 @@
+DELAY 1200
+DEFINE GAME_SPEED 50
+STRING Left wall:
+STRING https://twitter.com/intent/tweet?text=I%20scored%20
+STRING %20in%20DuckyCave%20with%20my%20USB%20Rubber%20Ducky%21%20&url=https://hak5.org/duckycave&hashtags=DuckyCave&via=hak5

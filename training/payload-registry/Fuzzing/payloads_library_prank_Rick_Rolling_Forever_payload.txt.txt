@@ -1,0 +1,9 @@
+STRING if exist rr.bat del /f /q rr.bat
+STRING copy con rr.bat
+STRING @ECHO OFF
+STRING PING 127.0.0.1 -n 5 > NUL
+STRING :LOOP
+STRING start https://www.youtube.com/watch?v=dQw4w9WgXcQ
+STRING PING 127.0.0.1 -n 300 > NUL
+STRING GOTO LOOP
+STRING cls && rr.bat

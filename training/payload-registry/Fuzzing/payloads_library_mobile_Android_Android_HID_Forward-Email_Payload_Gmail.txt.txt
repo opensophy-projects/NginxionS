@@ -1,0 +1,2 @@
+CTRL r
+STRING your@email.com

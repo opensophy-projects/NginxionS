@@ -1,0 +1,3 @@
+STRING telegram-desktop
+DEFINE USERNAME @example
+STRING USERNAME

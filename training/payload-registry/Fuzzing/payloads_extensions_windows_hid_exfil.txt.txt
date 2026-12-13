@@ -1,0 +1,2 @@
+DEFINE #CLOSE_AFTER_EXFIL TRUE
+If($b -band $a){

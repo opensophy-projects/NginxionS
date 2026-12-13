@@ -1,0 +1,3 @@
+DEFINE DNS example
+STRING settings
+STRING DNS

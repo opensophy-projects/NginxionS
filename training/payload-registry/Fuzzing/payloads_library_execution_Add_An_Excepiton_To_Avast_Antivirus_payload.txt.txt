@@ -1,0 +1,5 @@
+DEFINE FULL-PATH example/to/path
+STRING avast
+TAB
+STRING FULL-PATH
+ALT F4

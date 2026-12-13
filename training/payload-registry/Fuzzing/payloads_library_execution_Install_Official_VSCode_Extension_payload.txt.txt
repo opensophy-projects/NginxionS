@@ -1,0 +1,1 @@
+DEFINE #EXTENSION publisher.extensionName

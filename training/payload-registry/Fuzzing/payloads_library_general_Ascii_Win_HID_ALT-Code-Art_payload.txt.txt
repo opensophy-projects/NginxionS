@@ -1,0 +1,1 @@
+IF ($ADD_NEWLINE) THEN

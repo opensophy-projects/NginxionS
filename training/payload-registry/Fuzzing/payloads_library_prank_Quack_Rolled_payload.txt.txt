@@ -1,0 +1,17 @@
+STRING Function Set-SoundVolume
+STRING {
+STRING Param(
+STRING [Parameter(Mandatory=$true)]
+STRING [ValidateRange(0,100)]
+STRING [Int]
+STRING $volume
+STRING )
+STRING $keyPresses = [Math]::Ceiling( $volume / 2 )
+STRING $obj = New-Object -ComObject WScript.Shell
+STRING 1..50 | ForEach-Object { $obj.SendKeys( [char] 174 ) }
+STRING for( $i = 0; $i -lt $keyPresses; $i++ )
+STRING $obj.SendKeys( [char] 175 )
+STRING }
+STRING New-Alias -Name "ssv" Set-SoundVolume
+STRING Set-SoundVolume 100
+STRING cmd /c start https://www.youtube.com/watch?v=L_B5kYSTK_Y

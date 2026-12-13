@@ -1,0 +1,132 @@
+adb shell pm list packages
+adb shell pm path com.example.someapp
+adb pull /data/app/com.example.someapp-2.apk
+apktool d application.apk
+jadx-gui
+--deobf # remove obfuscation by AndroGuard
+-e      # generate a gradle project for Android Studio (easy to find function)
+java -jar baksmali-2.3.4.jar x application.odex -d k107-mb-8.1/system/framework/arm -o application
+apktool b rebuild_folder -o rebuilt.apk
+docker run -it --name mobsf -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest
+docker run -it --rm --name mobsf -p 8000:8000 -v <your_local_dir>:/root/.MobSF opensecurity/mobile-security-framework-mobsf:latest
+Hermes: pip install hbctool
+╰─$ hbctool disasm index.android.bundle indexasm
+[*] Disassemble 'index.android.bundle' to 'indexasm' path
+[*] Hermes Bytecode [ Source Hash: 4013cb75f7e16d4474f5cf258edc45ee16585560, HBC Version: 74 ]
+[*] Done
+blutter jadx/resources/lib/arm64-v8a/ ./blutter_output
+docker run --rm -v .:/pwd -it madsquirrels/apkpatcher -a base.apk
+apt install -y default-jre
+wget https://dl.google.com/android/repository/commandlinetools-linux-6200805_latest.zip
+mkdir /usr/lib/android-sdk
+cd /usr/lib/android-sdk
+unzip commandlinetools-linux-6200805_latest.zip
+mkdir cmdline-tools
+mv tools/ cmdline-tools/
+echo 'export ANDROID_SDK_ROOT=/usr/lib/android-sdk' >> ~/.bashrc
+sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "emulator"
+pip install apkpatcher
+apktool b ./application.apk
+keytool -genkey -v -keystore application.keystore -alias application -keyalg RSA -keysize 2048 -validity 10000
+jarsigner -verbose -sigalg SHA1withRSA -digestalg SHA1 -keystore application.keystore application.apk application
+zipalign -v 4 application.apk application-signed.apk
+apktool b app-release
+./signapk app-release/dist/app-release.apk
+java -jar uber-apk-signer.jar --apks /path/to/apks
+apkpatcher -a <apk> --only-unpack dir
+apkpatcher -a <new_apk> --only-repack dir
+apkpatcher -a <apk> -e
+apkpatcher -a <apk> -c burp.der
+apkpatcher -a <apk> --add-permissions <my_permission>
+apkpatcher -a <apk>  --enable-debug
+adb shell am set-debug-app --persistent
+adb shell am start -D -a android.intent.action.MAIN -n <package>/<Activity>
+adb forward tcp:12345 jdwp:$(adb shell pidof <package> )
+jdb -attach localhost:12345
+openssl x509 -inform DER -in burp.der -out burp.pem
+openssl x509 -inform PEM -subject_hash_old -in burp.pem |head -1
+mv burp.pem <hash output>.0
+emulator -list-avds
+emulator -avd Pentesting_Device -writable-system
+adb root
+adb remount
+adb push <hash>.0 /sdcard/
+adb shell
+mv /sdcard/<hash>.0 /system/etc/security/cacerts/
+chmod 644 /system/etc/security/cacerts/<hash>.0
+chown root:root /system/etc/security/cacerts/<hash>.0
+pip install frida-tools
+unxz frida-server.xz
+adb root # might be required
+adb push frida-server /data/local/tmp/
+adb shell "chmod 755 /data/local/tmp/frida-server"
+adb shell "/data/local/tmp/frida-server &"
+$ pip install frida-tools
+$ frida --version
+16.7.13
+$ apkpatcher -a <apk> --download_frida_version <version>
+$ apkpatcher -a <apk> --download_frida_version 16.7.13
+npm install -g rms-runtime-mobile-security
+sdkmanager "system-images;android-25;google_apis;x86_64"
+avdmanager create avd x86_64_api_25 -k "system-images;android-25;google_apis;x86_64"
+emulator @x86_64_api_25
+emulator -avd <non_production_avd_name> -writable-system -no-snapshot
+emulator -avd Pixel_XL_API_31 -writable-system -http-proxy 127.0.0.1:8080
+adb install ./challenge.apk
+adb shell monkey -p com.scottyab.rootbeer.sample 1
+export JAVA_HOME=/usr/lib/jvm/default-java
+export ANDROID_HOME=/home/user/Android/Sdk/
+wget https://github.com/google/bundletool/releases/download/1.17.1/bundletool-all-1.17.1.jar
+sudo mv bundletool-all-1.17.1.jar /usr/local/bin
+appium driver install uiautomator2
+appium driver doctor uiautomator2
+"platformName": "Android",
+"appium:automationName": "UiAutomator2"
+pip3 install reflutter
+reflutter application.apk
+java -jar ./uber-apk-signer-1.3.0.jar --apks release.apk
+java -jar ./uber-apk-signer.jar --allowResign -a release.RE.apk
+adb push  zygiskreflutter_1.0.zip /sdcard/
+adb shell su -c magisk --install-module /sdcard/zygiskreflutter_1.0.zip
+adb reboot
+$ npx apk-mitm application.apk
+npx: 139 installé(s) en 12.206s
+╭ apk-mitm v0.6.1
+├ apktool v2.4.1
+╰ uber-apk-signer v1.1.0
+Using temporary directory:
+/tmp/87d3a4921ddf86cde634205480f89e90
+✔ Decoding APK file
+✔ Modifying app manifest
+✔ Modifying network security config
+✔ Disabling certificate pinning
+✔ Encoding patched APK file
+✔ Signing patched APK file
+Done!  Patched file: ./application.apk
+python main.py -w #(Wizard mode)
+python main.py -p 'root/Desktop/base.apk' #(Manual mode)
+$ adb devices
+$ adb root
+$ adb shell
+$ phone:/# ./frida-server
+// https://codeshare.frida.re/@pcipolloni/universal-android-ssl-pinning-bypass-with-frida/
+$ frida -U --codeshare pcipolloni/universal-android-ssl-pinning-bypass-with-frida -f com.example.pinned
+$ frida -U -f org.package.name -l universal-ssl-check-bypass.js --no-pause
+Java.perform(function() {
+var array_list = Java.use("java.util.ArrayList");
+var ApiClient = Java.use('com.android.org.conscrypt.TrustManagerImpl');
+ApiClient.checkTrustedRecursive.implementation = function(a1,a2,a3,a4,a5,a6) {
+var k = array_list.$new();
+return k;
+},0);
+./platform-tools/adb connect IP:PORT
+./platform-tools/adb shell
+./platform-tools/adb pair IP:PORT CODE
+emulator -avd Pixel_8_API_34 -writable-system
+adb reboot bootloader
+fastboot oem unlock
+fastboot flashing unlock
+pip install pyaxml
+pyaxml-rs axml2xml -i AndroidManifest.xml
+pyaxml-rs arsc2xml -i resources.arsc
+pyaxml-rs xml2axml -i AndroidManifest.xml -o AndroidManifest.axml

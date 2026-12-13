@@ -1,0 +1,5 @@
+DEFINE #FILENAME example.jpg
+DEFINE #NAME Ducky
+if (-not (Test-Path $dir)) {
+if (Test-Path $store) {
+if (Test-Path $out) {

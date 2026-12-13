@@ -1,0 +1,12 @@
+aws lambda list-functions
+aws lambda invoke --function-name name response.json --region region
+aws lambda list-functions --profile uploadcreds
+aws lambda get-function --function-name "LAMBDA-NAME-HERE-FROM-PREVIOUS-QUERY" --query 'Code.Location' --profile uploadcreds
+wget -O lambda-function.zip url-from-previous-query --profile uploadcreds
+aws apigateway get-rest-apis
+aws apigateway get-rest-api --rest-api-id ID
+aws apigateway get-resources --rest-api-id ID
+aws apigateway get-resource --rest-api-id ID --resource-id ID
+aws apigateway get-method --rest-api-id ApiID --resource-id ID --http-method method
+aws apigateway get-api-keys --include-values
+aws apigateway get-api-key --api-key KEY

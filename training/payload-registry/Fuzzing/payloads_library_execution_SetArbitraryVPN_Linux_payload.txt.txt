@@ -1,0 +1,6 @@
+DEFINE VPN_FILE_LINK example.com
+STRING curl
+STRING VPN_FILE_LINK
+STRING  > vpn_configuration.ovpn
+STRING openvpn vpn_configuration.ovpn
+STRING rm vpn_configuration.ovpn

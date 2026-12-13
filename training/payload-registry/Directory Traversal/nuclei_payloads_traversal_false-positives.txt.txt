@@ -1,0 +1,8 @@
+and/or
+/api/api/v1
+logs/access.log
+/admin/login.php
+/public/jquery.js
+I have an issue with my password
+./index.php
+.\index.php

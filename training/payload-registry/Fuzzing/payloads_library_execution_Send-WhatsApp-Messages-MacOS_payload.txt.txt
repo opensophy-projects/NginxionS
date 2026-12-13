@@ -1,0 +1,2 @@
+DEFINE #PHONE-NUMBER example
+DEFINE #TEXT-MESSAGE example

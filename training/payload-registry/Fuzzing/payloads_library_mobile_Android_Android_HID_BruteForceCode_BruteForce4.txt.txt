@@ -1,0 +1,2 @@
+IF ($Cnt == 5) THEN
+DELAY $WaitStep

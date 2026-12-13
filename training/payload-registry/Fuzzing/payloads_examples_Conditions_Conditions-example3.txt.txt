@@ -1,0 +1,2 @@
+IF ( $_NUMLOCK_ON == TRUE ) THEN
+STRING Both Capslock and Numlock are on!

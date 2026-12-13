@@ -1,0 +1,3 @@
+DEFINE #CHAT_NAME example
+DELAY 6000
+CTRL-k
