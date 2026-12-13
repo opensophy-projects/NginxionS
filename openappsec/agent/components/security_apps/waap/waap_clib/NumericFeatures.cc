@@ -19,11 +19,11 @@ static const size_t entropyBuckets[] = {8, 12, 16, 20, 24, 28, 32, 40};
 static const size_t runBuckets[] = {4, 8, 16, 32, 64, 128, 256};
 static const size_t digitBuckets[] = {5, 15, 30, 50, 70, 90};
 
-// the size of a bucket: the first one that is not smaller than the value
+// the size of a bucket: the smallest one that holds the value (the value itself, if it is a size of a bucket)
 static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
 {
     size_t i = 0;
-    while (i + 1 < count && value >= buckets[i]) {
+    while (i + 1 < count && value > buckets[i]) {
         i++;
     }
     return i;
