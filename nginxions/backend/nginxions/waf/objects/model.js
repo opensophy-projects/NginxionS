@@ -208,7 +208,7 @@ export const normalize = (kind, input, { lenient = false } = {}) => {
 
 // ---------------------------------------------------------------- built-in objects
 
-const practice = (	{ confidence = "high", strictProtections = false, methods = false, errorLimit = null } = {},) => ({
+const practice = ({ confidence = "high", strictProtections = false, methods = false, errorLimit = null } = {}) => ({
 	practiceMode: "inherited",
 	webAttacks: {
 		overrideMode: "inherited",
@@ -242,11 +242,21 @@ const practice = (	{ confidence = "high", strictProtections = false, methods = f
 export const BUILTIN = {
 	// non-standard methods blocked: the agent blocked them always until it read the setting (openappsec/agent,
 	// PracticeAdvancedConfig), the recommended practice keeps that
-	"nginxions-recommended": { kind: "threat_prevention", spec: practice({ methods: true, errorLimit: { interval: 60, events: 20, type: "quarantine", blockingTime: 60 } }) },
+	"nginxions-recommended": {
+		kind: "threat_prevention",
+		spec: practice({
+			methods: true,
+			errorLimit: { interval: 60, events: 20, type: "quarantine", blockingTime: 60 },
+		}),
+	},
 	"nginxions-strict": {
 		kind: "threat_prevention",
-		spec: practice({ confidence: "medium", strictProtections: true, methods: true,
-			errorLimit: { interval: 60, events: 10, type: "quarantine", blockingTime: 60 } }),
+		spec: practice({
+			confidence: "medium",
+			strictProtections: true,
+			methods: true,
+			errorLimit: { interval: 60, events: 10, type: "quarantine", blockingTime: 60 },
+		}),
 	},
 	"nginxions-api": { kind: "threat_prevention", spec: practice({ methods: true }) },
 	"nginxions-no-rate-limit": {
