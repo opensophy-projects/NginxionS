@@ -1,4 +1,5 @@
 include_directories(../include)
+include_directories(..)
 
 add_unit_test(
     numeric_features_ut
