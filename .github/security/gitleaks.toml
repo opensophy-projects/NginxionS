@@ -72,12 +72,11 @@ paths = ['''^deploy/openappsec/agent/patches/0005-feature-dump-for-training\.pat
 
 [[allowlists]]
 description = "the model of the agent (the advanced model): attack keywords and regular expressions of the signatures, not secrets; model/waap.data is where it was first uploaded"
-paths = ['''^openappsec/agent/components/security_apps/waap/resources/[^/]+\.data$''', '''^model/waap\.data$''']
+paths = ['''^openappsec/agent/components/security_apps/waap/resources/[^/]+\.data$''', '''^model/waap\.data$''', '''^training/generations/[^/]+/waap\.data$''']
 
 [[allowlists]]
 description = "the registry of the payloads (training/payload-registry): the examples of the credentials of a cloud are taken from the documents of the public repositories they come from, and the scanner of secrets of the platform takes them for the real ones"
 paths = ['''^training/payload-registry/''']
-
 [[allowlists]]
 description = "the reports of the scan itself (out/): the scan of the files runs after the scan of the history wrote its report there"
 paths = ['''^out/''']
