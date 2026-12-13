@@ -71,6 +71,11 @@ commits = ["1d6a369223b4f7089df34e3db8bb5f25587c46dc", "70180fc42d0be10e2f398968
 paths = ['''^deploy/openappsec/agent/patches/0005-feature-dump-for-training\.patch$''']
 
 [[allowlists]]
+description = "a test of the builder of the registry of the payloads: it checks that the examples of the credentials of a cloud are dropped (they are not payloads, and the scanner of secrets takes them for the real ones). The key is written in the test apart, so the scanner of the files does not see it; the commit is in the list because the scanner of the history does"
+commits = ["737c44257afb69f03601f03635cbf715b65feaa3"]
+paths = ['''^model/test_model\.py$''']
+
+[[allowlists]]
 description = "the model of the agent (the advanced model): attack keywords and regular expressions of the signatures, not secrets; model/waap.data is where it was first uploaded"
 paths = ['''^openappsec/agent/components/security_apps/waap/resources/[^/]+\.data$''', '''^model/waap\.data$''', '''^training/generations/[^/]+/waap\.data$''']
 
