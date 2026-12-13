@@ -47,6 +47,24 @@ MIN_PAYLOAD_LEN = 3
 # is an attack. A payload of dots and slashes is kept.
 HAS_ALNUM = re.compile(r"[A-Za-z0-9]")
 PATH_ONLY = re.compile(r"^[./\\]+$")
+# the markers of a word list: the entries of it are ordinary words (a name, a password), not attacks. A payload
+# with such a marker is a word of a list, unless it holds a sign of an attack as well.
+WORDLIST_MARKER = re.compile(r"(?i)\b(password|passwd|username|login|admin|root|test|user|"
+                              r"guest|info|mail|ftp|ssh|telnet|oracle|mysql|postgres|apache|nginx)\b")
+# the signs of an attack: the punctuation and the words that make a value an attempt and not an ordinary word
+ATTACK_SIGN = re.compile(
+    r"(?i)(\bunion\b|\bselect\b|\binsert\b|\bupdate\b|\bdelete\b|\bdrop\b|\bwhere\b|\bfrom\b|\bjoin\b|"
+    r"\band\b|\bor\b\s*\d|\blike\b|\bhaving\b|\bgroup\s+by\b|\border\s+by\b|\bsleep\b|\bbenchmark\b|"
+    r"\bwaitfor\b|\bload_file\b|\binto\s+outfile\b|\bxp_cmdshell\b|"
+    r"<\s*script|\son(error|load|click|mouseover|focus)\s*=|\bjavascript\s*:|\bdata\s*:\s*text/html|"
+    r"\balert\s*\(|\bprompt\s*\(|\bconfirm\s*\(|\beval\s*\(|\bexec\s*\(|\bsystem\s*\(|"
+    r"\bpopen\s*\(|\bpassthru\b|\bexec\s+system\b|\bcmd\.exe\b|\bbash\b|\bsh\s+-c\b|"
+    r"\.\./|\.\.\\|/etc/|/proc/|/windows/|\\\\|%2e%2e|%c0%ae|\.\.%2f|"
+    r"<\?php|<!ENTITY|<!DOCTYPE|\bsystem\s*\(|"
+    r"\bfile\s*=|__proto__|constructor\s*\[|prototype\b|"
+    r"\bbase64_decode\b|\bfromCharCode\b|\bchar\s*\(|\bconcat\s*\(|\bhex\s*\(|\bchr\s*\(|"
+    r"\bcat\s+/\b|\bmore\b|\btype\b\s+/|<\?=|<\?)"
+)
 # the examples of the credentials of a cloud: a scanner of secrets takes them for the real ones
 CREDENTIAL_LINE = re.compile(
     r"(?i)\b(ASIA[A-Z0-9]{16}|AKIA[A-Z0-9]{16}|A3T[A-Z0-9]{17}|ABIA[A-Z0-9]{16}|ACCA[A-Z0-9]{16})"
@@ -59,12 +77,6 @@ SKIP_DIRS = {"images", "screenshots", "assets", "wordlists", "passwords", "shell
              "exploits", "exploitdb", "cves", "cve", "downloads", "samples", "examples",
              "wp-content", "wp-plugins", "joomla", "drupal", "magnet", "torrent", "irc", "ftp",
              "protocols", "api-docs", ".git", ".github"}
-# the names of the files that are word lists
-WORDLIST_NAMES = re.compile(
-    r"(?i)(password|wordlist|usernames|user-?agents|dirbuster|dirb|toplist|credentials|"
-    r"nums_1-100|bad_?chars|overflow|basic_?fuzz|quick_?fuzz|full_?fuzz|hostnames|"
-    r"largest|common_?names|cities|countries)"
-)
 
 # the class of the attack of a file: the hint of its name, the hint of the path of the source
 CLASS_HINTS = [
@@ -131,6 +143,29 @@ def is_comment_or_noise(raw):
         if upper.startswith(prefix):
             return True
     return False
+
+
+def looks_like_attack(payload):
+    """the payload holds a sign of an attack and not only the punctuation of a fuzzing list"""
+    if ATTACK_SIGN.search(payload):
+        return True
+    # a payload of a special characters is an attempt too (the value of a parameter with a quote in it)
+    specials = sum(1 for c in payload if c in "'\"<>();|&$`\\")
+    if specials >= 2:
+        return True
+    # a quote that ends the value and a comment after it: the classic attempt to bypass the filter
+    # ("admin'--", "' or 1=1 --")
+    if re.search(r"['\"`]\s*(--|#|/\*|;)", payload):
+        return True
+    # a word of a list with a path or a quote in it is an attempt, not a word
+    if WORDLIST_MARKER.search(payload) and re.search(r"[/'\"`;]", payload):
+        return True
+    return False
+
+
+def is_wordlist_entry(payload):
+    """the payload is a word of a list (a name, a password), not an attempt"""
+    return bool(WORDLIST_MARKER.search(payload)) and not looks_like_attack(payload)
 
 
 def usable_payload(payload):
@@ -212,10 +247,6 @@ def iter_text_files(root):
             if not is_text_file(path):
                 # a collection of the scanners in a zip archive: its bytes are not payloads
                 continue
-            if WORDLIST_NAMES.search(path.name):
-                # the word lists (the paths, the passwords, the names): they are not attacks, and a model that
-                # learns them blocks the ordinary traffic of the sites
-                continue
             cls = guess_class(path.as_posix()) or guess_class(path.parent.name) or "Fuzzing"
             yield repo_dir.name, path, cls
 
@@ -234,6 +265,9 @@ def build(root, mgm_root=None):
                 continue
             payload = normalize(raw)
             if not payload or not usable_payload(payload):
+                continue
+            if is_wordlist_entry(payload):
+                # a word of a list (a name, a password) without a sign of an attack: the model must not learn it
                 continue
             if payload in exclude:
                 # it is already in the set as label 0 (a false positive)
