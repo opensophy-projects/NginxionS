@@ -28,6 +28,16 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
     Waap::Keywords::KeywordsSet keywordsSet;
     Waap::Keywords::computeKeywordsSet(keywordsSet, res.keyword_matches, res.found_patterns);
 
+    // NginxionS: the behavior of the client over the last minute (the window of the paths, of the answers 404
+    // and of the files of the site). Its indicators are the words of the model, so it weighs them as any other
+    // word (model/, docs/MODEL.md). They are the same for every value of the request, so they are added here,
+    // once, before the words of the value are counted: the dump of the features (the training) reads them.
+    for (const std::string &indicator : m_transaction->getBehaviorIndicators()) {
+        if (keywordsSet.find(indicator) == keywordsSet.end()) {
+            keywordsSet.insert(indicator);
+        }
+    }
+
     if (applyLearning) {
         std::string param_name = IndicatorsFiltersManager::generateKey(res.location, res.param_name, m_transaction);
         dbgTrace(D_WAAP_SCANNER) << "filter processing for parameter: " << param_name <<
@@ -232,16 +242,6 @@ bool Waap::Scanner::suspiciousHit(Waf2ScanResult& res, DeepParser &dp,
     // call shouldIgnoreOverride prior to score calculation, so that matched override keywords will be filtered
     // when an ignore override action is detected
     bool ignoreOverride = m_transaction->shouldIgnoreOverride(res);
-
-    // NginxionS: the behavior of the client over the last minute (the window of the paths, of the answers 404
-    // and of the files of the site). Its indicators are the words of the model, so it weighs them as any other
-    // word (model/, docs/MODEL.md). They are the same for every value of the request, so they are added here, once.
-    for (const std::string &indicator : m_transaction->getBehaviorIndicators()) {
-        if (std::find(res.keyword_matches.begin(), res.keyword_matches.end(), indicator) ==
-            res.keyword_matches.end()) {
-            res.keyword_matches.push_back(indicator);
-        }
-    }
 
     // Select scores pool by location
     std::string poolName = Waap::Scores::getScorePoolNameByLocation(location);
