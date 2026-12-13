@@ -1,0 +1,139 @@
+#include "BehaviorWindow.h"
+
+#include <algorithm>
+#include <cstring>
+#include <ctime>
+
+using namespace std;
+
+namespace Waap {
+namespace Behavior {
+
+Window::Window(uint64_t windowSeconds, size_t maxClients)
+    :
+    m_windowSeconds(windowSeconds),
+    m_maxClients(maxClients)
+{}
+
+Window::~Window()
+{}
+
+// the boundaries of the buckets: the coarse ones, the same way as the numerical features of a value
+static const size_t pathBuckets[] = {5, 10, 20, 50, 100, 200, 500};
+static const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
+
+static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
+{
+    size_t i = 0;
+    while (i + 1 < count && value >= buckets[i]) {
+        i++;
+    }
+    return i;
+}
+
+static bool isStaticResource(const string &path)
+{
+    static const char *suffixes[] = {
+        ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
+        ".woff", ".woff2", ".ttf", ".eot", ".map", ".mp4", ".webm", ".mp3", ".pdf", ".txt",
+    };
+    for (const char *suffix : suffixes) {
+        size_t len = strlen(suffix);
+        if (path.size() >= len && path.compare(path.size() - len, len, suffix) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+Indicators Window::check(const string &clientKey, const Request &request)
+{
+    Indicators result;
+
+    lock_guard<mutex> guard(m_mutex);
+
+    auto it = m_clients.find(clientKey);
+    if (it == m_clients.end()) {
+        if (m_clients.size() >= m_maxClients) {
+            // the client that was not seen the longest time is forgotten
+            auto oldest = m_clients.begin();
+            for (auto i = m_clients.begin(); i != m_clients.end(); ++i) {
+                if (i->second.lastSeen < oldest->second.lastSeen) {
+                    oldest = i;
+                }
+            }
+            if (oldest != m_clients.end()) {
+                m_clients.erase(oldest);
+            }
+        }
+        it = m_clients.emplace(clientKey, ClientState()).first;
+    }
+
+    ClientState &state = it->second;
+    state.lastSeen = request.timestamp;
+
+    // the requests that left the window
+    while (!state.requests.empty() && state.requests.front().timestamp + m_windowSeconds < request.timestamp) {
+        const Request &old = state.requests.front();
+        state.requests.pop_front();
+        // the path is counted once: the fuzzer asks for many different paths, the browser repeats the same one
+        auto pathIt = state.paths.find(old.path);
+        if (pathIt != state.paths.end()) {
+            if (--pathIt->second == 0) {
+                state.paths.erase(pathIt);
+            }
+        }
+    }
+
+    state.requests.push_back(request);
+    state.paths[request.path]++;
+
+    // the number of the different paths of the window: a browser asks for a few, a fuzzer for many
+    size_t distinct = state.paths.size();
+    if (distinct >= pathBuckets[1]) {
+        result.names.push_back("bhw_paths_" + to_string(pathBuckets[bucketOf(pathBuckets,
+            sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]));
+    }
+
+    // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
+    size_t notFound = 0;
+    size_t total = 0;
+    size_t statics = 0;
+    for (const Request &r : state.requests) {
+        total++;
+        if (r.responseStatus == 404 || r.responseStatus == 400 || r.responseStatus == 403) {
+            notFound++;
+        }
+        if (r.staticResource) {
+            statics++;
+        }
+    }
+
+    if (total >= 5 && notFound * 2 >= total) {
+        result.names.push_back("bhw_notfound_" + to_string(notFoundBuckets[bucketOf(notFoundBuckets,
+            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound)]));
+    }
+
+    // the client does not load the files of the site: a browser does, a fuzzer does not
+    if (total >= 10 && statics == 0) {
+        result.names.push_back("bhw_nostatic");
+    }
+
+    return result;
+}
+
+void Window::sweep()
+{
+    lock_guard<mutex> guard(m_mutex);
+    const uint64_t now = static_cast<uint64_t>(time(nullptr));
+    for (auto it = m_clients.begin(); it != m_clients.end();) {
+        if (it->second.lastSeen + m_windowSeconds * 4 < now) {
+            it = m_clients.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+}
+}

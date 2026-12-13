@@ -578,7 +578,9 @@ WebAppSection::WebAppSection(
     const LogTriggerSection &parsed_log_trigger,
     const AppSecTrustedSources &parsed_trusted_sources,
     const NewAppSecWebAttackProtections &protections,
-    const vector<InnerException> &exceptions)
+    const vector<InnerException> &exceptions,
+    const ErrorLimiting &_error_limiting,
+    const string &_error_limiting_enforcement)
     :
     application_urls(_application_urls),
     asset_id(_asset_id),
@@ -595,8 +597,12 @@ WebAppSection::WebAppSection(
     schema_validation_oas(_schema_validation_oas),
     practice_advanced_config(_practice_advanced_config),
     anti_bots(_anti_bots),
-    trusted_sources({ parsed_trusted_sources })
+    trusted_sources({ parsed_trusted_sources }),
+    // NginxionS: the limiting of the errors is off until a practice asks for it (the generator sets it)
+    error_limiting(_error_limiting),
+    error_limiting_enforcement(_error_limiting_enforcement)
 {
+    // NginxionS: the limiting of the errors is set by the generator (policy_maker_utils.cc)
     if (key_to_mitigation_severity.find(_web_attack_mitigation_severity) == key_to_mitigation_severity.end()) {
         dbgWarning(D_LOCAL_POLICY)
         << "web attack mitigation severity invalid: "
@@ -663,6 +669,14 @@ WebAppSection::save(cereal::JSONOutputArchive &out_ar) const
         cereal::make_nvp("antiBot",                         anti_bots),
         cereal::make_nvp("botProtection_v2",                bot_protection != "" ? bot_protection : string("Detect"))
     );
+    // NginxionS: the limiting of the errors of the server (the agent reads it, waap_clib/ErrorLimiting.h): too
+    // many answers 404 in a short time mean that the client asks for what is not there, and that is what the
+    // scanners and the fuzzers do. The agent counts them and puts the source in a quarantine.
+    if (!error_limiting.isAnyAsset()) {
+        out_ar(cereal::make_nvp("errorLimiter", error_limiting));
+        out_ar(cereal::make_nvp("errorLimitingEnforcement",
+            error_limiting_enforcement != "" ? error_limiting_enforcement : string("Prevent")));
+    }
 }
 
 // LCOV_EXCL_START Reason: no test exist

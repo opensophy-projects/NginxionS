@@ -249,6 +249,35 @@ private:
     FileSecuritySection file_security;
 };
 
+// NginxionS: the limiting of the errors of the server (the agent, waap_clib/ErrorLimiting.h): too many answers
+// 404 (or 400, or 403) in a short time mean that the client asks for what is not there, and that is what the
+// scanners and the fuzzers do. The agent counts them and puts the source in a quarantine.
+// NginxionS: the limiting of the errors of the server (the agent, waap_clib/ErrorLimiting.h): too many answers
+// 404 (or 400, or 403) in a short time mean that the client asks for what is not there, and that is what the
+// scanners and the fuzzers do. The agent counts them and puts the source in a quarantine.
+class NewErrorLimiting
+{
+public:
+    NewErrorLimiting() : interval(0), events(0), blocking_time(0) {}
+    NewErrorLimiting(unsigned _interval, unsigned _events, const std::string &_type, int _blocking_time)
+        : interval(_interval), events(_events), type(_type), blocking_time(_blocking_time) {}
+
+    void load(cereal::JSONInputArchive &archive_in);
+
+    bool isAnyAsset() const { return interval == 0 || events == 0; }
+    // the mode of the practice: the limiting of the errors works in prevent and detect-learn, like the other
+    // engines of the practice
+    const std::string &getType() const { return type; }
+    unsigned getInterval() const { return interval; }
+    unsigned getEvents() const { return events; }
+    int getBlockingTime() const { return blocking_time; }
+
+    unsigned interval;
+    unsigned events;
+    std::string type;
+    int blocking_time;
+};
+
 class NewFileSecurityArchiveInspection
 {
 public:
@@ -621,6 +650,9 @@ public:
     NewSnortSignatures & getSnortSignatures();
     NewOpenApiSchema & getOpenSchemaValidation();
     const NewAppSecPracticeWebAttacks & getWebAttacks() const;
+
+    // NginxionS: the limiting of the errors of the server (the agent, waap_clib/ErrorLimiting.h)
+    const NewErrorLimiting & getErrorLimiting() const;
     const NewAppSecPracticeAntiBot & getAntiBot() const;
     const NewIntrusionPrevention & getIntrusionPrevention() const;
     const NewFileSecurity & getFileSecurity() const;
@@ -635,6 +667,8 @@ private:
     NewOpenApiSchema                            openapi_schema_validation;
     NewSnortSignatures                          snort_signatures;
     NewAppSecPracticeWebAttacks                 web_attacks;
+    // NginxionS: the limiting of the errors of the server (too many answers 404)
+    NewErrorLimiting                            error_limiting;
     NewAppSecPracticeAntiBot                    anti_bot;
     std::string                                 appsec_class_name;
     std::string                                 practice_name;

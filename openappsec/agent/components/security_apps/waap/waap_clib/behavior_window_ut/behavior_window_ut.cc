@@ -1,0 +1,74 @@
+#include "BehaviorWindow.h"
+#include "cptest.h"
+
+using namespace std;
+using namespace testing;
+
+// NginxionS: the behavior of a client over a sliding window (model/, docs/MODEL.md). The window is what tells a
+// fuzzer from a browser: a fuzzer asks for many different paths, gets many 404, and does not load the static
+// files of the site.
+
+namespace {
+
+Waap::Behavior::Request req(uint64_t ts, const string &path, int status, bool stat = false)
+{
+    Waap::Behavior::Request r;
+    r.timestamp = ts;
+    r.path = path;
+    r.responseStatus = status;
+    r.staticResource = stat;
+    return r;
+}
+
+}
+
+TEST(BehaviorWindow, a_browser_is_not_a_fuzzer)
+{
+    Waap::Behavior::Window window(60, 128);
+    for (uint64_t i = 0; i < 30; i++) {
+        Waap::Behavior::Indicators ind = window.check("client-1", req(1000 + i, "/index.html", 200, true));
+        for (const string &name : ind.names) {
+            EXPECT_THAT(name, HasSubstr("bhw_notfound"));
+            EXPECT_THAT(name, HasSubstr("bhw_nostatic"));
+        }
+    }
+}
+
+TEST(BehaviorWindow, a_fuzzer_is_seen)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 30; i++) {
+        ind = window.check("client-2", req(1000 + i, "/admin/" + to_string(i), 404));
+    }
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_paths_")));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_notfound_")));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_nostatic")));
+}
+
+TEST(BehaviorWindow, the_clients_are_kept_apart)
+{
+    Waap::Behavior::Window window(60, 128);
+    for (uint64_t i = 0; i < 30; i++) {
+        window.check("client-3", req(1000 + i, "/admin/" + to_string(i), 404));
+    }
+    Waap::Behavior::Indicators other = window.check("client-4", req(2000, "/index.html", 200, true));
+    for (const string &name : other.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_paths_")));
+        EXPECT_THAT(name, Not(HasSubstr("bhw_notfound_")));
+    }
+}
+
+TEST(BehaviorWindow, the_old_requests_leave_the_window)
+{
+    Waap::Behavior::Window window(10, 128);
+    for (uint64_t i = 0; i < 30; i++) {
+        window.check("client-5", req(1000 + i, "/admin/" + to_string(i), 404));
+    }
+    // an hour later the window is empty: the old requests do not count
+    Waap::Behavior::Indicators later = window.check("client-5", req(1000 + 3600, "/index.html", 200, true));
+    for (const string &name : later.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_paths_")));
+        EXPECT_THAT(name, Not(HasSubstr("bhw_notfound_")));
+    }
+}
