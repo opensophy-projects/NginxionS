@@ -208,7 +208,7 @@ export const normalize = (kind, input, { lenient = false } = {}) => {
 
 // ---------------------------------------------------------------- built-in objects
 
-const practice = ({ confidence = "high", strictProtections = false, methods = false } = {}) => ({
+const practice = (	{ confidence = "high", strictProtections = false, methods = false, errorLimit = null } = {},) => ({
 	practiceMode: "inherited",
 	webAttacks: {
 		overrideMode: "inherited",
@@ -222,6 +222,16 @@ const practice = ({ confidence = "high", strictProtections = false, methods = fa
 	},
 	// off unless chosen (signatures of known vulnerabilities, NginxionS)
 	intrusionPrevention: { overrideMode: "inactive" },
+	// NginxionS: the limiting of the errors of the server: too many answers 404 in a short time mean that the
+	// client asks for what is not there, and that is what the scanners and the fuzzers do. The agent counts
+	// them and puts the source in a quarantine (openappsec/agent, waap_clib/ErrorLimiting.h).
+	errorLimiting: {
+		overrideMode: "inherited",
+		interval: errorLimit ? errorLimit.interval : 0,
+		events: errorLimit ? errorLimit.events : 0,
+		type: errorLimit ? errorLimit.type : "quarantine",
+		blockingTime: errorLimit ? errorLimit.blockingTime : 300,
+	},
 	fileSecurity: { overrideMode: "inactive" },
 	snortSignatures: { overrideMode: "inactive", files: [] },
 	schemaValidation: { overrideMode: "inactive", files: [] },
@@ -232,10 +242,11 @@ const practice = ({ confidence = "high", strictProtections = false, methods = fa
 export const BUILTIN = {
 	// non-standard methods blocked: the agent blocked them always until it read the setting (openappsec/agent,
 	// PracticeAdvancedConfig), the recommended practice keeps that
-	"nginxions-recommended": { kind: "threat_prevention", spec: practice({ methods: true }) },
+	"nginxions-recommended": { kind: "threat_prevention", spec: practice({ methods: true, errorLimit: { interval: 60, events: 20, type: "quarantine", blockingTime: 600 } }) },
 	"nginxions-strict": {
 		kind: "threat_prevention",
-		spec: practice({ confidence: "medium", strictProtections: true, methods: true }),
+		spec: practice({ confidence: "medium", strictProtections: true, methods: true,
+			errorLimit: { interval: 60, events: 10, type: "quarantine", blockingTime: 600 } }),
 	},
 	"nginxions-api": { kind: "threat_prevention", spec: practice({ methods: true }) },
 	"nginxions-no-rate-limit": {

@@ -1333,7 +1333,9 @@ PolicyMakerUtils::createWebAppSection(
             apssec_practice.getErrorLimiting().getType(),
             apssec_practice.getErrorLimiting().getBlockingTime()
         ),
-        practice_mode
+        // NginxionS: the agent reads the enforcement of the limiting as "Prevent" (it blocks the source) or as
+        // anything else (it only writes the event)
+        (apssec_practice.getErrorLimiting().getOverrideMode(practice_mode) == "Prevent") ? "Prevent" : ""
     );
     web_apps[rule_config.getAssetName()] = web_app;
 }

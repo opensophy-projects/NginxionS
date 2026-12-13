@@ -1154,6 +1154,7 @@ NewErrorLimiting::load(cereal::JSONInputArchive &archive_in)
     parseAppsecJSONKey<unsigned>("events", events, archive_in, 0);
     parseAppsecJSONKey<string>("type", type, archive_in, "quarantine");
     parseAppsecJSONKey<int>("blockingTime", blocking_time, archive_in, 300);
+    parseAppsecJSONKey<string>("overrideMode", override_mode, archive_in, "inherited");
 }
 
 void

@@ -258,7 +258,7 @@ private:
 class NewErrorLimiting
 {
 public:
-    NewErrorLimiting() : interval(0), events(0), blocking_time(0) {}
+    NewErrorLimiting() : interval(0), events(0), blocking_time(0), override_mode("inherited") {}
     NewErrorLimiting(unsigned _interval, unsigned _events, const std::string &_type, int _blocking_time)
         : interval(_interval), events(_events), type(_type), blocking_time(_blocking_time) {}
 
@@ -271,11 +271,18 @@ public:
     unsigned getInterval() const { return interval; }
     unsigned getEvents() const { return events; }
     int getBlockingTime() const { return blocking_time; }
+    // the mode of the practice: the agent blocks the source when the mode says so (waap_clib/ErrorLimiting.h).
+    // "inherited" is the mode of the practice the rule belongs to.
+    std::string getOverrideMode(const std::string &default_mode = "inactive") const
+    {
+        return getModeWithDefault(override_mode, default_mode, key_to_practices_val);
+    }
 
     unsigned interval;
     unsigned events;
     std::string type;
     int blocking_time;
+    std::string override_mode;
 };
 
 class NewFileSecurityArchiveInspection
