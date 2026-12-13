@@ -46,12 +46,12 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
     // the length of the value (a value of the "or 1=1" kind is short, but a value of the
     // "and 1=0 UNION ALL SELECT ..." kind is not, and the length alone does not tell them apart)
     features.push_back("len_" + to_string(countOf(lenBuckets,
-        sizeof(lenBuckets) / sizeof(lenBuckets[0]), value.size())));
+        sizeof(lenBuckets) / sizeof(lenBuckets[0]), value.size())) + "_");
 
     // the number of the words: a value of the normal traffic has many words, a payload of a list is one
     if (wordsCount > 0) {
         features.push_back("words_" + to_string(countOf(wordBuckets,
-            sizeof(wordBuckets) / sizeof(wordBuckets[0]), wordsCount)));
+            sizeof(wordBuckets) / sizeof(wordBuckets[0]), wordsCount)) + "_");
     }
 
     // the share of the special characters: the payloads of the lists are full of them
@@ -63,7 +63,7 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
     }
     if (!value.empty()) {
         features.push_back("specials_" + to_string(countOf(specialBuckets,
-            sizeof(specialBuckets) / sizeof(specialBuckets[0]), shareOf(specials, value.size()))));
+            sizeof(specialBuckets) / sizeof(specialBuckets[0]), shareOf(specials, value.size()))) + "_");
     }
 
     // the entropy of the value: the payloads of the lists are random, the normal traffic is not. The buckets
@@ -80,7 +80,7 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
         }
         size_t quarter = static_cast<size_t>(entropy * 4);
         features.push_back("entropy_" + to_string(countOf(entropyBuckets,
-            sizeof(entropyBuckets) / sizeof(entropyBuckets[0]), quarter)));
+            sizeof(entropyBuckets) / sizeof(entropyBuckets[0]), quarter)) + "_");
     }
 
     // the longest run of the same character: the payloads of the overflows and of the lists of the repeated
@@ -101,7 +101,7 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
     }
     if (longest >= 4) {
         features.push_back("run_" + to_string(countOf(runBuckets,
-            sizeof(runBuckets) / sizeof(runBuckets[0]), longest)));
+            sizeof(runBuckets) / sizeof(runBuckets[0]), longest)) + "_");
     }
 
     // the digits: the payloads of the SQL injections are full of them ("or 1=1", "1=0 UNION")
@@ -113,7 +113,7 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
     }
     if (!value.empty()) {
         features.push_back("digits_" + to_string(countOf(digitBuckets,
-            sizeof(digitBuckets) / sizeof(digitBuckets[0]), shareOf(digits, value.size()))));
+            sizeof(digitBuckets) / sizeof(digitBuckets[0]), shareOf(digits, value.size()))) + "_");
     }
 
     return features;

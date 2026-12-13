@@ -15,21 +15,21 @@ TEST(NumericFeatures, empty_value_has_no_features)
 TEST(NumericFeatures, the_length_is_a_bucket)
 {
     // the buckets are coarse: the model must not learn the length of one site
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("ab", 1), Contains("len_4"));
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("abcdefgh", 1), Contains("len_8"));
-    EXPECT_THAT(Waap::NumericFeatures::ofValue(string(100, 'a'), 1), Contains("len_128"));
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("ab", 1), Contains("len_4_"));
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("abcdefgh", 1), Contains("len_8_"));
+    EXPECT_THAT(Waap::NumericFeatures::ofValue(string(100, 'a'), 1), Contains("len_128_"));
 }
 
 TEST(NumericFeatures, the_number_of_the_words_is_a_bucket)
 {
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("a b c d e", 5), Contains("words_8"));
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("a b", 2), Contains("words_2"));
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("a b c d e", 5), Contains("words_8_"));
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("a b", 2), Contains("words_2_"));
 }
 
 TEST(NumericFeatures, the_special_characters_are_counted)
 {
     // a value of a fuzzing list is mostly of the quotes and the brackets
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("' OR 1=1 --", 3), Contains("specials_4"));
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("' OR 1=1 --", 3), Contains("specials_4_"));
     // an ordinary word of a site is not
     EXPECT_THAT(Waap::NumericFeatures::ofValue("administrator", 1), Not(Contains(HasSubstr("specials_"))));
 }

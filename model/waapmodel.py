@@ -26,7 +26,7 @@ POOLS = ("base_scores", "headers_scores")
 # The numerical features of a value, added by the agent (WaapAssetState.cc): they describe the value itself
 # (its length, the number of its words, the number of its special characters), not the words of the
 # signatures. The model learns their weight from the traffic of the organization.
-NUMERIC_FEATURE = re.compile(r"^(len|words|specials|entropy|run|digits)_\d+$")
+NUMERIC_FEATURE = re.compile(r"^(len|words|specials|entropy|run|digits)_\d+_$")
 
 
 def from_waap(key):

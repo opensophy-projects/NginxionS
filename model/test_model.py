@@ -198,7 +198,7 @@ class NumericFeatureTest(unittest.TestCase):
 
     def test_the_pattern_of_the_features(self):
         from waapmodel import NUMERIC_FEATURE
-        for name in ("len_16", "words_4", "specials_8", "entropy_24", "run_32", "digits_30"):
+        for name in ("len_16_", "words_4_", "specials_8_", "entropy_24_", "run_32_", "digits_30_"):
             self.assertTrue(NUMERIC_FEATURE.match(name), name)
         for name in ("sqli_generic", "probing", "repetition", "length_16"):
             self.assertFalse(NUMERIC_FEATURE.match(name), name)
@@ -216,7 +216,7 @@ class TrainingCycleTest(unittest.TestCase):
         base = Model({}, {"intercept": 0.0, "log_nnz_coef": 1.0})
         data = Data(base)
         indptr, indices, offset, nnz = data.build([
-            (["sqli_generic", "len_16", "words_4", "specials_8"], []),
+            (["sqli_generic", "len_16_", "words_4_", "specials_8_"], []),
             (["sqli_generic", "xss", "cmd"], []),
         ])
         self.assertEqual(len(nnz), 2)
@@ -224,8 +224,8 @@ class TrainingCycleTest(unittest.TestCase):
         self.assertAlmostEqual(nnz[0], math.log(1 + 0 + 1))
         self.assertAlmostEqual(nnz[1], math.log(3 + 0 + 1))
         # the numerical features are columns of their own
-        self.assertIn("len_16", data.index)
-        self.assertIn("specials_8", data.index)
+        self.assertIn("len_16_", data.index)
+        self.assertIn("specials_8_", data.index)
 
     def test_cycle(self):
         self.cycle(linear=False)
