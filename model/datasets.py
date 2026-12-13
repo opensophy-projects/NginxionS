@@ -14,6 +14,10 @@ The split into train and test is by group, never by request: a site (all session
 POST form), a case file. The test part therefore holds sites and payloads the model has never seen: the metric is
 what the model does on new traffic, not how well it remembers.
 
+The registry of the payloads (training/payload-registry) can be added: every payload of it is sent as an attack
+in GET and in POST (--registry). The payloads of a class are a group, so the model is checked on the classes it
+has never seen.
+
   python3 model/datasets.py --legit legitimate.zip --malicious malicious.zip --mgm <dir> --out samples.jsonl
 """
 
@@ -119,6 +123,20 @@ def cases(root):
                    "group": f"case:{path.stem}:{payload_of(sample)}", **sample}
 
 
+def registry_payloads(root):
+    """the registry of the payloads (training/payload-registry): every payload is sent as an attack, in GET and
+    in POST; the class of the attack and the file of the payload are the group"""
+    for path in sorted(Path(root).glob("*/*.txt")):
+        cls = path.parent.name
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            for sample in payload_requests(line):
+                yield {"label": 1, "source": "registry", "category": cls,
+                       "group": f"registry:{cls}:{path.stem}:{hashlib.sha256(line.encode()).hexdigest()[:16]}",
+                       **sample}
+
+
 def norm(item):
     data = item.get("data") or ""
     if not isinstance(data, str):
@@ -134,6 +152,7 @@ def main(argv=None):
                     help="share of the legitimate requests taken (default 0.15, like the --fast mode of the WCP)")
     ap.add_argument("--malicious", help="malicious.zip of the WAF Comparison Project")
     ap.add_argument("--mgm", help="nuclei/payloads of mgm-web-attack-payloads (its false-positives.txt are taken)")
+    ap.add_argument("--registry", help="the registry of the payloads (training/payload-registry)")
     ap.add_argument("--cases", default=str(Path(__file__).parent / "cases"), help="our own cases (model/cases)")
     ap.add_argument("--test-fraction", type=float, default=0.3, help="share of the groups held out for the test")
     ap.add_argument("--out", required=True)
@@ -146,6 +165,8 @@ def main(argv=None):
         sources.append(malicious(args.malicious))
     if args.mgm:
         sources.append(mgm_false_positives(args.mgm))
+    if args.registry and Path(args.registry).is_dir():
+        sources.append(registry_payloads(args.registry))
     if args.cases and Path(args.cases).is_dir():
         sources.append(cases(args.cases))
 

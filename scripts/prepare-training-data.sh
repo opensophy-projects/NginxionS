@@ -46,6 +46,7 @@ step "the labelled set"
 	--legit "$data/legitimate.zip" --legit-fraction "$LEGIT_FRACTION" \
 	--malicious "$data/malicious.zip" \
 	--mgm "$data/mgm" \
+	--registry "${REGISTRY:-$PWD/training/payload-registry}" \
 	--cases model/cases \
 	--out "$WORK/samples.jsonl"
 

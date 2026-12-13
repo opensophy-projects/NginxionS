@@ -68,11 +68,19 @@ jobs:
           rm -rf data/mgm-repo
           python3 model/datasets.py --legit data/legitimate.zip --legit-fraction "$LEGIT_FRACTION" \
             --malicious data/malicious.zip --mgm data/mgm \
+            --registry training/payload-registry \
             --out data/samples.jsonl
           rm data/legitimate.zip
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: env.BUILDKIT_STEP_LOG_MAX_SIZE=-1
+      - name: build nginxions-test-upstream
+        # the site behind the proxy host of the training: whoami on Alpine (scripts/train-model.sh)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/test/upstream
+          load: true
+          tags: local/nginxions-test-upstream:${{ env.VERSION }}
       - name: build nginxions
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
