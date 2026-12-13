@@ -68,12 +68,18 @@ workflow) → `scripts/train-model.sh`:
    - `legitimate.zip` WAF Comparison Project — записанные сеансы 692 реальных сайтов (Amazon, Airbnb, Adobe…),
      7,3 ГБ; по умолчанию берётся 15% запросов (`legit_fraction`);
    - `malicious.zip` — 74 000 атак: XSS, обход путей, выполнение команд, SQLi, Log4Shell, Shellshock, XXE;
-   - ложные срабатывания `mgm-web-attack-payloads` (из исходников в ветке `main`);
+   - ложные срабатывания `mgm-web-attack-payloads` (из его собственного репозитория);
+   - **реестр полезных нагрузок** (`training/payload-registry`, `--registry`): нагрузки пяти публичных
+     репозиториев (PayloadsAllTheThings, InternalAllTheThings, IntruderPayloads, usbrubberducky-payloads,
+     mgm-web-attack-payloads), разложенные по классам атаки, без дублей; каждая уходит как атака в GET и в POST.
+     Сборка реестра — `model/payload-registry.py`, состав — `training/README.md`;
    - свои случаи: `model/cases/*.json` (`{"label": 0|1, "category": "...", "requests": [...]}`) — обходы, которые
-     мы встретили, и легитимный трафик, который блокировался.
+     мы встретили, и легитимный трафик, который блокировался. `model/cases/fuzzing.json` — набор полезных
+     нагрузок nuclei `waf-fuzz` (SQLi, XSS, LFI, UNION, ORDER BY), каждая в GET и в POST.
 
    Деление на обучение и проверку (70/30) — **по сайтам и полезным нагрузкам**, а не по запросам: проверочная часть
    состоит из сайтов и атак, которых модель не видела. Иначе мы измеряли бы, как модель запомнила данные.
+   Свои случаи и нагрузки реестра делятся по полезной нагрузке: GET и POST одной нагрузки — одна группа.
 2. **Стенд**: прод-стек из образов этой ветки, настроенный через API как администратором: сайт `train.local` без
    фильтра эксплойтов nginx, политика `prevent` (без обучения на ходу), источник — заголовок `X-Forwarded-For`.
    CrowdSec не запускается (он забанил бы раннер за атаки набора).
@@ -116,6 +122,10 @@ workflow) → `scripts/train-model.sh`:
 Модель, прошедшая проверку, выпускается руками: `.tgz` из артефакта прикладывается к релизу GitHub с карточкой
 модели и отчётом. Администратор ставит её в **WAF → Агент → Модель**; вернуться к модели образа — удалить модель там же.
 
+Готовые модели лежат в репозитории по поколениям (`training/generations/gen-N/`): сама модель `waap.data` и её
+карточка `model-card.json` (поколение, версия, лицензия, sha256, источник, статистика). Модель 2-го поколения —
+та, что сейчас в образе агента; 3-е поколение обучается в CI и кладётся сюда после проверки.
+
 ## Чего модель не делает
 
 - **Ноль риска недостижим.** Гарантия процесса другая: каждая выпущенная модель не хуже предыдущей на
@@ -137,4 +147,23 @@ curl -sSfLO https://downloads.openappsec.io/waf-comparison-project/malicious.zip
 python3 model/datasets.py --malicious malicious.zip --out samples.jsonl
 # образы с выгрузкой признаков: scripts/build-images.sh (долго: агент из исходников)
 NGINXIONS_REGISTRY=local NGINXIONS_VERSION=dev SAMPLES=samples.jsonl PYTHON=.venv/bin/python scripts/train-model.sh
+```
+
+Данные целиком (наборы WCP, mgm-web-attack-payloads, свои случаи и реестр нагрузок) — одним шагом:
+
+```bash
+PYTHON=.venv/bin/python bash scripts/prepare-training-data.sh
+```
+
+Что модель видит в наборе — без стенда и агента, по их сигнатурам и модели:
+
+```bash
+python3 model/what-agent-sees.py --cases model/cases/fuzzing.json --show   # какие ключевые слова и пары
+python3 model/what-agent-scores.py --cases model/cases/fuzzing.json        # какая оценка и что ниже порога
+```
+
+Собрать реестр нагрузок заново (нужны клоны пяти репозиториев):
+
+```bash
+python3 model/payload-registry.py --sources /path/to/sources --out training/payload-registry --stats
 ```
