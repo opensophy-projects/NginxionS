@@ -201,12 +201,16 @@ class NumericFeatureTest(unittest.TestCase):
         for name in ("sqli_generic", "probing", "repetition", "length_16"):
             self.assertFalse(NUMERIC_FEATURE.match(name), name)
 
-    def test_they_are_counted_apart(self):
+
+@unittest.skipUnless(HAVE_SCIPY, "numpy and scipy are needed (model/requirements.txt)")
+class TrainingCycleTest(unittest.TestCase):
+    """The cycle on synthetic traffic: the stock agent's run, training, the new model's run, the gate."""
+
+    def test_the_numeric_features_are_counted_apart(self):
         """the number of the words is what the agent weighs: a value with three numerical features must not
         look richer than a value with three words of an attack"""
-        import numpy as np
+        import math
         from train import Data
-        from waapmodel import Model
         base = Model({}, {"intercept": 0.0, "log_nnz_coef": 1.0})
         data = Data(base)
         indptr, indices, offset, nnz = data.build([
@@ -215,13 +219,11 @@ class NumericFeatureTest(unittest.TestCase):
         ])
         self.assertEqual(len(nnz), 2)
         # the first value has one word and three numerical features, the second three words
-        self.assertAlmostEqual(nnz[0], np.log(1 + 0 + 1))
-        self.assertAlmostEqual(nnz[1], np.log(3 + 0 + 1))
-
-
-@unittest.skipUnless(HAVE_SCIPY, "numpy and scipy are needed (model/requirements.txt)")
-class TrainingCycleTest(unittest.TestCase):
-    """The cycle on synthetic traffic: the stock agent's run, training, the new model's run, the gate."""
+        self.assertAlmostEqual(nnz[0], math.log(1 + 0 + 1))
+        self.assertAlmostEqual(nnz[1], math.log(3 + 0 + 1))
+        # the numerical features are columns of their own
+        self.assertIn("len_16", data.index)
+        self.assertIn("specials_8", data.index)
 
     def test_cycle(self):
         self.cycle(linear=False)
