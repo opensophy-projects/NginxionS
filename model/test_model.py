@@ -99,6 +99,30 @@ class DatasetsTest(unittest.TestCase):
             (s,) = datasets.cases(d)
             self.assertEqual((s["label"], s["method"], s["data"], s["headers"]), (1, "POST", '{"k": "v"}', {"A": "1"}))
 
+    def test_cases_are_split_by_payload(self):
+        """the GET and the POST of one payload are one group, so the model is checked on the payloads it did
+        not see; before, the group was the file, and every case file fell into the test part"""
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "fuzzing.json").write_text(json.dumps({"label": 1, "category": "fuzzing", "requests": [
+                {"method": "GET", "url": "/?p=a", "headers": {}, "data": ""},
+                {"method": "POST", "url": "/", "headers": {}, "data": "p=a"}]}), "utf-8")
+            samples = list(datasets.cases(d))
+            self.assertEqual(len({s["group"] for s in samples}), 1)
+
+    def test_registry_payloads(self):
+        """the registry of the payloads: every payload is an attack, in GET and in POST, and the class and the
+        file of the payload are the group"""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "SQL Injection")
+            folder.mkdir()
+            (folder / "generic.txt").write_text("' OR 1=1\n", "utf-8")
+            samples = list(datasets.registry_payloads(d))
+            self.assertEqual(len(samples), 2)
+            self.assertEqual({s["method"] for s in samples}, {"GET", "POST"})
+            self.assertTrue(all(s["label"] == 1 for s in samples))
+            self.assertTrue(all(s["category"] == "SQL Injection" for s in samples))
+            self.assertEqual(len({s["group"] for s in samples}), 1)
+
 
 @unittest.skipUnless(HAVE_SCIPY, "numpy and scipy are needed (model/requirements.txt)")
 class TrainingCycleTest(unittest.TestCase):
