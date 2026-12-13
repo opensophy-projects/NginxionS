@@ -645,6 +645,34 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   wait_status_stable "$SQLI" 403 "SQLi is not blocked again in prevent-learn"
   first_after_restart false
   first_after_restart true
+
+  step "WAF: too many answers 404 put the source in a quarantine (the limiting of the errors)"
+  # the practice of the recommended one: 20 answers 404 in 60 s -> the quarantine of the source for 600 s
+  for i in $(seq 1 25); do
+    curl -s -o /dev/null --max-time 10 -H 'Host: test.local' "$HTTP/nonexistent-$i-$$"
+  done
+  # the agent counts the answers of the server and puts the source in the quarantine; the next request is refused
+  for i in $(seq 1 30); do
+    [ "$(status '/?q=hello')" = 403 ] && break
+    [ "$i" = 30 ] && fail "the source was not quarantined after the wave of the answers 404"
+    sleep 2
+  done
+  # the quarantine is of the source: the event of it is in the log of the agent
+  $CURL "$ADMIN/api/nginxions/events?kind=all&limit=50" | grep -q -i "error.limit\|quarantine" \
+    || fail "no event of the quarantine of the source in the events: $($CURL "$ADMIN/api/nginxions/events?kind=all&limit=5")"
+  # the practice without the limiting: the source is not quarantined
+  $CURL -X PUT -H 'Content-Type: application/json' "$ADMIN/api/nginxions/waf/policy/objects" \
+    -d '{"kind": "threat_prevention", "name": "nginxions-recommended", "spec": {"practiceMode": "inherited",
+      "webAttacks": {"overrideMode": "inherited", "minimumConfidence": "high"},
+      "errorLimiting": {"overrideMode": "inactive"}}}' > /dev/null
+  $CURL -X POST "$ADMIN/api/nginxions/waf/policy/apply" > /dev/null
+  sleep 5
+  # the quarantine of the source is for a minute; the groups that follow need the source free
+  for i in $(seq 1 45); do
+    [ "$(status '/?q=hello')" = 200 ] && break
+    [ "$i" = 45 ] && fail "the source stayed in the quarantine: $(status '/?q=hello')"
+    sleep 2
+  done
 else
   fail "the open-appsec agent became unreachable before the WAF scenarios"
 fi

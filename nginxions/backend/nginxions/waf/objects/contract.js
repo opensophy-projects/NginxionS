@@ -75,6 +75,14 @@ const everything = () => {
 					mediumConfidenceEventAction: "prevent",
 					lowConfidenceEventAction: "detect",
 				},
+				// NginxionS: the limiting of the errors of the server (the wave of the answers 404)
+				errorLimiting: {
+					overrideMode: "prevent",
+					interval: 60,
+					events: 20,
+					type: "quarantine",
+					blockingTime: 600,
+				},
 				fileSecurity: {
 					overrideMode: "prevent",
 					minSeverityLevel: "low",

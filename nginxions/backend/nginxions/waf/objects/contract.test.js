@@ -28,6 +28,8 @@ test("contract: the policy with everything has every kind of object and every en
 		"snortSignatures",
 		"schemaValidation",
 		"antiBot",
+		// NginxionS: the limiting of the errors of the server (the wave of the answers 404)
+		"errorLimiting",
 	])
 		assert.equal(all[engine].overrideMode, "prevent", engine);
 });

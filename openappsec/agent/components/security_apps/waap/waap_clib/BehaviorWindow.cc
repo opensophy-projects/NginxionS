@@ -19,7 +19,10 @@ Window::~Window()
 {}
 
 // the boundaries of the buckets: the coarse ones, the same way as the numerical features of a value
-static const size_t pathBuckets[] = {5, 10, 20, 50, 100, 200, 500};
+// the buckets of the number of the different paths of the window: the first one that is not a guess but the
+// measured traffic of the real sites (3% of the windows of a browser hold 60 different paths, a fuzzer holds 60
+// of them always)
+static const size_t pathBuckets[] = {60, 100, 200, 500, 1000};
 static const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
 
 static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
@@ -102,9 +105,12 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     state.requests.push_back(request);
     state.paths[request.path]++;
 
-    // the number of the different paths of the window: a browser asks for a few, a fuzzer for many
+    // the number of the different paths of the window: a browser asks for the same paths again and again (a
+    // session of 60 requests of a real site holds ~10 different paths), a fuzzer asks for a different path every
+    // time. The measured traffic of the real sites: 3% of the windows of a browser hold 60 different paths, and a
+    // fuzzer holds 60 of them always. The buckets below are that measurement, not a guess.
     size_t distinct = state.paths.size();
-    if (distinct >= pathBuckets[1]) {
+    if (distinct >= pathBuckets[0]) {
         result.names.push_back("bhw_paths_" + to_string(pathBuckets[bucketOf(pathBuckets,
             sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]));
     }

@@ -6374,6 +6374,21 @@
 	"nginxions.policy.f.antiBot.injectedUris": {
 		"defaultMessage": "Страницы, где браузер проходит проверку, по одному пути в строке (пусто и пусто ниже — все страницы)"
 	},
+	"nginxions.policy.f.errorLimiting": {
+		"defaultMessage": "Ограничение ошибок сервера (волна 404 — признак перебора)"
+	},
+	"nginxions.policy.f.errorLimiting.overrideMode": {
+		"defaultMessage": "Режим (блокировка — источник в карантине; обнаружение — только пишется в журнал)"
+	},
+	"nginxions.policy.f.errorLimiting.interval": {
+		"defaultMessage": "Длина окна в секундах"
+	},
+	"nginxions.policy.f.errorLimiting.events": {
+		"defaultMessage": "Сколько ответов 404/400/403 в окне ставят источник в карантин"
+	},
+	"nginxions.policy.f.errorLimiting.blockingTime": {
+		"defaultMessage": "Сколько секунд источник в карантине"
+	},
 	"nginxions.policy.f.antiBot.overrideMode": {
 		"defaultMessage": "Режим (блокировка — проверка и отказы; обнаружение — отказы только пишутся в журнал)"
 	},

@@ -6374,6 +6374,21 @@
 	"nginxions.policy.f.antiBot.injectedUris": {
 		"defaultMessage": "Pages a browser gets the check on, one path per line (empty, with no paths below: every page)"
 	},
+	"nginxions.policy.f.errorLimiting": {
+		"defaultMessage": "Limiting of the errors of the server (a wave of 404 means a scan)"
+	},
+	"nginxions.policy.f.errorLimiting.overrideMode": {
+		"defaultMessage": "Mode (block: the source is quarantined; detect: only written to the log)"
+	},
+	"nginxions.policy.f.errorLimiting.interval": {
+		"defaultMessage": "The length of the window in seconds"
+	},
+	"nginxions.policy.f.errorLimiting.events": {
+		"defaultMessage": "How many answers 404/400/403 in the window put the source in a quarantine"
+	},
+	"nginxions.policy.f.errorLimiting.blockingTime": {
+		"defaultMessage": "How many seconds the source is in the quarantine"
+	},
 	"nginxions.policy.f.antiBot.overrideMode": {
 		"defaultMessage": "Mode (prevent: the challenge and refusals; detect: refusals are only logged)"
 	},

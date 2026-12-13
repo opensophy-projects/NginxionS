@@ -38,12 +38,24 @@ TEST(BehaviorWindow, a_fuzzer_is_seen)
 {
     Waap::Behavior::Window window(60, 128);
     Waap::Behavior::Indicators ind;
-    for (uint64_t i = 0; i < 30; i++) {
-        ind = window.check("client-2", req(1000 + i, "/admin/" + to_string(i), 404));
+    for (uint64_t i = 0; i < 60; i++) {
+        ind = window.record("client-2", req(1000 + i, "/admin/" + to_string(i), 404));
     }
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_paths_")));
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_notfound_")));
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_nostatic")));
+}
+
+TEST(BehaviorWindow, the_indicators_are_read_without_changing_the_window)
+{
+    Waap::Behavior::Window window(60, 128);
+    for (uint64_t i = 0; i < 60; i++) {
+        window.record("client-6", req(1000 + i, "/admin/" + to_string(i), 404));
+    }
+    const vector<string> before = window.indicatorsOf("client-6");
+    EXPECT_THAT(before, Contains(HasSubstr("bhw_paths_")));
+    // reading them again changes nothing
+    EXPECT_EQ(window.indicatorsOf("client-6"), before);
 }
 
 TEST(BehaviorWindow, the_clients_are_kept_apart)
