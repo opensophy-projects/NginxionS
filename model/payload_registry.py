@@ -175,6 +175,29 @@ def mgm_false_positives(mgm_root):
     return out
 
 
+def is_text_file(path):
+    """the file holds text, not a binary: the collections of the scanners are zip archives with the extension
+    of a text file, and their bytes read as a text are the noise of the registry"""
+    try:
+        with path.open("rb") as f:
+            chunk = f.read(4096)
+    except OSError:
+        return False
+    if not chunk:
+        return False
+    if chunk[:4] in (b"PK\x03\x04", b"\x7fELF") or chunk[:2] == b"\x1f\x8b":
+        return False
+    # a text file has no null bytes
+    if b"\x00" in chunk:
+        return False
+    # the share of the non-printable characters must be low
+    text = chunk.decode("utf-8", errors="replace")
+    if not text:
+        return False
+    printable = sum(1 for c in text if c.isprintable() or c in "\r\n\t")
+    return printable / len(text) > 0.95
+
+
 def iter_text_files(root):
     """the files of the sources with their payloads: (the repository, the path, the class of the attack)"""
     for repo_dir in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -185,6 +208,13 @@ def iter_text_files(root):
                 continue
             parts = path.relative_to(repo_dir).parts
             if any(p.lower() in SKIP_DIRS for p in parts):
+                continue
+            if not is_text_file(path):
+                # a collection of the scanners in a zip archive: its bytes are not payloads
+                continue
+            if WORDLIST_NAMES.search(path.name):
+                # the word lists (the paths, the passwords, the names): they are not attacks, and a model that
+                # learns them blocks the ordinary traffic of the sites
                 continue
             cls = guess_class(path.as_posix()) or guess_class(path.parent.name) or "Fuzzing"
             yield repo_dir.name, path, cls
