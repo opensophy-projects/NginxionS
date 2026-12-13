@@ -10,7 +10,7 @@ using namespace std;
 namespace Waap {
 namespace NumericFeatures {
 
-// The buckets of the features: the coarse ones on purpose. The model learns the weight of each bucket from
+// The buckets of the features: the coarse ones on purpose. The model learns the weight of every bucket from
 // the traffic of the organization, and the buckets are few, so the model does not run out of the training part.
 static const size_t lenBuckets[] = {4, 8, 16, 32, 64, 128, 256, 512, 1024};
 static const size_t wordBuckets[] = {1, 2, 4, 8, 16, 32, 64};
@@ -29,17 +29,29 @@ static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
     return i;
 }
 
-vector<string> ofValue(const string &value, unsigned int wordsCount)
+static size_t countOf(const size_t *buckets, size_t count, size_t value)
 {
-    vector<string> features;
+    return buckets[bucketOf(buckets, count, value)];
+}
 
-    // the length of the value: a value of the "or 1=1" kind is short, but a value of the
-    // "and 1=0 UNION ALL SELECT ..." kind is not, and the length alone does not tell them apart
-    features.push_back("len_" + to_string(lenBuckets[bucketOf(lenBuckets, sizeof(lenBuckets) / sizeof(lenBuckets[0]), value.size())]));
+static size_t shareOf(size_t part, size_t whole)
+{
+    return whole == 0 ? 0 : part * 100 / whole;
+}
+
+std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCount)
+{
+    std::vector<std::string> features;
+
+    // the length of the value (a value of the "or 1=1" kind is short, but a value of the
+    // "and 1=0 UNION ALL SELECT ..." kind is not, and the length alone does not tell them apart)
+    features.push_back("len_" + to_string(countOf(lenBuckets,
+        sizeof(lenBuckets) / sizeof(lenBuckets[0]), value.size())));
 
     // the number of the words: a value of the normal traffic has many words, a payload of a list is one
     if (wordsCount > 0) {
-        features.push_back("words_" + to_string(wordBuckets[bucketOf(wordBuckets, sizeof(wordBuckets) / sizeof(wordBuckets[0]), wordsCount)]));
+        features.push_back("words_" + to_string(countOf(wordBuckets,
+            sizeof(wordBuckets) / sizeof(wordBuckets[0]), wordsCount)));
     }
 
     // the share of the special characters: the payloads of the lists are full of them
@@ -50,12 +62,12 @@ vector<string> ofValue(const string &value, unsigned int wordsCount)
         }
     }
     if (!value.empty()) {
-        size_t share = specials * 100 / value.size();
-        features.push_back("specials_" + to_string(specialBuckets[bucketOf(specialBuckets, sizeof(specialBuckets) / sizeof(specialBuckets[0]), share)]));
+        features.push_back("specials_" + to_string(countOf(specialBuckets,
+            sizeof(specialBuckets) / sizeof(specialBuckets[0]), shareOf(specials, value.size()))));
     }
 
-    // the entropy of the value: the payloads of the lists are random, the normal traffic is not. The buckets are
-    // the quarter of a bit per character.
+    // the entropy of the value: the payloads of the lists are random, the normal traffic is not. The buckets
+    // are the quarters of a bit per character
     if (!value.empty()) {
         map<unsigned char, size_t> counts;
         for (unsigned char c : value) {
@@ -67,7 +79,8 @@ vector<string> ofValue(const string &value, unsigned int wordsCount)
             entropy -= p * log2(p);
         }
         size_t quarter = static_cast<size_t>(entropy * 4);
-        features.push_back("entropy_" + to_string(entropyBuckets[bucketOf(entropyBuckets, sizeof(entropyBuckets) / sizeof(entropyBuckets[0]), quarter)]));
+        features.push_back("entropy_" + to_string(countOf(entropyBuckets,
+            sizeof(entropyBuckets) / sizeof(entropyBuckets[0]), quarter)));
     }
 
     // the longest run of the same character: the payloads of the overflows and of the lists of the repeated
@@ -87,7 +100,8 @@ vector<string> ofValue(const string &value, unsigned int wordsCount)
         }
     }
     if (longest >= 4) {
-        features.push_back("run_" + to_string(runBuckets[bucketOf(runBuckets, sizeof(runBuckets) / sizeof(runBuckets[0]), longest)]));
+        features.push_back("run_" + to_string(countOf(runBuckets,
+            sizeof(runBuckets) / sizeof(runBuckets[0]), longest)));
     }
 
     // the digits: the payloads of the SQL injections are full of them ("or 1=1", "1=0 UNION")
@@ -98,8 +112,8 @@ vector<string> ofValue(const string &value, unsigned int wordsCount)
         }
     }
     if (!value.empty()) {
-        size_t share = digits * 100 / value.size();
-        features.push_back("digits_" + to_string(digitBuckets[bucketOf(digitBuckets, sizeof(digitBuckets) / sizeof(digitBuckets[0]), share)]));
+        features.push_back("digits_" + to_string(countOf(digitBuckets,
+            sizeof(digitBuckets) / sizeof(digitBuckets[0]), shareOf(digits, value.size()))));
     }
 
     return features;
