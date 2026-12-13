@@ -53,7 +53,7 @@ docker image inspect opensophy/nginxions:develop --format '{{.Created}}'
 
 ```bash
 git clone https://github.com/opensophy-projects/NginxionS nginxions && cd nginxions
-git checkout claude/practical-ptolemy-ulj2e4      # или любая другая ветка
+git checkout work
 
 scripts/build-images.sh                            # nginxions и nginxions-openappsec, тег local/<имя>:dev
 NGINXIONS_REGISTRY=local NGINXIONS_VERSION=dev docker compose -f deploy/compose.yaml up -d
