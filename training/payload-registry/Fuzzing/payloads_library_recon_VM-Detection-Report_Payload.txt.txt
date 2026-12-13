@@ -1,1 +1,0 @@
-DEFINE #SCRIPTURL https://yourserver.com/rawfile/VM-Detection-Report.ps1

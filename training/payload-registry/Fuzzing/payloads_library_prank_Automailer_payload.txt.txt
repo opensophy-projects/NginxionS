@@ -1,9 +1,0 @@
-SHIFT WINDOWS S
-STRING outlook.exe /c ipm.note /m ratcode404@notarealmail.com?v=1&cc=ratcode405@notarealmail.com
-STRING Subject goes here.
-STRING Hello Ratcode!
-STRING I like to leave my device unlocked and would want to invite you to some free dinner tonight.
-STRING xoxo
-SHIFT INSERT
-ALT S
-STRING https://www.youtube.com/watch?v=zL19uMsnpSU

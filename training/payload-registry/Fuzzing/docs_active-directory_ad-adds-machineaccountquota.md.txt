@@ -1,5 +1,0 @@
-nxc ldap <ip> -u user -p pass -M maq
-$user = "DOMAIN\username"
-$userSID = (Get-ADUser -Identity $user).SID
-$computerCount = (Get-ADComputer -Filter { msDS-CreatorSID -eq $userSID }).Count
-$computerCount

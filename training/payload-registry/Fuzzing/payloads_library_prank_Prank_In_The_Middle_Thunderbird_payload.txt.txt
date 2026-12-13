@@ -1,2 +1,0 @@
-STRING thunderbird
-if (Test-Path $newPath) {

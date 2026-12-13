@@ -1,2 +1,0 @@
-DEFINE #WEBHOOK example
-DELAY 850

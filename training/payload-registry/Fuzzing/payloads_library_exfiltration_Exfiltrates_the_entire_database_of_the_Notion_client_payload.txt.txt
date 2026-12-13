@@ -1,2 +1,0 @@
-DEFINE #DROPBOX_ACCESS_TOKEN example
-STRING PowerShell

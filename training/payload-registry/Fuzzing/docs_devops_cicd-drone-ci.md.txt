@@ -1,4 +1,0 @@
-- name: do-something
-image: some-image:3.9
-commands:
-- {Payload}

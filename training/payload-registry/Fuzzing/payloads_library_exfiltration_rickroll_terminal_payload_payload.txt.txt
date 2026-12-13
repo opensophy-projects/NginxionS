@@ -1,4 +1,0 @@
-DELAY 10
-STRING open 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
-STRING osascript -e 'set volume 7' && terminalCommand && killall Terminal
-STRING f

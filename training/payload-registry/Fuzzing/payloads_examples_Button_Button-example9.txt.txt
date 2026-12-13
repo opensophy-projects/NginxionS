@@ -1,4 +1,0 @@
-STRING The button is disabled for the next
-DELAY 5000
-STRING The button is enabled for the next
-STRING Pressing the button will execute

@@ -1,3 +1,0 @@
-DEFINE #DISCORD_WEBHOOK example.com
-If you prefer to use the storage offered by USB Rubber Ducky, set the boolean variable #USB_RUBBER_DUCKY_STORAGE to TRUE, otherwise set it to FALSE and the alternative mode will be automatically selected, so via Discord Webhook.
-DEFINE #USB_RUBBER_DUCKY_STORAGE TRUE

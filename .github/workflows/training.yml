@@ -13,7 +13,7 @@ on:
     inputs:
       legit_fraction:
         description: Share of the legitimate requests of the WAF Comparison Project (1 = all, about 6 h)
-        default: "0.15"
+        default: "1.0"
       l2:
         description: L2 regularization of the logistic regression
         default: "1.0"
@@ -26,7 +26,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  LEGIT_FRACTION: ${{ inputs.legit_fraction || '0.15' }}
+  # the traffic of the real sites is what teaches the model the normal, so it is taken whole; the run is
+  # long (the requests go through the real agent one by one), but the quality of the model depends on it
+  LEGIT_FRACTION: ${{ inputs.legit_fraction || '1.0' }}
   L2: ${{ inputs.l2 || '1.0' }}
   WCP_DATA: https://downloads.openappsec.io/waf-comparison-project
 
@@ -60,15 +62,20 @@ jobs:
           for f in legitimate malicious; do
             curl -sSfL --retry 5 --retry-all-errors -o "data/$f.zip" "$WCP_DATA/$f.zip"
           done
-          # the false positives of mgm-web-attack-payloads from its own repository (the copy of it that used to
-          # live in the branch main of this repository was removed with the other reference sources)
-          git clone --quiet --depth 1 https://github.com/openappsec/mgm-web-attack-payloads.git data/mgm-repo
-          mkdir -p data/mgm
-          cp -r data/mgm-repo/nuclei/payloads/. data/mgm/
-          rm -rf data/mgm-repo
+          # the sources of the payloads: five public repositories (the registry of the payloads)
+          for repo in swisskyrepo/PayloadsAllTheThings swisskyrepo/InternalAllTheThings \
+                      1N3/IntruderPayloads hak5/usbrubberducky-payloads \
+                      openappsec/mgm-web-attack-payloads; do
+            name="${repo##*/}"
+            git clone --quiet --depth 1 "https://github.com/$repo.git" "data/$name"
+          done
+          # the registry of the payloads: unique, without the noise of the lists of the scanners and without
+          # the payloads that are known to be harmless (the false positives of mgm)
+          python3 model/payload_registry.py --root data --mgm data/mgm-web-attack-payloads \
+            --out data/payloads.jsonl
           python3 model/datasets.py --legit data/legitimate.zip --legit-fraction "$LEGIT_FRACTION" \
-            --malicious data/malicious.zip --mgm data/mgm \
-            --registry training/payload-registry \
+            --malicious data/malicious.zip --mgm data/mgm-web-attack-payloads/nuclei/payloads \
+            --payloads data/payloads.jsonl \
             --out data/samples.jsonl
           rm data/legitimate.zip
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

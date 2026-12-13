@@ -1,9 +1,0 @@
-DEFINE #FPS 60
-DEFINE #TOP 0
-DEFINE #LEFT 0
-DEFINE #HEIGHT 1
-DEFINE #WIDTH 1
-DEFINE #FILE $env:USERPROFILE\test.jpg
-shift left 1 by n (7to0) see if this bit is set in the byte
-if true set the background to white else to black
-if($b-band(1-shl$_))

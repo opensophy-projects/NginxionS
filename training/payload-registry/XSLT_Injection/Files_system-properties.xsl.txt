@@ -1,3 +1,0 @@
-Version: <xsl:value-of select="system-property('xsl:version')" /> <br />
-Vendor: <xsl:value-of select="system-property('xsl:vendor')" /> <br />
-Vendor URL: <xsl:value-of select="system-property('xsl:vendor-url')" />

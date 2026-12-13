@@ -1,1 +1,0 @@
-DEFINE #PYTHON-SCRIPT-LINK https://www.example.com/connection.py

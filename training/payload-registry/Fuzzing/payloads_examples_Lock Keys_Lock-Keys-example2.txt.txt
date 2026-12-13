@@ -1,4 +1,0 @@
-IF ($A == 1) THEN
-ELSE IF ($A == 2) THEN
-ELSE IF ($A == 3) THEN
-DELAY 50

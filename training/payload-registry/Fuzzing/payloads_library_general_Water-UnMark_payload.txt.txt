@@ -1,4 +1,0 @@
-STRING powershell Start-Process powershell -verb runAs
-ALT Y
-STRING Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\svsvc" -Name Start -Value 4 -Force
-STRING Restart-Computer -Force

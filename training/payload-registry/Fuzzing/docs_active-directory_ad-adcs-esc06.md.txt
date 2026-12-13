@@ -1,2 +1,0 @@
-Certify.exe cas
-.\Certify.exe request /ca:dc.domain.local\domain-DC-CA /template:User /altname:DomAdmin

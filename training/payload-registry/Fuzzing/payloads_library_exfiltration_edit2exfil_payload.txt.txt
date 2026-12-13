@@ -1,3 +1,0 @@
-DEFINE #WEBHOOK_URL https://discord.com/api/webhooks/PLACE/WEBHOOK/HERE
-if net_check; then
-if file_check; then

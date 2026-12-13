@@ -1,8 +1,0 @@
-DEFINE #FileSystemLabel example
-DEFINE #SizeOfOtherFilesInFind example
-DELAY 1300
-STRING
-if [ -e "$HOME/.ssh/id_rsa" ];
-if [ "$DONE" != "1" ];
-if [ -n "$SEARCH_PATH" ];
-else cp "$f" "$DEST_PATH";

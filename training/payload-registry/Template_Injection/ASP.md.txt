@@ -1,2 +1,0 @@
-[Official website](https://docs.microsoft.com/en-us/aspnet/web-pages/overview/getting-started/introducing-razor-syntax-c)
-  // C# code

@@ -1,2 +1,0 @@
-STRING apps and features
-STRING league of legends

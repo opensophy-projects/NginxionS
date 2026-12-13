@@ -1,3 +1,0 @@
-DEFINE WEBHOOK example.com
-STRING WEBHOOK
-STRING ';irm PAYLOAD | iex

@@ -1,1 +1,0 @@
-fill 'url(http://IP_ATTAQUANT/)'

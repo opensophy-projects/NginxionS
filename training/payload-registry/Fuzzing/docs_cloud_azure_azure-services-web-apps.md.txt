@@ -1,9 +1,0 @@
-az webapp list
-$ARMToken = Get-ARMTokenWithRefreshToken `
--RefreshToken "0.ARwA6WgJJ9X2qk..." `
--TenantID "contoso.onmicrosoft.com"
-Invoke-AzureRMWebAppShellCommand `
--KuduURI "https://<webapp>.scm.azurewebsites.net/api/command" `
--Token $ARMToken `
--Command "whoami"
-az webapp create-remote-connection --subscription <SUBSCRIPTION-ID> --resource-group <RG-NAME> -n <APP-SERVICE-NAME>

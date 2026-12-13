@@ -1,5 +1,0 @@
-jobs:
-build:
-docker:
-- image: cimg/base:2022.05
-- run: echo "Say hello to YAML!"

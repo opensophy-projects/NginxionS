@@ -1,5 +1,0 @@
-STRING $key=[Math]::Ceiling(100/2);$obj=New-Object -ComObject WScript.Shell;for($i=0;$i -lt $key;$i++){$obj.SendKeys([char] 175)}
-STRING $sp=New-Object -ComObject SAPI.SpVoice
-STRING $sp.Speak("you have been quacked.")
-STRING start firefox https://loginportal.funnyjunk.com/pictures/Mytril+urorubragg+taboo+quacked_d7d9b1_6228073.jpg
-STRING start firefox https://www.youtube.com/watch?v=CRkzItBabzs

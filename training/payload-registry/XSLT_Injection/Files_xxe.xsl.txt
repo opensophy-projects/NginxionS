@@ -1,3 +1,0 @@
-<!DOCTYPE dtd_sample[<!ENTITY ext_file SYSTEM "C:\secretfruit.txt">]>
-    Fruits &ext_file;:
-    <!-- Loop for each fruit -->

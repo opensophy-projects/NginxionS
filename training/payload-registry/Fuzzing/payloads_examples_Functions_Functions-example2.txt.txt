@@ -1,5 +1,0 @@
-STRING !
-STRING Press the button within the next 5 seconds.
-IF ($_BUTTON_PUSH_RECEIVED == TRUE) THEN
-ELSE IF ($_BUTTON_PUSH_RECEIVED == FALSE) THEN
-IF (TEST_BUTTON() == TRUE) THEN

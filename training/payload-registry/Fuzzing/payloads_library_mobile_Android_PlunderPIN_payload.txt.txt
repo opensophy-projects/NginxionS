@@ -1,1 +1,0 @@
-DEFINE #Apache_URL http://shorturl.at/Place-URL-Here

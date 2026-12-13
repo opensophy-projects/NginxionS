@@ -1,4 +1,0 @@
-DEFINE #EXTENSION_NAME example
-DEFINE #ARCHIVE_LINK https://example.com/path/to/archive.zip
-if (Test-Path -Path $extensionsPath -PathType Container) {
-if (Test-Path -Path $downloadPath) {

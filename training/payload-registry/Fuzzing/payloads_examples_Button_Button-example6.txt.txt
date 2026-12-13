@@ -1,3 +1,0 @@
-STRING Press the button twice to see
-STRING how nested button definitions work!
-ENTER

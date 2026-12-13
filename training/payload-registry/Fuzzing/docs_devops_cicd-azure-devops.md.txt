@@ -1,7 +1,0 @@
-trigger:
-branches:
-include:
-- master
-- refs/tags/*
-pr:
-nord-stream.py devops ... --build-yaml test.yml --build-type ssh

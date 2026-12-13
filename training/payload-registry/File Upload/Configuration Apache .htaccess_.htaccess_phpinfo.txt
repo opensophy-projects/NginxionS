@@ -1,3 +1,0 @@
-# <?php phpinfo(); ?>
-SetHandler server-status
-SetHandler server-info

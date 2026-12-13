@@ -123,11 +123,17 @@ def cases(root):
                    "group": f"case:{path.stem}:{payload_of(sample)}", **sample}
 
 
-def registry_payloads(root):
+def registry_payloads(root, train_cap=0):
     """the registry of the payloads (training/payload-registry): every payload is sent as an attack, in GET and
     in POST; the class of the attack and the file of the payload are the group. The dictionaries (the words to
     try: the paths, the passwords) are not in the registry of the attacks: they are in its own folder, and a
-    model must not learn that an ordinary path of a site is an attack"""
+    model must not learn that an ordinary path of a site is an attack.
+
+    The registry is much bigger than the other sets of attacks, and the model learns better when the classes
+    are near to each other: train_cap limits how many payloads of the registry go into the training part (the
+    rest goes into the check part, where they measure the recall on the attacks the model did not see).
+    """
+    out = []
     for path in sorted(Path(root).glob("*/*.txt")):
         if path.parent.name == "dictionaries":
             # the words to try are not attacks (see the docstring)
@@ -137,9 +143,30 @@ def registry_payloads(root):
             if not line.strip():
                 continue
             for sample in payload_requests(line):
-                yield {"label": 1, "source": "registry", "category": cls,
-                       "group": f"registry:{cls}:{path.stem}:{hashlib.sha256(line.encode()).hexdigest()[:16]}",
-                       **sample}
+                out.append({"label": 1, "source": "registry", "category": cls,
+                            "group": f"registry:{cls}:{path.stem}:{hashlib.sha256(line.encode()).hexdigest()[:16]}",
+                            **sample})
+    if train_cap and len(out) > train_cap:
+        # every class keeps its share: the cap is on the whole registry, not on one class
+        by_class = {}
+        for sample in out:
+            by_class.setdefault(sample["category"], []).append(sample)
+        keep = []
+        for cls in sorted(by_class):
+            items = by_class[cls]
+            share = max(1, round(train_cap * len(items) / len(out)))
+            keep.extend(items[:share])
+        out = keep
+    return out
+
+def payloads(path):
+    """the registry of the payloads (model/payload_registry.py): unique attack payloads, in their GET and POST
+    form; the group is the payload itself, so the two forms stay together"""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = json.loads(line)
+            yield {"label": int(s["label"]), "source": s["source"], "category": s["category"],
+                   "group": s["group"], **norm(s)}
 
 
 def norm(item):
@@ -153,11 +180,15 @@ def norm(item):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--legit", help="legitimate.zip of the WAF Comparison Project")
-    ap.add_argument("--legit-fraction", type=float, default=0.15,
-                    help="share of the legitimate requests taken (default 0.15, like the --fast mode of the WCP)")
+    ap.add_argument("--legit-fraction", type=float, default=1.0,
+                    help="share of the legitimate requests taken (default 1: all of them, the traffic of the "
+                         "real sites is the base of the model and it is not cheap to send it through the agent)")
     ap.add_argument("--malicious", help="malicious.zip of the WAF Comparison Project")
     ap.add_argument("--mgm", help="nuclei/payloads of mgm-web-attack-payloads (its false-positives.txt are taken)")
-    ap.add_argument("--registry", help="the registry of the payloads (training/payload-registry)")
+    ap.add_argument("--payloads", help="the registry of the payloads (model/payload_registry.py, label 1)")
+    ap.add_argument("--registry", help="the registry of the payloads as a tree of files (training/payload-registry)")
+    ap.add_argument("--registry-cap", type=int, default=0,
+                    help="how many requests of the registry go into the training part (0: all of them)")
     ap.add_argument("--cases", default=str(Path(__file__).parent / "cases"), help="our own cases (model/cases)")
     ap.add_argument("--test-fraction", type=float, default=0.3, help="share of the groups held out for the test")
     ap.add_argument("--out", required=True)
@@ -170,8 +201,10 @@ def main(argv=None):
         sources.append(malicious(args.malicious))
     if args.mgm:
         sources.append(mgm_false_positives(args.mgm))
+    if args.payloads and Path(args.payloads).is_file():
+        sources.append(payloads(args.payloads))
     if args.registry and Path(args.registry).is_dir():
-        sources.append(registry_payloads(args.registry))
+        sources.append(registry_payloads(args.registry, args.registry_cap))
     if args.cases and Path(args.cases).is_dir():
         sources.append(cases(args.cases))
 

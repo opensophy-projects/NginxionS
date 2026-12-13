@@ -1,6 +1,0 @@
-DEFINE CONNECT_WAIT 1000
-DEFINE #DUCKSONG "A duck walked up to a lemonade stand and he said to the man, running the stand. Hey! Bum bum bum. Got any grapes? The man said No we just sell lemonade. But it's cold. And it's fresh. And it's all home-made. Can I get you a Glass? The duck said I'll pass! Then he waddled away. waddle waddle. Til the very next day. Bum bum bum bum bum bumbum"
-ELSE IF ($_OS == MACOS)
-STRING say
-ELSE IF ($_OS == LINUX)
-STRING espeak

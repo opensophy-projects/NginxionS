@@ -1,4 +1,0 @@
-if [ -e "~/.ssh/id_rsa" ]; then
-if [ "$DONE" != "1" ]; then
-if [ -n "SEARCH_PATH" ]; then
-if [[ "$f" == *.crt ]]; then

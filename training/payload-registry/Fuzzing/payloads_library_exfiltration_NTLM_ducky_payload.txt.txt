@@ -1,3 +1,0 @@
-DEFINE #driveLabel DUCKY
-DEFINE #numBlinks 9
-IF ($_CAPSLOCK_ON == TRUE)

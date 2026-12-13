@@ -1,1 +1,0 @@
-DEFINE #SCRIPT_URL Example.com

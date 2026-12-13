@@ -124,6 +124,73 @@ class DatasetsTest(unittest.TestCase):
             self.assertEqual(len({s["group"] for s in samples}), 1)
 
 
+class CalibrationTest(unittest.TestCase):
+    """the calibration of the threshold: the cut of the score that keeps TNR above the floor, and the choice
+    of the cut that spends the budget of the false blocks on the detection"""
+
+    def test_tnr_floor_and_ties_use_all_requests(self):
+        from sweep import operating_point
+        rows = [(0, score) for score in range(100)] + [(1, 99), (1, 100), (1, -math.inf)]
+        point = operating_point(rows, 0.99)
+        self.assertEqual((point["cut"], point["tn"], point["fp"], point["fn"]), (99, 99, 1, 1))
+        self.assertAlmostEqual(point["accuracy"], 101 / 103)
+        self.assertFalse(point["meets_targets"])
+        tied = operating_point([(0, 6)] * 100 + [(1, 6)], 0.99)
+        self.assertEqual((tied["tp"], tied["fp"]), (0, 0))
+
+    def test_best_utility_spends_false_blocks_on_detection(self):
+        from sweep import best_utility
+        # 95 legitimate at 10 and 5 at 65; 60 attacks at 60 and 40 at 90. Dropping the cut to 60 blocks
+        # all 100 attacks but also the 5 legitimate at 65; keeping it at 90 blocks 40 attacks, no legitimate.
+        rows = [(0, 10)] * 95 + [(0, 65)] * 5 + [(1, 60)] * 60 + [(1, 90)] * 40
+        greedy = best_utility(rows, 0.90, 0.0)
+        self.assertEqual((greedy["cut"], greedy["tp"], greedy["fp"]), (60, 100, 5))
+        careful = best_utility(rows, 0.90, 100.0)
+        self.assertEqual((careful["cut"], careful["tp"], careful["fp"]), (90, 40, 0))
+        floor = best_utility(rows, 0.99, 0.0)
+        self.assertGreaterEqual(floor["tnr"], 0.99)
+        self.assertEqual((floor["tp"], floor["fp"]), (40, 0))
+
+
+class RequestWeightsTest(unittest.TestCase):
+    def test_balance_only_observed_requests(self):
+        from sweep import request_weights
+        # 2 observed attacks, one invisible attack, and two legitimate requests with 1 and 3 feature rows.
+        labels = [1, 1, 0, 0, 0, 0]
+        row_counts = [1, 1, 1, 3, 3, 3]
+        weights = request_weights(labels, row_counts, 2, 2)
+        self.assertEqual(weights, [1.0, 1.0, 1.0, 1 / 3, 1 / 3, 1 / 3])
+        self.assertEqual(sum(weights[:2]), sum(weights[2:]))
+
+
+class PayloadRegistryTest(unittest.TestCase):
+    """the registry of the payloads: the noise of the lists of the scanners is dropped, the attacks stay"""
+
+    def test_attacks_stay(self):
+        from payload_registry import normalize, usable_payload
+        for payload in ("UNION/**/SELECT 1", "' or 1=1 --", "<script>alert(1)>", "../../../etc/passwd",
+                        "' AND 1=1 OR 2=2", "${jndi:ldap://x}", "eval($_POST[x])", "..;/admin"):
+            self.assertTrue(usable_payload(normalize(payload)), payload)
+
+    def test_noise_is_dropped(self):
+        from payload_registry import normalize, usable_payload, is_comment_or_noise
+        for noise in ("'", '"', "#", ";", "--", "/*", "a", "1", "()", "=="):
+            self.assertFalse(usable_payload(normalize(noise)), noise)
+        self.assertTrue(is_comment_or_noise("# a comment"))
+        self.assertTrue(is_comment_or_noise("ACTIVE - SQL Injection"))
+
+    def test_traversal_of_a_path_stays(self):
+        """the traversal of a path holds neither a letter nor a digit, but it is an attack"""
+        from payload_registry import normalize, usable_payload
+        for payload in ("../../../../", "/../", "..\\..\\..\\"):
+            self.assertTrue(usable_payload(normalize(payload)), payload)
+
+    def test_examples_of_credentials_are_dropped(self):
+        from payload_registry import normalize, usable_payload
+        self.assertFalse(usable_payload(normalize("ASIAQNZGKIQY56JQ7WML")))
+        self.assertFalse(usable_payload(normalize("AKIAIOSFODNN7EXAMPLE")))
+
+
 @unittest.skipUnless(HAVE_SCIPY, "numpy and scipy are needed (model/requirements.txt)")
 class TrainingCycleTest(unittest.TestCase):
     """The cycle on synthetic traffic: the stock agent's run, training, the new model's run, the gate."""

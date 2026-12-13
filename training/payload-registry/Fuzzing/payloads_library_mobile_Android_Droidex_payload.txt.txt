@@ -1,2 +1,0 @@
-DEFINE #IPA x.x.x.x:8000/upload
-STRING google search

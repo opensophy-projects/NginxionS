@@ -1,2 +1,0 @@
-DEFINE #TOKEN your-bot-token-here
-DEFINE #CHANNEL your-channel-id-here

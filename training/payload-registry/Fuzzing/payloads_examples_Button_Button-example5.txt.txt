@@ -1,1 +1,0 @@
-STRING Press the button at any point to blink the LED red

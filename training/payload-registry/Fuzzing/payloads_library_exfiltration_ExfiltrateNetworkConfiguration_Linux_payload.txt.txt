@@ -1,5 +1,0 @@
-STRING ZIP_PATH="/home/$USER_NAME/Documents/$ZIP_NAME"
-STRING TMP_FOLDER_PATH=$(mktemp -d -p "/home/$USER_NAME/Documents" prefix-XXXXXXXXXX)
-STRING nmcli > "$TMP_FOLDER_PATH/nmcli.txt"
-STRING nmcli connection show > "$TMP_FOLDER_PATH/nmcli_connection.txt"
-STRING nmcli device show > "$TMP_FOLDER_PATH/nmcli_device.txt"

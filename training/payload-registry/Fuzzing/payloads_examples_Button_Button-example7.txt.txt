@@ -1,2 +1,0 @@
-STRING This will never execute
-STRING The button is disabled

@@ -1,4 +1,0 @@
-DEFINE #WHAT_EXE_DO_YOU_WANT_TO_USE procdump64a
-DEFINE #PATH_TO_EXE \ProcDump\Procdump\
-DEFINE #DUCKY_DRIVE_LABEL DUCKY
-if ( $i -like '*PID*'){

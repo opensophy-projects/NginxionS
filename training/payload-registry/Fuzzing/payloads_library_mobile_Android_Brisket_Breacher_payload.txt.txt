@@ -1,1 +1,0 @@
-DEFINE #BeEF_URL https://BeEF_C2_URL

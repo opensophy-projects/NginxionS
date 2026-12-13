@@ -1,5 +1,0 @@
-STRING terminal.app
-STRING cd ~
-STRING brew install automake cmatrix
-DELAY 20000
-STRING cmatrix
