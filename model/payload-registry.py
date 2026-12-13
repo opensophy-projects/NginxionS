@@ -74,6 +74,12 @@ CLASSES = [
 SKIP_LINE = re.compile(r"^\s*(#|//|REM\s|REM$|/\*|\*|\"\"\"|''')?\s*$")
 # the lines of a document of a repository: the markup of markdown and the headings are not payloads
 SKIP_MD = re.compile(r"^\s*(#{1,6}\s|>\s?|\||-{3,}\s*$|=+\s*$|\*\s\[|\d+\.\s\[|[-*]\s+\[|```|\$\$|@)")
+# the examples of the credentials of a cloud: they are not payloads, and a scanner of secrets takes them for
+# the real ones (the key of a temporary access is "ASIA", the example of AWS is "AKIAIOSFODNN7EXAMPLE")
+CREDENTIAL_LINE = re.compile(
+    r"(?i)\b(ASIA[A-Z0-9]{16}|AKIA[A-Z0-9]{16}|A3T[A-Z0-9]{17}|ABIA[A-Z0-9]{16}|ACCA[A-Z0-9]{16})"
+    r"|aws_secret_access_key|aws_session_token|secret_access_key\s*=|aws_access_key_id\s*="
+)
 SKIP_FILE = re.compile(r"(?i)(readme|license|changelog|contributing|\.git|\.github|images?/|\.png$|\.jpg$|\.svg$|"
                         r"\.gif$|\.pdf$|\.docx?$|\.xlsx?$|\.pptx?$|\.zip$|\.tar|\.gz$|\.ico$|\.webp$|"
                         r"install\.sh|update\.sh|\.json$|\.yml$|\.yaml$|\.py$|\.sh$|\.ps1$|\.rb$|\.php$|"
@@ -146,6 +152,8 @@ def payload_lines(path, markdown=False):
             continue
         if markdown and SKIP_MD.match(line):
             continue
+        if CREDENTIAL_LINE.search(line):
+            continue
         out.append(line)
     return out
 
@@ -161,6 +169,8 @@ def payload_lines_hid(path):
         line = line.rstrip("\r")
         stripped = line.strip()
         if not stripped or stripped.startswith("REM") or stripped.startswith("//"):
+            continue
+        if CREDENTIAL_LINE.search(stripped):
             continue
         if HID_LINE.match(stripped):
             out.append(stripped)
@@ -202,7 +212,7 @@ def payloads_of_burp_file(path):
         if not isinstance(item, dict):
             continue
         for payload in item.get("Payloads") or []:
-            if isinstance(payload, str) and payload.strip():
+            if isinstance(payload, str) and payload.strip() and not CREDENTIAL_LINE.search(payload):
                 out.append(payload)
     return out
 
@@ -331,6 +341,10 @@ def main(argv=None):
         bucket = registry.setdefault(cls, {})
         entry = bucket.setdefault(name, {"payloads": [], "sources": set()})
         for line in lines:
+            if CREDENTIAL_LINE.search(line):
+                # the examples of the credentials of a cloud are not payloads, and a scanner of secrets takes
+                # them for the real ones
+                continue
             digest = hashlib.sha256(line.encode("utf-8", "replace")).hexdigest()
             if digest in seen:
                 sources[digest].add(source)

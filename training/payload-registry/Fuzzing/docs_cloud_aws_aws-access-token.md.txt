@@ -7,7 +7,6 @@ z = int.from_bytes(y, byteorder='big', signed=False)
 mask = int.from_bytes(binascii.unhexlify(b'7fffffffff80'), byteorder='big', signed=False)
 e = (z & mask)>>7
 return (e)
-print ("account id:" + "{:012d}".format(AWSAccount_from_AWSKeyID("ASIAQNZGKIQY56JQ7WML")))
 $> aws_consoler -v -a AKIA[REDACTED] -s [REDACTED]
 2020-03-13 19:44:57,800 [aws_consoler.cli] INFO: Validating arguments...
 2020-03-13 19:44:57,801 [aws_consoler.cli] INFO: Calling logic.

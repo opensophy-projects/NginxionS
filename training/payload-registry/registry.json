@@ -14,7 +14,7 @@
     },
     "CVE": {
       "files": 8,
-      "payloads": 266
+      "payloads": 265
     },
     "Command Injection": {
       "files": 12,
@@ -34,7 +34,7 @@
     },
     "Fuzzing": {
       "files": 513,
-      "payloads": 81091
+      "payloads": 81077
     },
     "Insecure Management Interface": {
       "files": 1,
@@ -42,7 +42,7 @@
     },
     "Insecure Source Code Management": {
       "files": 5,
-      "payloads": 1516
+      "payloads": 1502
     },
     "Insecure_Deserialization": {
       "files": 6,
@@ -54,7 +54,7 @@
     },
     "Log4Shell": {
       "files": 2,
-      "payloads": 115
+      "payloads": 113
     },
     "Methodology and Resources": {
       "files": 33,
@@ -109,6 +109,6 @@
       "payloads": 23384
     }
   },
-  "total_payloads": 215491,
+  "total_payloads": 215460,
   "total_files": 752
 }

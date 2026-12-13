@@ -14,7 +14,6 @@ instance-id
 "Code" : "Success",
 "LastUpdated" : "2019-07-31T23:08:10Z",
 "Type" : "AWS-HMAC",
-"AccessKeyId" : "ASIAREDACTEDXXXXXXXX",
 "SecretAccessKey" : "XXXXXXXXXXXXXXXXXXXXXX",
 "Token" : "AgoJb3JpZ2luX2VjEDU86Rcfd/34E4rtgk8iKuTqwrRfOppiMnv",
 "Expiration" : "2019-08-01T05:20:30Z"
