@@ -198,7 +198,7 @@ class NumericFeatureTest(unittest.TestCase):
 
     def test_the_pattern_of_the_features(self):
         from waapmodel import NUMERIC_FEATURE
-        for name in ("len_16", "words_4", "specials_8"):
+        for name in ("len_16", "words_4", "specials_8", "entropy_24", "run_32", "digits_30"):
             self.assertTrue(NUMERIC_FEATURE.match(name), name)
         for name in ("sqli_generic", "probing", "repetition", "length_16"):
             self.assertFalse(NUMERIC_FEATURE.match(name), name)

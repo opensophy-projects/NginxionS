@@ -1,56 +1,105 @@
 #include "NumericFeatures.h"
 
 #include <cctype>
+#include <cmath>
 #include <cstddef>
+#include <map>
 
 using namespace std;
 
 namespace Waap {
 namespace NumericFeatures {
 
-// the buckets of the features: the coarse ones on purpose (see the header)
-static const size_t lenBuckets[] = {4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096};
-static const size_t wordBuckets[] = {1, 2, 4, 8, 16, 32, 64, 128};
-static const size_t specialBuckets[] = {1, 2, 4, 8, 16, 32, 64};
+// The buckets of the features: the coarse ones on purpose. The model learns the weight of each bucket from
+// the traffic of the organization, and the buckets are few, so the model does not run out of the training part.
+static const size_t lenBuckets[] = {4, 8, 16, 32, 64, 128, 256, 512, 1024};
+static const size_t wordBuckets[] = {1, 2, 4, 8, 16, 32, 64};
+static const size_t specialBuckets[] = {5, 10, 20, 35, 50, 70, 90};
+static const size_t entropyBuckets[] = {8, 12, 16, 20, 24, 28, 32, 40};
+static const size_t runBuckets[] = {4, 8, 16, 32, 64, 128, 256};
+static const size_t digitBuckets[] = {5, 15, 30, 50, 70, 90};
 
-vector<string>
-ofValue(const string &value, unsigned int wordsCount)
+// the size of a bucket: the first one that is not smaller than the value
+static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
+{
+    size_t i = 0;
+    while (i + 1 < count && value >= buckets[i]) {
+        i++;
+    }
+    return i;
+}
+
+vector<string> ofValue(const string &value, unsigned int wordsCount)
 {
     vector<string> features;
 
-    if (value.empty()) {
-        return features;
+    // the length of the value: a value of the "or 1=1" kind is short, but a value of the
+    // "and 1=0 UNION ALL SELECT ..." kind is not, and the length alone does not tell them apart
+    features.push_back("len_" + to_string(lenBuckets[bucketOf(lenBuckets, sizeof(lenBuckets) / sizeof(lenBuckets[0]), value.size())]));
+
+    // the number of the words: a value of the normal traffic has many words, a payload of a list is one
+    if (wordsCount > 0) {
+        features.push_back("words_" + to_string(wordBuckets[bucketOf(wordBuckets, sizeof(wordBuckets) / sizeof(wordBuckets[0]), wordsCount)]));
     }
 
-    // the length of the value
-    size_t bucket = 0;
-    while (bucket < sizeof(lenBuckets) / sizeof(lenBuckets[0]) - 1 && value.size() > lenBuckets[bucket]) {
-        bucket++;
-    }
-    features.push_back("len_" + to_string(lenBuckets[bucket]));
-
-    // the number of the words of the value
-    size_t wordBucket = 0;
-    while (wordBucket < sizeof(wordBuckets) / sizeof(wordBuckets[0]) - 1 && wordsCount > wordBuckets[wordBucket]) {
-        wordBucket++;
-    }
-    features.push_back("words_" + to_string(wordBuckets[wordBucket]));
-
-    // the number of the special characters of the value (the quotes, the brackets, the semicolons): a value of a
-    // fuzzing list is mostly of them, an ordinary word of a site is not
+    // the share of the special characters: the payloads of the lists are full of them
     size_t specials = 0;
     for (unsigned char c : value) {
         if (!isalnum(c) && !isspace(c)) {
             specials++;
         }
     }
-    if (specials > 0) {
-        size_t specialBucket = 0;
-        while (specialBucket < sizeof(specialBuckets) / sizeof(specialBuckets[0]) - 1 &&
-               specials > specialBuckets[specialBucket]) {
-            specialBucket++;
+    if (!value.empty()) {
+        size_t share = specials * 100 / value.size();
+        features.push_back("specials_" + to_string(specialBuckets[bucketOf(specialBuckets, sizeof(specialBuckets) / sizeof(specialBuckets[0]), share)]));
+    }
+
+    // the entropy of the value: the payloads of the lists are random, the normal traffic is not. The buckets are
+    // the quarter of a bit per character.
+    if (!value.empty()) {
+        map<unsigned char, size_t> counts;
+        for (unsigned char c : value) {
+            counts[c]++;
         }
-        features.push_back("specials_" + to_string(specialBuckets[specialBucket]));
+        double entropy = 0.0;
+        for (const auto &entry : counts) {
+            double p = static_cast<double>(entry.second) / static_cast<double>(value.size());
+            entropy -= p * log2(p);
+        }
+        size_t quarter = static_cast<size_t>(entropy * 4);
+        features.push_back("entropy_" + to_string(entropyBuckets[bucketOf(entropyBuckets, sizeof(entropyBuckets) / sizeof(entropyBuckets[0]), quarter)]));
+    }
+
+    // the longest run of the same character: the payloads of the overflows and of the lists of the repeated
+    // characters are long runs of them
+    size_t longest = 0;
+    size_t current = 0;
+    unsigned char prev = 0;
+    for (unsigned char c : value) {
+        if (c == prev) {
+            current++;
+        } else {
+            current = 1;
+            prev = c;
+        }
+        if (current > longest) {
+            longest = current;
+        }
+    }
+    if (longest >= 4) {
+        features.push_back("run_" + to_string(runBuckets[bucketOf(runBuckets, sizeof(runBuckets) / sizeof(runBuckets[0]), longest)]));
+    }
+
+    // the digits: the payloads of the SQL injections are full of them ("or 1=1", "1=0 UNION")
+    size_t digits = 0;
+    for (unsigned char c : value) {
+        if (isdigit(c)) {
+            digits++;
+        }
+    }
+    if (!value.empty()) {
+        size_t share = digits * 100 / value.size();
+        features.push_back("digits_" + to_string(digitBuckets[bucketOf(digitBuckets, sizeof(digitBuckets) / sizeof(digitBuckets[0]), share)]));
     }
 
     return features;
