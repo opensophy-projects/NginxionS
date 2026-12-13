@@ -392,6 +392,8 @@ flowchart LR
 - `ROADMAP.md` — план разработки по фазам
 - `ROADMAP-NGINXIONS.md` — порядок работ над моделью и переносом в open-appsec: тренинг «фаззинг»-набора, доработка
   модели, перенос функционала NginxionS в оригинальный open-appsec (с интеграциями оригинала), потом NGFW
+- `OPENAPSEC-PORT.md` — классификация 56 коммитов NginxionS в `openappsec/agent`: что в upstream, что в продукт,
+  что остаётся в NginxionS, и в каком порядке переносить
 - `LEARNING-RESEARCH.md` — исследование обучения агента open-appsec (перед фазой 8)
 - `tutor.md` — черновик статьи об open-appsec
 - `adr/` — архитектурные решения: `0001-network.md`, `0007-rbac.md`, `0008-waf-policy.md`, `0009-pki-mtls.md`,
