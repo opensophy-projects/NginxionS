@@ -125,8 +125,13 @@ def cases(root):
 
 def registry_payloads(root):
     """the registry of the payloads (training/payload-registry): every payload is sent as an attack, in GET and
-    in POST; the class of the attack and the file of the payload are the group"""
+    in POST; the class of the attack and the file of the payload are the group. The dictionaries (the words to
+    try: the paths, the passwords) are not in the registry of the attacks: they are in its own folder, and a
+    model must not learn that an ordinary path of a site is an attack"""
     for path in sorted(Path(root).glob("*/*.txt")):
+        if path.parent.name == "dictionaries":
+            # the words to try are not attacks (see the docstring)
+            continue
         cls = path.parent.name
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
             if not line.strip():

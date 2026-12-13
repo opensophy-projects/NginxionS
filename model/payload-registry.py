@@ -120,6 +120,15 @@ CLASS_HINTS = [
     (r"(?i)\b(cve)\b", "CVE"),
 ]
 
+# the files that are not attacks, but the words to try: a dictionary of the paths, of the passwords, of the names.
+# They are useful for a benchmark (a scan of the surface) and for the false positives, but a model must not learn
+# that a path of a wordlist is an attack: half of them are the ordinary paths of a site.
+DICTIONARY = re.compile(
+    r"(?i)(dirbuster|dirb-|-dirb|^dirb|wordlist|word_list|"
+    r"passwords?(_|\.|_long|_medium|_quick)?\b|usernames?\b|user-?agents?\b|"
+    r"nums_1-100|bad_chars|overflow(?:-dos)?\b|credential)"
+)
+
 
 def guess_class(text):
     """the class of the attack of a name (a file or a group): the first hint that matches"""
@@ -360,7 +369,7 @@ def main(argv=None):
     from_internal_all_the_things(root, add)
     from_mgm(root, add)
 
-    index = {"classes": {}, "sources": [], "total_payloads": 0, "total_files": 0}
+    index = {"classes": {}, "sources": [], "total_payloads": 0, "total_files": 0, "dictionaries": 0}
     for cls in sorted(registry):
         folder = out / cls
         folder.mkdir(parents=True, exist_ok=True)
@@ -375,6 +384,27 @@ def main(argv=None):
             index["total_payloads"] += len(entry["payloads"])
             index["total_files"] += 1
         index["classes"][cls] = {"files": len(files), "payloads": sum(f["payloads"] for f in files)}
+
+    # the dictionaries of the words to try are not attacks: they are in a separate folder, so a model never learns
+    # that an ordinary path of a site is an attack
+    dictionaries = out / "dictionaries"
+    dictionaries.mkdir(exist_ok=True)
+    for cls in sorted(registry):
+        for name in sorted(registry[cls]):
+            entry = registry[cls][name]
+            if not entry["payloads"] or not DICTIONARY.search(name):
+                continue
+            path = dictionaries / f"{cls}_{name}.txt"
+            path.write_text("\n".join(entry["payloads"]) + "\n", encoding="utf-8")
+            index["dictionaries"] += 1
+            # the file leaves the class of the attacks
+            registry[cls][name]["payloads"] = []
+    for cls in sorted(registry):
+        folder = out / cls
+        for name in sorted(registry[cls]):
+            path = folder / f"{name}.txt"
+            if path.exists() and not registry[cls][name]["payloads"]:
+                path.unlink()
 
     # the index of the payloads: where every payload comes from
     with (out / "registry.json").open("w", encoding="utf-8") as f:
