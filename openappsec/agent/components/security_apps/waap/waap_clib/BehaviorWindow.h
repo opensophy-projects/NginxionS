@@ -45,6 +45,17 @@ public:
     // the indicators of the behavior of the client: the names of the buckets of the window
     Indicators check(const std::string &clientKey, const Request &request);
 
+    // the indicators of the client as they are now, without changing the window: they are the words of the
+    // model of the request that is being handled (the window itself is changed when the answer of the server
+    // is known)
+    std::vector<std::string> indicatorsOf(const std::string &clientKey);
+
+    // the request of the window is added and the indicators of the client are returned
+    Indicators record(const std::string &clientKey, const Request &request);
+
+    // the path is for a file of the site (a browser loads them, a fuzzer does not)
+    static bool isStaticPath(const std::string &path);
+
     // forgets the clients that were not seen for a long time
     void sweep();
 
@@ -53,6 +64,8 @@ private:
         std::deque<Request> requests;
         // the paths of the window and how many times each of them was asked for
         std::map<std::string, size_t> paths;
+        // the indicators of the window as they were at the last request of the client
+        std::vector<std::string> indicators;
         uint64_t lastSeen = 0;
     };
 

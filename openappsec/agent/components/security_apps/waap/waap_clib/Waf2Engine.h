@@ -79,6 +79,7 @@ public:
 
     // getters
     uint64_t getElapsedTime() const;
+    const std::vector<std::string> &getBehaviorIndicators() const;
     const std::string& getRemoteAddr() const;
     virtual const std::string getUri() const;
     const std::string getUriStr() const;
@@ -353,6 +354,10 @@ private:
     std::string m_userAgentStr;
     std::string m_cookieStr;
     std::vector<std::string> m_notes;
+    // NginxionS: the indicators of the behavior of the client (the window of the requests, waap_clib/BehaviorWindow.h):
+    // how many different paths it asks for, how many answers 404 it gets, whether it loads the files of
+    // the site. They are the words of the model, like the words of the signatures: the model weighs them.
+    std::vector<std::string> m_behavior_indicators;
     std::set<std::string> m_found_patterns;
 
     Waap::OpenRedirect::State m_openRedirectState;

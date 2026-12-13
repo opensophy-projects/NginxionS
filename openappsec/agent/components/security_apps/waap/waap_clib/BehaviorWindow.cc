@@ -31,7 +31,7 @@ static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
     return i;
 }
 
-static bool isStaticResource(const string &path)
+bool Window::isStaticPath(const string &path)
 {
     static const char *suffixes[] = {
         ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
@@ -46,7 +46,21 @@ static bool isStaticResource(const string &path)
     return false;
 }
 
-Indicators Window::check(const string &clientKey, const Request &request)
+// the indicators of the window of the client: the names of the buckets. The computation is the same for every
+// request of the window, so it is done once, when the request is recorded, and read afterwards.
+std::vector<std::string>
+Window::indicatorsOf(const std::string &clientKey)
+{
+    lock_guard<mutex> guard(m_mutex);
+    auto it = m_clients.find(clientKey);
+    if (it == m_clients.end()) {
+        return {};
+    }
+    return it->second.indicators;
+}
+
+// the request is recorded in the window of the client, and the indicators of the window are computed
+Indicators Window::record(const std::string &clientKey, const Request &request)
 {
     Indicators result;
 
@@ -119,6 +133,7 @@ Indicators Window::check(const string &clientKey, const Request &request)
         result.names.push_back("bhw_nostatic");
     }
 
+    state.indicators = result.names;
     return result;
 }
 

@@ -72,6 +72,9 @@ private:
     DeepAnalyzer deepAnalyzer;
     WaapAssetStatesManager waapAssetStatesManager;
     std::unordered_set<std::string> m_seen_assets_id;
+    // NginxionS: the behavior of the clients over a sliding window (the scanners and the fuzzers are
+    // seen by it: many different paths, many answers 404, no static files of the site)
+    Waap::Behavior::Window m_behavior_window;
 };
 
 #endif // __WAAP_COMPONENT_IMPL_H__

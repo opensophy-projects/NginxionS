@@ -812,4 +812,12 @@ void
 WaapComponent::Impl::waf2_proc_exit()
 {
     ::xmlCleanupParser();
+
+// NginxionS: the window of the behavior of the clients (waap_clib/BehaviorWindow.h): the
+// indicators of it go to the score of the agent, like the words of the signatures.
+Waap::Behavior::Window &
+WaapComponent::getBehaviorWindow()
+{
+    return pimpl->m_behavior_window;
+}
 }

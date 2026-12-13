@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "singleton.h"
+#include "waap_clib/BehaviorWindow.h"
 #include "i_mainloop.h"
 #include "i_table.h"
 #include "i_static_resources_handler.h"
@@ -48,6 +49,10 @@ public:
     ~WaapComponent();
 
     void preload();
+
+    // NginxionS: the window of the behavior of a client (the scanners and the fuzzers are seen by it,
+    // not by the words of one request)
+    Waap::Behavior::Window &getBehaviorWindow();
 
     void init();
     void fini();

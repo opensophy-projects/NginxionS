@@ -81,6 +81,19 @@ void Waf2Transaction::start_response(int response_status, int http_version)
         << "," << " http_version=" << http_version << ")";
     m_responseStatus = response_status;
 
+    // NginxionS: the request is recorded in the window of the client (the paths it asks for, the answers of the
+    // server, the files of the site it loads). The indicators of the window are the words of the model, and they
+    // are weighed by it as any other word (model/, docs/MODEL.md).
+    {
+        Waap::Behavior::Window &window = Singleton::Consume<WaapComponent>::by<WaapComponent>()->getBehaviorWindow();
+        Waap::Behavior::Request record;
+        record.timestamp = (uint64_t)time(nullptr);
+        record.path = m_uriPath;
+        record.responseStatus = m_responseStatus;
+        record.staticResource = Waap::Behavior::Window::isStaticPath(m_uriPath);
+        window.record(m_source_identifier, record);
+    }
+
     if(m_responseStatus == 404)
     {
         // Create error limiting policy (lazy, on first request)
@@ -577,6 +590,18 @@ void Waf2Transaction::set_transaction_remote(const char* remote_addr, int remote
     m_remote_addr = remote_addr;
     m_remote_port = remote_port;
     m_source_identifier = remote_addr;
+    // NginxionS: the behavior of the client over the last minute (the window of the paths, of the answers 404
+    // and of the files of the site): the indicators of it are the words of the model, so it weighs them as any
+    // other word (model/, docs/MODEL.md). The window is read here, when the client is known: the request of the
+    // window itself is recorded later, when the answer of the server is known.
+    Waap::Behavior::Window &window = Singleton::Consume<WaapComponent>::by<WaapComponent>()->getBehaviorWindow();
+    m_behavior_indicators = window.indicatorsOf(m_source_identifier);
+}
+
+const std::vector<std::string> &
+Waf2Transaction::getBehaviorIndicators() const
+{
+    return m_behavior_indicators;
 }
 
 void Waf2Transaction::set_transaction_local(const char* local_addr, int local_port) {
