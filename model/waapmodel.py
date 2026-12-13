@@ -16,11 +16,17 @@ string of the agent decoded as latin-1. waap.data holds UTF-8 JSON strings.
 
 import json
 import math
+import re
 
 DEFAULT_KEYWORD_COEF = 0.3
 DEFAULT_COMBI_COEF = 0.8
 TYPE_KEYWORD, TYPE_COMBINATION, TYPE_SPECIAL = 1, 2, 3
 POOLS = ("base_scores", "headers_scores")
+
+# The numerical features of a value, added by the agent (WaapAssetState.cc): they describe the value itself
+# (its length, the number of its words, the number of its special characters), not the words of the
+# signatures. The model learns their weight from the traffic of the organization.
+NUMERIC_FEATURE = re.compile(r"^(len|words|specials)_\d+$")
 
 
 def from_waap(key):

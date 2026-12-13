@@ -5,14 +5,15 @@
 #include "WaapHyperscanEngine.h"
 #include "Signatures.h"
 #include "Waf2Regex.h"
+#include "NumericFeatures.h"
 #include "debug.h"
 #include "Waf2Util.h"
 #include "maybe_res.h"
 #include "picojson.h"
 #include "agent_core_utilities.h"
 #include <algorithm>
-#include <fstream>
-#include <boost/regex.hpp>
+#include <cctype>
+#include <fstream>#include <boost/regex.hpp>
 
 #define MAX_CACHE_VALUE_SIZE 1024
 
@@ -686,6 +687,13 @@ static void calcRepetitionAndProbing(Waf2ScanResult &res, const std::set<std::st
                                     << ", wordsCount=" << wordsCount;
         detectedProbing = true;
         res.keyword_matches.push_back("probing");
+    }
+
+    // NginxionS: the numerical features of the value go to the model with the words (NumericFeatures.h). They
+    // are added after the probing check: they would change the number of the keywords of the value, and the
+    // probing is about the words of the signatures, not about the numbers.
+    for (const std::string &feature : Waap::NumericFeatures::ofValue(line, wordsCount)) {
+        res.keyword_matches.push_back(feature);
     }
 }
 

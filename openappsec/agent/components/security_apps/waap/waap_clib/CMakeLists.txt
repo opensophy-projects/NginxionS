@@ -86,6 +86,7 @@ add_library(waap_clib
     ParserGql.cc
     ParserPercentEncode.cc
     ParserPairs.cc
+    NumericFeatures.cc
     Waf2Util2.cc
     ParserPDF.cc
     ParserKnownBenignSkipper.cc
@@ -106,6 +107,9 @@ add_library(
 add_definitions("-Wno-unused-function")
 add_definitions("-Wno-unused-parameter")
 add_definitions("-Wno-deprecated-declarations")
+
+# NginxionS: the unit tests of the numerical features of a value (model/, docs/MODEL.md)
+add_subdirectory(numeric_features_ut)
 
 #target_link_libraries(waap_clib pm buffers generic_rulebase ip_utilities connkey report_messaging compression_utils -lz)
 

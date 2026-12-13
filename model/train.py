@@ -46,6 +46,7 @@ from sweep import best_utility, request_weights
 from waapmodel import (  # noqa: E402
     DEFAULT_COMBI_COEF,
     DEFAULT_KEYWORD_COEF,
+    NUMERIC_FEATURE,
     TYPE_COMBINATION,
     TYPE_KEYWORD,
     TYPE_SPECIAL,
@@ -122,9 +123,15 @@ class Data:
         offset, nnz = [], []
         for keywords, combinations in values:
             cols, off = set(), 0.0
-            for f in keywords:
+            # the numerical features of the value (len_*, words_*, specials_*) describe the value itself, not
+            # the words of the signatures. They are counted apart: the number of the words is what the agent
+            # weighs, and a value with three numerical features must not look richer than a value with three
+            # words of an attack.
+            words = [f for f in keywords if not NUMERIC_FEATURE.match(f)]
+            numbers = [f for f in keywords if NUMERIC_FEATURE.match(f)]
+            for f in words:
                 self.seen_as_keyword.add(f)
-            for f in [*keywords, *combinations]:
+            for f in [*words, *numbers, *combinations]:
                 if self.fixed(f):
                     off += DEFAULT_COMBI_COEF
                 else:
@@ -132,7 +139,7 @@ class Data:
             indices.extend(sorted(cols))
             indptr.append(len(indices))
             offset.append(off)
-            nnz.append(math.log(len(keywords) + len(combinations) + 1))
+            nnz.append(math.log(len(words) + len(combinations) + 1))
         return indptr, indices, np.array(offset), np.array(nnz)
 
     def matrix(self, indptr, indices):

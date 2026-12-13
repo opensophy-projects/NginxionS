@@ -267,13 +267,15 @@ flowchart LR
   локальная политика v1beta2 применяется полностью (`docs/WAF-POLICY.md`: перенаправление, действие, условия и
   ответ правил лимитов, лимит на ассет, доверенные источники без идентификатора, все файлы Snort, протокол
   syslog/CEF), unit-тесты секций — `components/security_apps/local_policy_mgmt_gen/local_policy_mgmt_gen_ut/`;
-  выгрузка признаков модели для обучения (только на стенде обучения, `docs/MODEL.md`); модель
+  выгрузка признаков модели для обучения (только на стенде обучения, `docs/MODEL.md`); числовые признаки
+  значения (`components/security_apps/waap/waap_clib/NumericFeatures.cc`: длина, число слов, число
+  специальных символов — по ним модель видит значение нагрузки, где сигнатуры не нашли ни слова;
+  тест — `numeric_features_ut/`); модель
   `components/security_apps/waap/resources/waap.data` — продвинутая модель («V3.0»,
   лицензия внутри файла) с заголовками браузеров (`Sec-Fetch-*`, `Priority`…) среди чистых заголовков сигнатур;
   конвертер сигнатур Snort на JavaScript (`nodes/http_transaction_handler/package/snort_to_ips_local.mjs`: в образе
   нет Python; питоновский оригинал upstream лежит рядом как эталон для теста `snort_to_ips_local.test.mjs` с
-  правилами `testdata/snort-rules.txt`); IPS загружает открытые (не зашифрованные) сигнатуры, свои
-  сигнатуры NginxionS — `nginxions/ips-protections.json` (правила виртуальных патчей хаба CrowdSec, MIT, перевод
+  правилами `testdata/snort-rules.txt`); IPS загружает открытые (не зашифрованные) сигнатуры, свои  сигнатуры NginxionS — `nginxions/ips-protections.json` (правила виртуальных патчей хаба CrowdSec, MIT, перевод
   `scripts/update-ips-signatures.mjs`; ctest `ips_ut` проверяет, что каждая загружается); генератор локальной
   политики кладёт их в секцию IPS, когда практика включает `intrusionPrevention`
   - `CMakeLists.txt`, `cmake/`, `build_system/` — сборка и упаковка. `core/` — SDK, конфигурация, IPC, журналы и метрики.

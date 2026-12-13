@@ -191,6 +191,34 @@ class PayloadRegistryTest(unittest.TestCase):
         self.assertFalse(usable_payload(normalize("AKIAIOSFODNN7EXAMPLE")))
 
 
+class NumericFeatureTest(unittest.TestCase):
+    """the numerical features of a value (the agent adds them, the model learns their weight)"""
+
+    def test_the_pattern_of_the_features(self):
+        from waapmodel import NUMERIC_FEATURE
+        for name in ("len_16", "words_4", "specials_8"):
+            self.assertTrue(NUMERIC_FEATURE.match(name), name)
+        for name in ("sqli_generic", "probing", "repetition", "length_16"):
+            self.assertFalse(NUMERIC_FEATURE.match(name), name)
+
+    def test_they_are_counted_apart(self):
+        """the number of the words is what the agent weighs: a value with three numerical features must not
+        look richer than a value with three words of an attack"""
+        import numpy as np
+        from train import Data
+        from waapmodel import Model
+        base = Model({}, {"intercept": 0.0, "log_nnz_coef": 1.0})
+        data = Data(base)
+        indptr, indices, offset, nnz = data.build([
+            (["sqli_generic", "len_16", "words_4", "specials_8"], []),
+            (["sqli_generic", "xss", "cmd"], []),
+        ])
+        self.assertEqual(len(nnz), 2)
+        # the first value has one word and three numerical features, the second three words
+        self.assertAlmostEqual(nnz[0], np.log(1 + 0 + 1))
+        self.assertAlmostEqual(nnz[1], np.log(3 + 0 + 1))
+
+
 @unittest.skipUnless(HAVE_SCIPY, "numpy and scipy are needed (model/requirements.txt)")
 class TrainingCycleTest(unittest.TestCase):
     """The cycle on synthetic traffic: the stock agent's run, training, the new model's run, the gate."""
