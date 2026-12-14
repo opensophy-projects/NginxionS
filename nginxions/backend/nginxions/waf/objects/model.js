@@ -225,10 +225,11 @@ const practice = ({ confidence = "high", strictProtections = false, methods = fa
 	// NginxionS: the limiting of the errors of the server: too many answers 404 in a short time mean that the
 	// client asks for what is not there, and that is what the scanners and the fuzzers do. The agent counts
 	// them and puts the source in a quarantine (openappsec/agent, waap_clib/ErrorLimiting.h).
+	// off by default: it puts the whole source in a quarantine, and a source is often a NAT of many people
 	errorLimiting: {
-		overrideMode: "inherited",
-		interval: errorLimit ? errorLimit.interval : 0,
-		events: errorLimit ? errorLimit.events : 0,
+		overrideMode: errorLimit ? "prevent" : "inactive",
+		interval: errorLimit ? errorLimit.interval : 60,
+		events: errorLimit ? errorLimit.events : 20,
 		type: errorLimit ? errorLimit.type : "quarantine",
 		blockingTime: errorLimit ? errorLimit.blockingTime : 300,
 	},
@@ -246,7 +247,6 @@ export const BUILTIN = {
 		kind: "threat_prevention",
 		spec: practice({
 			methods: true,
-			errorLimit: { interval: 60, events: 20, type: "quarantine", blockingTime: 60 },
 		}),
 	},
 	"nginxions-strict": {
@@ -255,7 +255,6 @@ export const BUILTIN = {
 			confidence: "medium",
 			strictProtections: true,
 			methods: true,
-			errorLimit: { interval: 60, events: 10, type: "quarantine", blockingTime: 60 },
 		}),
 	},
 	"nginxions-api": { kind: "threat_prevention", spec: practice({ methods: true }) },

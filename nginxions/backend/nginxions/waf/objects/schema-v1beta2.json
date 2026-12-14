@@ -782,6 +782,12 @@
 								"minimum": 0,
 								"maximum": 86400,
 								"default": 300
+							},
+							"type": {
+								"type": "string",
+								"description": "what happens to the source: quarantine (it is not served for a while) or nothing",
+								"enum": ["quarantine", "none"],
+								"default": "quarantine"
 							}
 						}
 					}

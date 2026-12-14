@@ -647,7 +647,17 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   first_after_restart true
 
   step "WAF: too many answers 404 put the source in a quarantine (the limiting of the errors)"
-  # the practice of the recommended one: 20 answers 404 in 60 s -> the quarantine of the source for 600 s
+  # the limiting of the errors is off by default (it puts the whole source in a quarantine, and that would
+  # break the groups that follow): a practice of its own for the test, with a short quarantine
+  limit_practice=$(post_json POST /objects '{"kind": "threat_prevention", "name": "smoke-error-limit",
+    "spec": {"practiceMode": "inherited", "webAttacks": {"overrideMode": "inherited", "minimumConfidence": "high"},
+      "errorLimiting": {"overrideMode": "prevent", "interval": 60, "events": 20, "type": "quarantine",
+        "blockingTime": 15}}}' | new_id)
+  [ -n "$limit_practice" ] || fail "the practice with the limiting of the errors was not created"
+  host_objects "{\"threatPreventionPractices\": [$limit_practice]}"
+  $CURL -X POST "$ADMIN/api/nginxions/waf/policy/apply" > /dev/null
+  sleep 5
+  # 20 answers 404 in 60 s -> the quarantine of the source for a quarter of a minute
   for i in $(seq 1 25); do
     curl -s -o /dev/null --max-time 10 -H 'Host: test.local' "$HTTP/nonexistent-$i-$$"
   done
@@ -657,22 +667,18 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
     [ "$i" = 30 ] && fail "the source was not quarantined after the wave of the answers 404"
     sleep 2
   done
-  # the quarantine is of the source: the event of it is in the log of the agent
+  # the quarantine of the source: the event of it is in the log of the agent
   $CURL "$ADMIN/api/nginxions/events?kind=all&limit=50" | grep -q -i "error.limit\|quarantine" \
     || fail "no event of the quarantine of the source in the events: $($CURL "$ADMIN/api/nginxions/events?kind=all&limit=5")"
-  # the practice without the limiting: the source is not quarantined
-  $CURL -X PUT -H 'Content-Type: application/json' "$ADMIN/api/nginxions/waf/policy/objects" \
-    -d '{"kind": "threat_prevention", "name": "nginxions-recommended", "spec": {"practiceMode": "inherited",
-      "webAttacks": {"overrideMode": "inherited", "minimumConfidence": "high"},
-      "errorLimiting": {"overrideMode": "inactive"}}}' > /dev/null
-  $CURL -X POST "$ADMIN/api/nginxions/waf/policy/apply" > /dev/null
-  sleep 5
-  # the quarantine of the source is for a minute; the groups that follow need the source free
-  for i in $(seq 1 45); do
+  # the groups that follow need the source free
+  host_objects null
+  for i in $(seq 1 30); do
     [ "$(status '/?q=hello')" = 200 ] && break
-    [ "$i" = 45 ] && fail "the source stayed in the quarantine: $(status '/?q=hello')"
+    [ "$i" = 30 ] && fail "the source stayed in the quarantine: $(status '/?q=hello')"
     sleep 2
   done
+  [ "$($CURL -o /dev/null -w "%{http_code}" -X DELETE "$ADMIN/api/nginxions/waf/policy/objects/$limit_practice" 2>/dev/null || true)" = 200 ] \
+    || fail "the practice of the limiting of the errors was not deleted"
 else
   fail "the open-appsec agent became unreachable before the WAF scenarios"
 fi
