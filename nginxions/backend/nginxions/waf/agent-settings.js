@@ -40,6 +40,16 @@ const renderEnv = (s, role = {}) =>
 		"CROWDSEC_ENABLED=false",
 		`NGINXIONS_FAIL_OPEN=${s.failOpen.enabled}`,
 		`NGINXIONS_FAIL_OPEN_TIMEOUT_MS=${s.failOpen.timeoutMs}`,
+		// ...the agent itself (waap_clib/SourceBan.h): the client that keeps getting refused is banned.
+		// It is off by the default: the ban of the sources is made by CrowdSec (the page CrowdSec),
+		// and the two together ban the same client twice.
+		...(s.sourceBan?.enabled
+			? [
+					`NGINXIONS_SOURCE_BAN_EVENTS=${s.sourceBan.events}`,
+					`NGINXIONS_SOURCE_BAN_MINUTES=${s.sourceBan.minutes}`,
+					`NGINXIONS_SOURCE_BAN_DURATION_MINUTES=${s.sourceBan.durationMinutes}`,
+				]
+			: []),
 		...(role.smartsync ? ["NGINXIONS_SMARTSYNC=true"] : []),
 		...(role.viaManager ? ["NGINXIONS_LEARNING_VIA=manager"] : []),
 		"",
@@ -160,6 +170,7 @@ const state = async (settings) => {
 	const applied = await readText(APPLIED_FILE);
 	return {
 		failOpen: settings.failOpen,
+		sourceBan: settings.sourceBan,
 		// null: the agent has not started with NginxionS settings yet (older image or never restarted)
 		restartRequired: applied === null ? null : applied !== renderEnv(settings, await learningRole()),
 		model: await getModel(),

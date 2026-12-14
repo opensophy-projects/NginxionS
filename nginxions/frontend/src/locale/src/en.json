@@ -8744,6 +8744,24 @@
 	"nginxions.waf.agent-settings": {
 		"defaultMessage": "Agent settings"
 	},
+	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban": {
+		"defaultMessage": "Source ban by the agent"
+	},
+	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban.off": {
+		"defaultMessage": "Off: the sources are banned by CrowdSec (the CrowdSec page)."
+	},
+	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban.on": {
+		"defaultMessage": "The agent bans the client itself when it refuses it many times in a row. The ban lives in the agent, not in CrowdSec: it survives a restart of the agent."
+	},
+	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban-events": {
+		"defaultMessage": "How many refusals in a row"
+	},
+	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban-minutes": {
+		"defaultMessage": "Within how many minutes"
+	},
+	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban-duration": {
+		"defaultMessage": "For how many minutes"
+	},
 	"nginxions.waf.agent-settings.fail-open": {
 		"defaultMessage": "Fail-open"
 	},

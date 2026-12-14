@@ -13,7 +13,8 @@ import { useWafAgent } from "../../hooks";
 import { showConfirmModal } from "../../modals/ConfirmModal";
 
 const sameSettings = (a: WafAgentSettings, b: WafAgentSettings) =>
-	JSON.stringify(a.failOpen) === JSON.stringify(b.failOpen);
+	JSON.stringify(a.failOpen) === JSON.stringify(b.failOpen) &&
+	JSON.stringify(a.sourceBan) === JSON.stringify(b.sourceBan);
 
 function SettingsCard() {
 	const queryClient = useQueryClient();
@@ -22,7 +23,7 @@ function SettingsCard() {
 	const [saving, setSaving] = useState(false);
 
 	useEffect(() => {
-		if (data && !form) setForm({ failOpen: data.failOpen });
+		if (data && !form) setForm({ failOpen: data.failOpen, sourceBan: data.sourceBan });
 	}, [data, form]);
 
 	if (isLoading || !form) return error ? <Alert variant="danger">{error.message}</Alert> : <Loading noLogo />;
@@ -97,6 +98,57 @@ function SettingsCard() {
 					</div>
 				</div>
 			</div>
+			<Divider orientation="horizontal" />
+			<Row>
+				<Col span={12}>
+					<T id="nginxions.waf.agent-settings.source-ban.title" />
+				</Col>
+			</Row>
+			<Row>
+				<Col span={12}>
+					<T id="nginxions.waf.agent-settings.source-ban.hint" />
+				</Col>
+			</Row>
+			<Row>
+				<Col span={12}>
+					<Switch
+						name="source-ban-enabled"
+						isChecked={form.sourceBan.enabled}
+						onChange={(e) =>
+							setForm({ ...form, sourceBan: { ...form.sourceBan, enabled: e.target.checked } })
+						}
+					/>
+					<T id={`nginxions.waf.agent-settings.source-ban.${form.sourceBan.enabled ? "on" : "off"}`} />
+				</Col>
+			</Row>
+			{form.sourceBan.enabled && (
+				<Row>
+					<Col span={6}>
+						<T id="nginxions.waf.agent-settings.source-ban.events" />
+						<input
+							type="number"
+							min={1}
+							max={1000}
+							value={form.sourceBan.events}
+							onChange={(e) =>
+								setForm({ ...form, sourceBan: { ...form.sourceBan, events: Number(e.target.value) } })
+							}
+						/>
+					</Col>
+					<Col span={6}>
+						<T id="nginxions.waf.agent-settings.source-ban.minutes" />
+						<input
+							type="number"
+							min={1}
+							max={1440}
+							value={form.sourceBan.minutes}
+							onChange={(e) =>
+								setForm({ ...form, sourceBan: { ...form.sourceBan, minutes: Number(e.target.value) } })
+							}
+						/>
+					</Col>
+				</Row>
+			)}
 			<HasPermission rbac="waf_policy" permission={MANAGE} hideError>
 				<Button
 					actionType="primary"

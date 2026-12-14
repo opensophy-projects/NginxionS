@@ -547,6 +547,8 @@ interface WafAgentModel extends WafAgentModelFile {
 
 export interface WafAgentSettings {
 	failOpen: { enabled: boolean; timeoutMs: number };
+	// the ban of a source by the agent itself (the client that keeps getting refused)
+	sourceBan: { enabled: boolean; events: number; minutes: number; durationMinutes: number };
 }
 
 export interface WafAgentState extends WafAgentSettings {
