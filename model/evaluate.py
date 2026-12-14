@@ -241,6 +241,20 @@ def main(argv=None):
             cells.append(pct(v) if is_pct and v is not None else (count(v) if v is not None else "—"))
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
 
+    # ---------- по классам атак ----------
+    cats = sorted(new_cat.items(), key=lambda kv: -((kv[1] or {}).get("attacks") or 0))
+    hot = [(k, v) for k, v in cats if (v.get("attacks") or 0) >= 100]
+    if hot:
+        lines += ["", "По классам атак (новая модель; в скобках — стоковая модель образа)", "",
+                  "| Класс | Атак | Заблокировано | TPR | TPR стоковой |",
+                  "|---|---|---|---|---|"]
+        for k, v in hot:
+            tpr = v.get("tpr")
+            stpr = (stock_cat.get(k) or {}).get("tpr")
+            lines.append(
+                f"| {k} | {v.get('attacks', 0)} | {v.get('tp', 0)} | "
+                f"{pct(tpr) if tpr is not None else '—'} | {pct(stpr) if stpr is not None else '—'} |")
+
     lines += ["", f"Сопоставлены ответы на {len(paired)} из {len(test)} запросов.", ""]
     for c in checks:
         mark = "ℹ️" if not c.get("blocking", True) else ("✅" if c["ok"] else "❌")
