@@ -12,8 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       legit_fraction:
-        description: Share of the legitimate requests of the WAF Comparison Project (1 = all, about 6 h)
-        default: "1.0"
+        description: Share of the legitimate requests of the WAF Comparison Project (0.15 = about 1.5 h, the
+          whole set does not fit on the runner: the dump of the features grows to gigabytes)
+        default: "0.15"
       l2:
         description: L2 regularization of the logistic regression
         default: "1.0"
@@ -26,9 +27,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # the traffic of the real sites is what teaches the model the normal, so it is taken whole; the run is
-  # long (the requests go through the real agent one by one), but the quality of the model depends on it
-  LEGIT_FRACTION: ${{ inputs.legit_fraction || '1.0' }}
+  # the traffic of the real sites is what teaches the model the normal. The share is 15% of it: the requests
+  # go through the real agent one by one and the dump of the features grows to gigabytes (the whole set is
+  # 1.3 million requests and the dump of it does not fit on the runner).
+  LEGIT_FRACTION: ${{ inputs.legit_fraction || '0.15' }}
   L2: ${{ inputs.l2 || '1.0' }}
   WCP_DATA: https://downloads.openappsec.io/waf-comparison-project
 

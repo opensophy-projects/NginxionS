@@ -198,8 +198,7 @@ nginxionsJson(const std::vector<std::string> &in)
 }
 
 static void
-nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res, const Waf2ScanResult &raw,
-    const std::string &pool)
+nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res)
 {
     static const char *dir = "/var/log/nginxions-features";
     static int fd = -2;
@@ -213,18 +212,13 @@ nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res, 
     }
     if (fd < 0) return;
     char score[64];
-    snprintf(score, sizeof(score), "%.6f,\"score_raw\":%.6f", res.score, res.scoreNoFilter);
+    snprintf(score, sizeof(score), "%.6f", res.score);
+    // the dump holds only what the trainer reads (model/train.py): the identifiers of the sample, the words
+    // the model weighs and the score the agent gave. The whole traffic of the sites goes through the agent
+    // one by one, and the dump of it grows to gigabytes: every field that is not read is not written.
     std::string line = "{\"sample\":" + nginxionsJson(transaction->getHdrContent("X-Nginxions-Sample")) +
-        ",\"method\":" + nginxionsJson(transaction->getMethod()) +
-        ",\"uri\":" + nginxionsJson(transaction->getUriStr()) +
-        ",\"location\":" + nginxionsJson(res.location) +
-        ",\"param\":" + nginxionsJson(res.param_name) +
-        ",\"pool\":" + nginxionsJson(pool) +
         ",\"keywords\":" + nginxionsJson(res.keywordsAfterFilter) +
         ",\"combinations\":" + nginxionsJson(res.keywordCombinations) +
-        ",\"matched\":" + nginxionsJson(res.keyword_matches) +
-        ",\"keywords_raw\":" + nginxionsJson(raw.keywordsAfterFilter) +
-        ",\"combinations_raw\":" + nginxionsJson(raw.keywordCombinations) +
         ",\"score\":" + score + "}\n";
     ssize_t written = write(fd, line.data(), line.size());
     (void)written;
@@ -254,8 +248,7 @@ bool Waap::Scanner::suspiciousHit(Waf2ScanResult& res, DeepParser &dp,
     // call shouldIgnoreOverride post score calculation and filtering to evaluate ignore override effectivness
     res.score = score;
     m_transaction->shouldIgnoreOverride(res);
-    nginxionsDumpFeatures(m_transaction, res, nonFilterRes, poolName); // NginxionS: feature dump (training only)
-
+    nginxionsDumpFeatures(m_transaction, res); // NginxionS: feature dump (training only)
     dbgTrace(D_WAAP_SCANNER) << "score: " << score << " should ignore: " << ignoreOverride;
     // Add record about scores to the notes[] log (also reported in logs)
     if (score > 1.0f) {

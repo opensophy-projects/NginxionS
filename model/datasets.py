@@ -180,9 +180,10 @@ def norm(item):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--legit", help="legitimate.zip of the WAF Comparison Project")
-    ap.add_argument("--legit-fraction", type=float, default=1.0,
-                    help="share of the legitimate requests taken (default 1: all of them, the traffic of the "
-                         "real sites is the base of the model and it is not cheap to send it through the agent)")
+    ap.add_argument("--legit-fraction", type=float, default=0.15,
+                    help="share of the legitimate requests taken (the traffic of the real sites is the base of "
+                         "the model, but every request goes through the agent one by one and the dump of the "
+                         "features grows to gigabytes: the whole set does not fit on the runner)")
     ap.add_argument("--malicious", help="malicious.zip of the WAF Comparison Project")
     ap.add_argument("--mgm", help="nuclei/payloads of mgm-web-attack-payloads (its false-positives.txt are taken)")
     ap.add_argument("--payloads", help="the registry of the payloads (model/payload_registry.py, label 1)")
