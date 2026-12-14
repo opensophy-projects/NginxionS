@@ -16,10 +16,12 @@ namespace Waap {
 namespace SourceBan {
 
 struct SourceBan {
-    // the number of the refusals of the source in the window
-    size_t refusals = 0;
+    // the moments of the refusals of the source in the window (the old ones leave it)
+    std::deque<uint64_t> refusals;
     // until when the source is banned (the seconds since the epoch of the monotonic clock of the agent)
     uint64_t bannedUntil = 0;
+    // when the source was seen the last time
+    uint64_t lastSeen = 0;
 };
 
 class SourceBanList
