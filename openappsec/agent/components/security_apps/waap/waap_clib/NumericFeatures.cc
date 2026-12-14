@@ -63,7 +63,7 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
     }
     if (!value.empty()) {
         features.push_back("specials_" + to_string(countOf(specialBuckets,
-            sizeof(specialBuckets) / sizeof(specialBuckets[0]), shareOf(specials, value.size()))) + "_");
+            sizeof(specialBuckets) / sizeof(specialBuckets[0]), specials)) + "_");
     }
 
     // the entropy of the value: the payloads of the lists are random, the normal traffic is not. The buckets
