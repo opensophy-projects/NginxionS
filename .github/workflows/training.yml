@@ -138,3 +138,4 @@ jobs:
             model-work/report.md
             model-work/policy.json
             model-work/verdicts-*.jsonl
+            model-work/train.log

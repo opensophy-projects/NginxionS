@@ -25,6 +25,9 @@ MODEL_NAME="${MODEL_NAME:-$(date -u +%F)}"
 mkdir -p "$WORK"
 work="$(cd "$WORK" && pwd)"
 samples="$(cd "$(dirname "$SAMPLES")" && pwd)/$(basename "$SAMPLES")"
+# the journal of the run: it goes to the artifact of the run, so that a failure can be read after the run
+# (the journal of the run itself is not kept by the platform for that long)
+exec > >(tee -a "$work/train.log") 2>&1
 export NGINXIONS_FEATURES_DIR="$work/features"
 rm -rf "$NGINXIONS_FEATURES_DIR" "$work/dump-stock" "$work/dump-new"
 mkdir -p "$NGINXIONS_FEATURES_DIR" "$work/dump-stock"
