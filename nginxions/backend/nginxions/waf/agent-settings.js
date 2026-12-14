@@ -170,7 +170,7 @@ const state = async (settings) => {
 	const applied = await readText(APPLIED_FILE);
 	return {
 		failOpen: settings.failOpen,
-		sourceBan: settings.sourceBan,
+		sourceBan: settings.sourceBan ?? { enabled: false, events: 5, minutes: 10, durationMinutes: 10 },
 		// null: the agent has not started with NginxionS settings yet (older image or never restarted)
 		restartRequired: applied === null ? null : applied !== renderEnv(settings, await learningRole()),
 		model: await getModel(),
