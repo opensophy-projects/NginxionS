@@ -98,29 +98,90 @@ function SettingsCard() {
 					</div>
 				</div>
 			</div>
-			<Divider orientation="horizontal" />
-			<Row>
-				<Col span={12}>
-					<T id="nginxions.waf.agent-settings.source-ban.title" />
-				</Col>
-			</Row>
-			<Row>
-				<Col span={12}>
-					<T id="nginxions.waf.agent-settings.source-ban.hint" />
-				</Col>
-			</Row>
-			<Row>
-				<Col span={12}>
-					<Switch
-						name="source-ban-enabled"
-						isChecked={form.sourceBan.enabled}
-						onChange={(e) =>
-							setForm({ ...form, sourceBan: { ...form.sourceBan, enabled: e.target.checked } })
-						}
-					/>
-					<T id={`nginxions.waf.agent-settings.source-ban.${form.sourceBan.enabled ? "on" : "off"}`} />
-				</Col>
-			</Row>
+			<div className="row">
+				<div className="col-md-6 mb-3">
+					<label className="form-check form-switch">
+						<input
+							className="form-check-input"
+							type="checkbox"
+							checked={form.sourceBan.enabled}
+							onChange={(e) =>
+								setForm({ ...form, sourceBan: { ...form.sourceBan, enabled: e.target.checked } })
+							}
+						/>
+						<span className="form-check-label">
+							<T id="nginxions.waf.agent-settings.source-ban" />
+						</span>
+					</label>
+					<div className="form-hint mb-2">
+						<T id={`nginxions.waf.agent-settings.source-ban.${form.sourceBan.enabled ? "on" : "off"}`} />
+					</div>
+					{form.sourceBan.enabled && (
+						<>
+							<div className="input-group mb-2">
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.events" />
+								</span>
+								<input
+									type="number"
+									className="form-control"
+									min={1}
+									max={1000}
+									value={form.sourceBan.events}
+									onChange={(e) =>
+										setForm({
+											...form,
+											sourceBan: { ...form.sourceBan, events: Number(e.target.value) },
+										})
+									}
+								/>
+							</div>
+							<div className="input-group mb-2">
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.minutes" />
+								</span>
+								<input
+									type="number"
+									className="form-control"
+									min={1}
+									max={1440}
+									value={form.sourceBan.minutes}
+									onChange={(e) =>
+										setForm({
+											...form,
+											sourceBan: { ...form.sourceBan, minutes: Number(e.target.value) },
+										})
+									}
+								/>
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.minutes-unit" />
+								</span>
+							</div>
+							<div className="input-group">
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.duration" />
+								</span>
+								<input
+									type="number"
+									className="form-control"
+									min={1}
+									max={10080}
+									value={form.sourceBan.durationMinutes}
+									onChange={(e) =>
+										setForm({
+											...form,
+											sourceBan: { ...form.sourceBan, durationMinutes: Number(e.target.value) },
+										})
+									}
+								/>
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.minutes-unit" />
+								</span>
+							</div>
+						</>
+					)}
+				</div>
+			</div>
 			{form.sourceBan.enabled && (
 				<Row>
 					<Col span={6}>

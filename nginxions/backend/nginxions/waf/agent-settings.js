@@ -264,6 +264,14 @@ const internalWafAgent = {
 		await assertGlobalAccess(access, "waf_policy:manage");
 		const settings = await setSetting("waf.agent", {
 			failOpen: { enabled: data.fail_open.enabled, timeoutMs: data.fail_open.timeout_ms },
+			// NginxionS: the ban of a source by the agent itself (the ban of CrowdSec is off by default:
+			// the same refusals would ban the source twice)
+			sourceBan: {
+				enabled: data.source_ban?.enabled ?? false,
+				events: data.source_ban?.events ?? 5,
+				minutes: data.source_ban?.minutes ?? 10,
+				durationMinutes: data.source_ban?.durationMinutes ?? 10,
+			},
 		});
 		await writeEnv(settings);
 		await internalAuditLog.add(access, {

@@ -30,7 +30,7 @@ const DEFINITIONS = {
 		default: () => ({
 			failOpen: { enabled: true, timeoutMs: 50 },
 			// the ban of a source by the agent itself (waap_clib/SourceBan.h). It is off by the default:
-			// the sources are banned by CrowdSec (the page CrowdSec), and the two ban the same client twice.
+			// the ban of CrowdSec (the page CrowdSec) is off too, so the two do not ban the same client twice.
 			sourceBan: { enabled: false, events: 5, minutes: 10, durationMinutes: 10 },
 		}),
 		validate: (v) =>

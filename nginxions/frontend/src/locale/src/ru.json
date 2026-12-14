@@ -8744,23 +8744,26 @@
 	"nginxions.waf.agent-settings": {
 		"defaultMessage": "Настройки агента"
 	},
-	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban": {
+	"nginxions.waf.agent-settings.source-ban": {
 		"defaultMessage": "Бан источника средствами агента"
 	},
-	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban.off": {
+	"nginxions.waf.agent-settings.source-ban.off": {
 		"defaultMessage": "Выключен: источники банит CrowdSec (страница CrowdSec)."
 	},
-	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban.on": {
+	"nginxions.waf.agent-settings.source-ban.on": {
 		"defaultMessage": "Агент сам банит клиента, которого он отклоняет много раз подряд. Бан живёт в агенте, а не в CrowdSec: при перезапуске агента он остаётся."
 	},
-	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban-events": {
+	"nginxions.waf.agent-settings.source-ban.events": {
 		"defaultMessage": "Сколько отказов подряд"
 	},
-	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban-minutes": {
+	"nginxions.waf.agent-settings.source-ban.minutes": {
 		"defaultMessage": "За сколько минут"
 	},
-	"nginxions.waf.agent-settings.nginxions.waf.agent-settings.source-ban-duration": {
+	"nginxions.waf.agent-settings.source-ban.duration": {
 		"defaultMessage": "На сколько минут бан"
+	},
+	"nginxions.waf.agent-settings.source-ban.minutes-unit": {
+		"defaultMessage": "Минут"
 	},
 	"nginxions.waf.agent-settings.fail-open": {
 		"defaultMessage": "Fail-open"
