@@ -13,6 +13,10 @@ SourceBanList::SourceBanList(uint64_t windowSeconds, size_t maxEvents, uint64_t 
 {
 }
 
+SourceBanList::~SourceBanList()
+{
+}
+
 SourceBanList &
 SourceBanList::instance()
 {
