@@ -19,7 +19,7 @@ bool SourceBanList::recordRefusal(const string &sourceKey, uint64_t now)
         return false;
     }
     lock_guard<mutex> guard(m_mutex);
-    SourceState &state = m_sources[sourceKey];
+    SourceBan &state = m_sources[sourceKey];
     state.lastSeen = now;
     state.refusals.push_back(now);
     while (!state.refusals.empty() && state.refusals.front() + m_windowSeconds < now) {
@@ -53,7 +53,7 @@ void SourceBanList::sweep(uint64_t now)
 {
     lock_guard<mutex> guard(m_mutex);
     for (auto it = m_sources.begin(); it != m_sources.end();) {
-        const SourceState &state = it->second;
+        const SourceBan &state = it->second;
         if (state.bannedUntil <= now && state.lastSeen + m_windowSeconds < now) {
             it = m_sources.erase(it);
         } else {

@@ -10,7 +10,11 @@
 
 // NginxionS: the ban of a source by the agent itself (model/, docs/MODEL.md).
 //
-// The agent blocks a request that looks like an attack. A client that keeps...t the ban of a source: the count of its refusals and the time of the end of the ban
+// The agent blocks a request that looks like an attack. A client that keeps getting refused is banned for a
+// while: the count of its refusals and the time of the end of the ban.
+namespace Waap {
+namespace SourceBan {
+
 struct SourceBan {
     // the number of the refusals of the source in the window
     size_t refusals = 0;
@@ -22,29 +26,21 @@ class SourceBanList
 {
 public:
     SourceBanList(uint64_t windowSeconds, size_t maxEvents, uint64_t banSeconds, size_t maxSources);
+    ~SourceBanList();
 
-    // the number of the refusals of the source in the window; the source is banned when it is too many
-    bool recordRefusal(const std::string &sourceKey, uint64_t now);
+    // the source is refused and, if it refuses too often, banned; true when it is banned
+    bool recordRefusal(const std::string &source, uint64_t now);
 
-    // whether the source is banned now
-    bool isBanned(const std::string &sourceKey, uint64_t now) const;
-
-    // forgets the sources that were not seen for a long time
-    void sweep(uint64_t now);
+    // true when the source is banned now
+    bool isBanned(const std::string &source, uint64_t now);
 
 private:
-    struct SourceState {
-        std::deque<uint64_t> refusals;
-        uint64_t bannedUntil = 0;
-        uint64_t lastSeen = 0;
-    };
-
     uint64_t m_windowSeconds;
     size_t m_maxEvents;
     uint64_t m_banSeconds;
     size_t m_maxSources;
     mutable std::mutex m_mutex;
-    std::map<std::string, SourceState> m_sources;
+    std::map<std::string, SourceBan> m_sources;
 };
 
 }
