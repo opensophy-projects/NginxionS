@@ -179,8 +179,10 @@ def main(argv=None):
           f'{pct(new["tnr"])}, target >= {pct(args.target_tnr)}')
     # the fuzzing lists: the goal of the third generation of the model (the goal is not blocking: the model is
     # still learned on them, and the gates above decide whether it is released)
-    for key, label in (("registry/Fuzzing", "fuzzing lists"), ("registry/Directory Traversal", "directory traversal"),
-                       ("registry/XSS Injection", "xss"), ("registry/SQL Injection", "sql injection")):
+    for key, label in (("payloads:IntruderPayloads/Fuzzing", "fuzzing lists"),
+                       ("payloads:PayloadsAllTheThings/Directory Traversal", "directory traversal"),
+                       ("payloads:mgm-web-attack-payloads/XSS Injection", "xss"),
+                       ("payloads:PayloadsAllTheThings/SQL Injection", "sql injection")):
         cat = (new_cat.get(key) or {}).get("tpr")
         stock_cat_tpr = (stock_cat.get(key) or {}).get("tpr")
         if cat is None:
