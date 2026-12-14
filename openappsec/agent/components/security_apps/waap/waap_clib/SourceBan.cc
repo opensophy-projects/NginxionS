@@ -66,7 +66,7 @@ bool SourceBanList::isBanned(const string &sourceKey, uint64_t now) const
 
 void SourceBanList::sweep(uint64_t now)
 {
-    lock_guard<mutex> guard(m_mutex);
+    // the caller holds the lock (the sweep is called from recordRefusal)
     for (auto it = m_sources.begin(); it != m_sources.end();) {
         const SourceBan &state = it->second;
         if (state.bannedUntil <= now && state.lastSeen + m_windowSeconds < now) {

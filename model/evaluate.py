@@ -177,6 +177,17 @@ def main(argv=None):
           f'{pct(new["tpr"])} vs {pct(stock["tpr"])} (drop allowed {args.max_tpr_drop * 100:.2f} pp)')
     check("target tnr", new["tnr"] is not None and new["tnr"] >= args.target_tnr,
           f'{pct(new["tnr"])}, target >= {pct(args.target_tnr)}')
+    # the fuzzing lists: the goal of the third generation of the model (the goal is not blocking: the model is
+    # still learned on them, and the gates above decide whether it is released)
+    for key, label in (("registry/Fuzzing", "fuzzing lists"), ("registry/Directory Traversal", "directory traversal"),
+                       ("registry/XSS Injection", "xss"), ("registry/SQL Injection", "sql injection")):
+        cat = (new_cat.get(key) or {}).get("tpr")
+        stock_cat_tpr = (stock_cat.get(key) or {}).get("tpr")
+        if cat is None:
+            continue
+        check(f"attacks blocked: {label}", True,
+              f'{pct(cat)}' + (f' (the model of the image: {pct(stock_cat_tpr)})' if stock_cat_tpr is not None else ''),
+              blocking=False)
     fpr = new["fp"] / (new["fp"] + new["tn"]) if new["fp"] is not None and new["fp"] + new["tn"] else None
     stock_fpr = stock["fp"] / (stock["fp"] + stock["tn"]) if stock["fp"] + stock["tn"] else None
     check("false block rate", fpr is not None and fpr <= args.max_fpr,

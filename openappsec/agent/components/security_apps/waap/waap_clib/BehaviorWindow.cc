@@ -119,7 +119,7 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     size_t distinct = state.paths.size();
     if (distinct >= pathBuckets[0]) {
         result.names.push_back("bhw_paths_" + to_string(pathBuckets[bucketOf(pathBuckets,
-            sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]) + "_"));
+            sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]) + "_");
     }
 
     // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
@@ -138,7 +138,7 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
 
     if (total >= 5 && notFound * 2 >= total) {
         result.names.push_back("bhw_notfound_" + to_string(notFoundBuckets[bucketOf(notFoundBuckets,
-            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound])) + "_"));
+            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound)]) + "_");
     }
 
     // the client does not load the files of the site: a browser does, a fuzzer does not
@@ -148,19 +148,6 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
 
     state.indicators = result.names;
     return result;
-}
-
-void Window::sweep()
-{
-    lock_guard<mutex> guard(m_mutex);
-    const uint64_t now = static_cast<uint64_t>(time(nullptr));
-    for (auto it = m_clients.begin(); it != m_clients.end();) {
-        if (it->second.lastSeen + m_windowSeconds * 4 < now) {
-            it = m_clients.erase(it);
-        } else {
-            ++it;
-        }
-    }
 }
 
 }

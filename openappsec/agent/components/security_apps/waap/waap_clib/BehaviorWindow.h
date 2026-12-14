@@ -56,9 +56,6 @@ public:
     // the path is for a file of the site (a browser loads them, a fuzzer does not)
     static bool isStaticPath(const std::string &path);
 
-    // forgets the clients that were not seen for a long time
-    void sweep();
-
 private:
     struct ClientState {
         std::deque<Request> requests;
