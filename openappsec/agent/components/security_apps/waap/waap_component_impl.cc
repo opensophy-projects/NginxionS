@@ -15,6 +15,7 @@
 
 #include "debug.h"
 #include "user_identifiers_config.h"
+#include "waap_clib/SourceBan.h"
 #include "waap_clib/WaapAssetStatesManager.h"
 #include "waap_clib/Waf2Engine.h"
 #include "waap_clib/WaapConfigApi.h"
@@ -55,7 +56,7 @@ WaapComponent::Impl::Impl() :
             const char *ban_minutes = getenv("NGINXIONS_SOURCE_BAN_DURATION_MINUTES");
             const unsigned long window = minutes ? strtoul(minutes, NULL, 10) : 10;
             const unsigned long duration = ban_minutes ? strtoul(ban_minutes, NULL, 10) : window;
-            m_source_ban_list = Waap::SourceBan::SourceBanList(window * 60, max_events, duration * 60, 10000);
+            Waap::SourceBan::SourceBanList::instance().configure(window * 60, max_events, duration * 60);
         }
     }
 }
@@ -825,18 +826,4 @@ void
 WaapComponent::Impl::waf2_proc_exit()
 {
     ::xmlCleanupParser();
-
-// NginxionS: the window of the behavior of the clients (waap_clib/BehaviorWindow.h): the
-// indicators of it go to the score of the agent, like the words of the signatures.
-Waap::SourceBan::SourceBanList &
-WaapComponent::getSourceBanList()
-{
-    return m_source_ban_list;
-}
-
-Waap::Behavior::Window &
-WaapComponent::getBehaviorWindow()
-{
-    return pimpl->m_behavior_window;
-}
 }

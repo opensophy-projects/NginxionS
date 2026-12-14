@@ -73,11 +73,9 @@ private:
     WaapAssetStatesManager waapAssetStatesManager;
     std::unordered_set<std::string> m_seen_assets_id;
     // NginxionS: the behavior of the clients over a sliding window (the scanners and the fuzzers are
-    // seen by it: many different paths, many answers 404, no static files of the site)
-    Waap::Behavior::Window m_behavior_window;
-    // NginxionS: the ban of a source by the agent itself
-    // NginxionS: the ban of a source by the agent itself (waap_clib/SourceBan.h)
-    Waap::SourceBan::SourceBanList m_source_ban_list{600, 5, 600, 10000};
+    // seen by it: many different paths, many answers 404, no static files of the site) and the ban of a
+    // source are kept in their own classes (waap_clib/BehaviorWindow.h, waap_clib/SourceBan.h): they are
+    // one for all of the agent
 };
 
 #endif // __WAAP_COMPONENT_IMPL_H__

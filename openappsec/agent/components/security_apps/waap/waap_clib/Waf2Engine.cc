@@ -1,5 +1,7 @@
  
 
+#include "BehaviorWindow.h"
+#include "SourceBan.h"
 #include "Waf2Engine.h"
 #include "waap.h"
 #include "WaapAssetState.h"
@@ -85,7 +87,7 @@ void Waf2Transaction::start_response(int response_status, int http_version)
     // server, the files of the site it loads). The indicators of the window are the words of the model, and they
     // are weighed by it as any other word (model/, docs/MODEL.md).
     {
-        Waap::Behavior::Window &window = Singleton::Consume<WaapComponent>::by<WaapComponent>()->getBehaviorWindow();
+        Waap::Behavior::Window &window = Waap::Behavior::Window::instance();
         Waap::Behavior::Request record;
         record.timestamp = (uint64_t)time(nullptr);
         record.path = m_uriPath;
@@ -594,7 +596,7 @@ void Waf2Transaction::set_transaction_remote(const char* remote_addr, int remote
     // and of the files of the site): the indicators of it are the words of the model, so it weighs them as any
     // other word (model/, docs/MODEL.md). The window is read here, when the client is known: the request of the
     // window itself is recorded later, when the answer of the server is known.
-    Waap::Behavior::Window &window = Singleton::Consume<WaapComponent>::by<WaapComponent>()->getBehaviorWindow();
+    Waap::Behavior::Window &window = Waap::Behavior::Window::instance();
     m_behavior_indicators = window.indicatorsOf(m_source_identifier);
 }
 
@@ -1592,7 +1594,7 @@ Waf2Transaction::decideFinal(
         I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
         const uint64_t now = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
-        if (Singleton::Consume<WaapComponent>::by<WaapComponent>()->getSourceBanList().isBanned(
+        if (Waap::SourceBan::SourceBanList::instance().isBanned(
                 getSourceIdentifier(), now)) {
             dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): the source is banned: " << getSourceIdentifier();
             return true;
@@ -1654,7 +1656,7 @@ Waf2Transaction::decideFinal(
         I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
         const uint64_t now = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
-        if (Singleton::Consume<WaapComponent>::by<WaapComponent>()->getSourceBanList().recordRefusal(
+        if (Waap::SourceBan::SourceBanList::instance().recordRefusal(
                 getSourceIdentifier(), now)) {
             dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): the source is banned: " << getSourceIdentifier();
         }

@@ -13,6 +13,21 @@ SourceBanList::SourceBanList(uint64_t windowSeconds, size_t maxEvents, uint64_t 
 {
 }
 
+SourceBanList &
+SourceBanList::instance()
+{
+    static SourceBanList list(600, 5, 600, 10000);
+    return list;
+}
+
+void SourceBanList::configure(uint64_t windowSeconds, size_t maxEvents, uint64_t banSeconds)
+{
+    lock_guard<mutex> guard(m_mutex);
+    m_windowSeconds = windowSeconds;
+    m_maxEvents = maxEvents;
+    m_banSeconds = banSeconds;
+}
+
 bool SourceBanList::recordRefusal(const string &sourceKey, uint64_t now)
 {
     if (sourceKey.empty()) {

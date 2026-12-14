@@ -3,7 +3,6 @@
 #include "WaapScanner.h"
 #include "WaapScores.h"
 #include "Waf2Engine.h"
-#include "BehaviorWindow.h"
 #include "i_transaction.h"
 #include <algorithm>
 #include <string>

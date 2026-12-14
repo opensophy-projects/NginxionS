@@ -15,6 +15,13 @@ Window::Window(uint64_t windowSeconds, size_t maxClients)
     m_maxClients(maxClients)
 {}
 
+Window &
+Window::instance()
+{
+    static Window window(60, 10000);
+    return window;
+}
+
 Window::~Window()
 {}
 

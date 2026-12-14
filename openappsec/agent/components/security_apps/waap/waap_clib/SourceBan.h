@@ -28,6 +28,12 @@ public:
     SourceBanList(uint64_t windowSeconds, size_t maxEvents, uint64_t banSeconds, size_t maxSources);
     ~SourceBanList();
 
+    // the list of the agent: one for all of them (the ban is kept together)
+    static SourceBanList &instance();
+
+    // the parameters of the ban are set when the agent starts (they come from the environment)
+    void configure(uint64_t windowSeconds, size_t maxEvents, uint64_t banSeconds);
+
     // the source is refused and, if it refuses too often, banned; true when it is banned
     bool recordRefusal(const std::string &source, uint64_t now);
 

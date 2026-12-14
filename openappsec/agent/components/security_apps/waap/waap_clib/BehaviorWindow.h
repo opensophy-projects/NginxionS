@@ -42,6 +42,9 @@ public:
     Window(uint64_t windowSeconds = 60, size_t maxClients = 4096);
     ~Window();
 
+    // the window of the agent: one for all of them (the behavior of the clients is kept together)
+    static Window &instance();
+
     // the indicators of the behavior of the client: the names of the buckets of the window
     Indicators check(const std::string &clientKey, const Request &request);
 
