@@ -43,6 +43,11 @@ std::vector<std::string> ofValue(const std::string &value, unsigned int wordsCou
 {
     std::vector<std::string> features;
 
+    // an empty value tells nothing about anything
+    if (value.empty()) {
+        return features;
+    }
+
     // the length of the value (a value of the "or 1=1" kind is short, but a value of the
     // "and 1=0 UNION ALL SELECT ..." kind is not, and the length alone does not tell them apart)
     features.push_back("len_" + to_string(countOf(lenBuckets,

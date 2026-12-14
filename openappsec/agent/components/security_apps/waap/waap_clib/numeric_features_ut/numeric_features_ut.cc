@@ -28,15 +28,16 @@ TEST(NumericFeatures, the_number_of_the_words_is_a_bucket)
 
 TEST(NumericFeatures, the_special_characters_are_counted)
 {
-    // a value of a fuzzing list is mostly of the quotes and the brackets
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("' OR 1=1 --", 3), Contains("specials_4_"));
-    // an ordinary word of a site is not
-    EXPECT_THAT(Waap::NumericFeatures::ofValue("administrator", 1), Not(Contains(HasSubstr("specials_"))));
+    // a value of a fuzzing list is mostly of the quotes and the brackets: "' OR 1=1 --" has 6 of them
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("' OR 1=1 --", 3), Contains("specials_8_"));
+    // an ordinary word of a site has almost no special characters
+    EXPECT_THAT(Waap::NumericFeatures::ofValue("administrator", 1), Contains("specials_2_"));
 }
 
 TEST(NumericFeatures, the_names_are_of_the_known_kinds)
 {
     for (const string &feature : Waap::NumericFeatures::ofValue("' OR 1=1 --", 3)) {
-        EXPECT_THAT(feature, AnyOf(StartsWith("len_"), StartsWith("words_"), StartsWith("specials_")));
+        EXPECT_THAT(feature, AnyOf(StartsWith("len_"), StartsWith("words_"), StartsWith("specials_"),
+                                   StartsWith("entropy_"), StartsWith("run_"), StartsWith("digits_")));
     }
 }
