@@ -1182,7 +1182,7 @@ NewAppSecPracticeSpec::getWebAttacks() const
 }
 
 // NginxionS: the limiting of the errors of the server (the agent puts the source in a quarantine)
-const ErrorLimiting &
+const NewErrorLimiting &
 NewAppSecPracticeSpec::getErrorLimiting() const
 {
     return error_limiting;
