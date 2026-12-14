@@ -6,7 +6,7 @@
 #include <memory>
 
 #include "singleton.h"
-#include "waap_clib/BehaviorWindow.h"
+#include "../security_apps/waap/waap_clib/BehaviorWindow.h"
 #include "i_mainloop.h"
 #include "i_table.h"
 #include "i_static_resources_handler.h"

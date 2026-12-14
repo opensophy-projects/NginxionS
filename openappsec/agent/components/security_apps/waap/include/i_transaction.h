@@ -11,6 +11,8 @@
 #include "../waap_clib/DeepParser.h"
 #include "../waap_clib/OASchemaUpdaterConfConstant.h"
 #include "http_inspection_events.h"
+#include <string>
+#include <vector>
 
 enum HeaderType {
     UNKNOWN_HEADER,
@@ -52,6 +54,9 @@ public:
     virtual void addNote(const std::string &note) = 0;
     virtual bool shouldIgnoreOverride(const Waf2ScanResult &res) = 0;
     virtual bool reportScanResult(const Waf2ScanResult &res) = 0;
+    // NginxionS: the indicators of the behavior of the client (the window of the requests):
+    // the words of the model, which the model weighs as any other keyword
+    virtual const std::vector<std::string> &getBehaviorIndicators() const = 0;
     virtual const std::string getHost() const = 0;
     virtual Waap::OpenRedirect::State &getOpenRedirectState() = 0;
     virtual const std::string getLocation() const = 0;
