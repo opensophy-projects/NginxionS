@@ -1586,6 +1586,19 @@ Waf2Transaction::decideFinal(
             Waap::Scores::getScorePoolNameByLocation(m_scanResult->location) :
             poolName;
 
+    // NginxionS: the ban of the source by the agent itself (waap_clib/SourceBan.h): a source that was refused
+    // too many times is not served at all, until the end of the ban.
+    {
+        I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
+        if (Singleton::Consume<WaapComponent>::by<WaapComponent>()->getSourceBanList().isBanned(
+                getSourceIdentifier(), now)) {
+            dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): the source is banned: " << getSourceIdentifier();
+            return true;
+        }
+    }
+
     // decision of (either) API or Application module
      bool shouldBlock = false;
     // TODO:: base class for both, with common inteface
@@ -1632,6 +1645,19 @@ Waf2Transaction::decideFinal(
             mode
         );
         shouldBlock = isSuspicious();
+    }
+
+    // NginxionS: the ban of the source by the agent itself (waap_clib/SourceBan.h): a client that keeps
+    // getting refused is banned for a while. The bans of the sources are the same for all the hosts of the
+    // agent, so a client that moves from one host to another does not escape the ban.
+    if (shouldBlock) {
+        I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
+        if (Singleton::Consume<WaapComponent>::by<WaapComponent>()->getSourceBanList().recordRefusal(
+                getSourceIdentifier(), now)) {
+            dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): the source is banned: " << getSourceIdentifier();
+        }
     }
 
     dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): returning shouldBlock: " << shouldBlock;

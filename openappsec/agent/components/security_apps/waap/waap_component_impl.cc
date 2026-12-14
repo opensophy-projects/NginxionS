@@ -815,6 +815,12 @@ WaapComponent::Impl::waf2_proc_exit()
 
 // NginxionS: the window of the behavior of the clients (waap_clib/BehaviorWindow.h): the
 // indicators of it go to the score of the agent, like the words of the signatures.
+Waap::SourceBan::SourceBanList &
+WaapComponent::getSourceBanList()
+{
+    return m_source_ban_list;
+}
+
 Waap::Behavior::Window &
 WaapComponent::getBehaviorWindow()
 {

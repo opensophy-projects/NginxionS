@@ -75,6 +75,9 @@ private:
     // NginxionS: the behavior of the clients over a sliding window (the scanners and the fuzzers are
     // seen by it: many different paths, many answers 404, no static files of the site)
     Waap::Behavior::Window m_behavior_window;
+    // NginxionS: the ban of a source by the agent itself
+    // NginxionS: the ban of a source by the agent itself (waap_clib/SourceBan.h)
+    Waap::SourceBan::SourceBanList m_source_ban_list{600, 5, 600, 10000};
 };
 
 #endif // __WAAP_COMPONENT_IMPL_H__

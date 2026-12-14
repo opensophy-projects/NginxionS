@@ -7,6 +7,7 @@
 
 #include "singleton.h"
 #include "../security_apps/waap/waap_clib/BehaviorWindow.h"
+#include "../security_apps/waap/waap_clib/SourceBan.h"
 #include "i_mainloop.h"
 #include "i_table.h"
 #include "i_static_resources_handler.h"
@@ -53,6 +54,8 @@ public:
     // NginxionS: the window of the behavior of a client (the scanners and the fuzzers are seen by it,
     // not by the words of one request)
     Waap::Behavior::Window &getBehaviorWindow();
+    // NginxionS: the ban of a source by the agent itself (waap_clib/SourceBan.h)
+    Waap::SourceBan::SourceBanList &getSourceBanList();
 
     void init();
     void fini();

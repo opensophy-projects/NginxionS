@@ -88,6 +88,7 @@ add_library(waap_clib
     ParserPairs.cc
     NumericFeatures.cc
     BehaviorWindow.cc
+    SourceBan.cc
     Waf2Util2.cc
     ParserPDF.cc
     ParserKnownBenignSkipper.cc
@@ -113,6 +114,7 @@ add_definitions("-Wno-deprecated-declarations")
 # (model/, docs/MODEL.md)
 add_subdirectory(numeric_features_ut)
 add_subdirectory(behavior_window_ut)
+add_subdirectory(source_ban_ut)
 
 #target_link_libraries(waap_clib pm buffers generic_rulebase ip_utilities connkey report_messaging compression_utils -lz)
 
