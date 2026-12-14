@@ -38,9 +38,12 @@ public:
     bool recordRefusal(const std::string &source, uint64_t now);
 
     // true when the source is banned now
-    bool isBanned(const std::string &source, uint64_t now);
+    bool isBanned(const std::string &source, uint64_t now) const;
 
 private:
+    // the sources that were not seen for a long time are forgotten
+    void sweep(uint64_t now);
+
     uint64_t m_windowSeconds;
     size_t m_maxEvents;
     uint64_t m_banSeconds;

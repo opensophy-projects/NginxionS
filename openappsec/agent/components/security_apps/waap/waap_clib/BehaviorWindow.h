@@ -45,9 +45,6 @@ public:
     // the window of the agent: one for all of them (the behavior of the clients is kept together)
     static Window &instance();
 
-    // the indicators of the behavior of the client: the names of the buckets of the window
-    Indicators check(const std::string &clientKey, const Request &request);
-
     // the indicators of the client as they are now, without changing the window: they are the words of the
     // model of the request that is being handled (the window itself is changed when the answer of the server
     // is known)
