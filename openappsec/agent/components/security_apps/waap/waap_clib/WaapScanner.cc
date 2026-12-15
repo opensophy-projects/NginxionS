@@ -13,6 +13,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <cstdlib>
 
 USE_DEBUG_FLAG(D_WAAP_SCANNER);
 USE_DEBUG_FLAG(D_OA_SCHEMA_UPDATER);
@@ -202,9 +203,18 @@ nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res)
 {
     static const char *dir = "/var/log/nginxions-features";
     static int fd = -2;
+    // NginxionS: the dump is bounded. The training stack runs on a hosted runner that has about 14 GB of disk
+    // with the images on it: a dump that grows further fills the disk, and the runner dies ("the hosted runner
+    // lost communication with the server"). 2 GB is far more than the trainer reads; the cap is an env var so
+    // that the workflow can lower it. When it is reached the file is closed: the samples that come later have no
+    // rows, and the report of the run counts them as attacks without feature observations.
+    static long long written_total = 0;
+    static long long max_bytes = -1;
     if (fd == -2) {
         struct stat st;
         fd = -1;
+        const char *limit = getenv("NGINXIONS_FEATURES_MAX_MB");
+        max_bytes = (limit ? strtoll(limit, nullptr, 10) : 2048LL) * 1024LL * 1024LL;
         if (stat(dir, &st) == 0 && S_ISDIR(st.st_mode)) {
             std::string path = std::string(dir) + "/" + std::to_string(getpid()) + ".jsonl";
             fd = open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
@@ -220,8 +230,14 @@ nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res)
         ",\"keywords\":" + nginxionsJson(res.keywordsAfterFilter) +
         ",\"combinations\":" + nginxionsJson(res.keywordCombinations) +
         ",\"score\":" + score + "}\n";
+    if (written_total + (long long)line.size() > max_bytes) {
+        close(fd);
+        fd = -1;
+        dbgWarning(D_WAAP) << "NginxionS: the feature dump reached its limit, the rest of it is not written";
+        return;
+    }
     ssize_t written = write(fd, line.data(), line.size());
-    (void)written;
+    if (written > 0) written_total += written;
 }
 
 bool Waap::Scanner::suspiciousHit(Waf2ScanResult& res, DeepParser &dp,

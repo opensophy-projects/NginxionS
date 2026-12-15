@@ -3,7 +3,8 @@
 the noise of the lists of the scanners, and without the payloads that are known to be harmless.
 
 The output is a JSONL file of the samples (label 1, an attack): every payload is sent in two forms, like the
-WAF Comparison Project — GET `?p=<payload>` and POST `p=<payload>`. The file is read by `model/datasets.py`
+WAF Comparison Project — GET `?p=<payload>` and POST `p=<payload>` — or in the GET form only (`--forms get`,
+half the requests through the real agent of the training). The file is read by `model/datasets.py`
 (`--payloads`), which mixes it with the legitimate traffic of the WAF Comparison Project, the attacks of it and
 the false positives of mgm-web-attack-payloads.
 
@@ -193,6 +194,14 @@ def two_forms(payload):
     ]
 
 
+def one_form(payload):
+    """the GET form only: the agent scans the same value in the query and in the body, so the model finds the
+    same words in both, while every request of the set goes through the real agent one by one (the hosted
+    runner of the training, model/, has time and disk for one form of the registry)"""
+    quoted = urllib.parse.quote(payload).replace("%25", "%")
+    return [("GET", f"/?p={quoted}", {"User-Agent": UA}, "")]
+
+
 def mgm_false_positives(mgm_root):
     """the normalized payloads of the false positives of mgm: they are in the set as label 0 already"""
     out = set()
@@ -251,8 +260,9 @@ def iter_text_files(root):
             yield repo_dir.name, path, cls
 
 
-def build(root, mgm_root=None):
-    """the unique samples of the attacks: every payload in its GET and POST form"""
+def build(root, mgm_root=None, forms="both"):
+    """the unique samples of the attacks: every payload in its GET and POST form (or in the GET form only,
+    see one_form)"""
     seen = set()
     exclude = mgm_false_positives(mgm_root) if mgm_root else set()
     for repo_name, path, cls in iter_text_files(root):
@@ -277,7 +287,7 @@ def build(root, mgm_root=None):
                 continue
             seen.add(digest)
             group = f"payload:{repo_name}:{cls}:{digest[:16]}"
-            for method, url, headers, data in two_forms(payload):
+            for method, url, headers, data in (two_forms(payload) if forms == "both" else one_form(payload)):
                 yield {
                     "label": 1,
                     "source": f"payloads:{repo_name}",
@@ -294,6 +304,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", required=True, help="the directory with the clones of the repositories")
     ap.add_argument("--mgm", help="mgm-web-attack-payloads (its false positives are excluded from the attacks)")
+    ap.add_argument("--forms", choices=["both", "get"], default="both",
+                    help="the forms of a payload that are sent: both (GET and POST) or get only (half the requests "
+                         "through the real agent)")
     ap.add_argument("--out", required=True, help="the JSONL file of the samples")
     args = ap.parse_args(argv)
 
@@ -301,10 +314,10 @@ def main(argv=None):
     mgm = Path(args.mgm) if args.mgm else None
     n = 0
     with open(args.out, "w", encoding="utf-8") as out:
-        for sample in build(root, mgm):
+        for sample in build(root, mgm, args.forms):
             out.write(json.dumps(sample, ensure_ascii=False) + "\n")
             n += 1
-    print(f"unique payloads (in two forms): {n}", file=sys.stderr)
+    print(f"unique payloads (forms: {args.forms}): {n}", file=sys.stderr)
 
 
 if __name__ == "__main__":

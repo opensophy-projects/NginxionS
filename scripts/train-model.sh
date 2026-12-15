@@ -158,11 +158,17 @@ openappsec_id="$("${compose[@]}" ps -q openappsec)"
 find "$NGINXIONS_FEATURES_DIR" -maxdepth 1 -name "*.jsonl" -type f -exec mv {} "$work/dump-stock/" \; 2>/dev/null || \
   fail "the agent wrote no features (check: docker exec $openappsec_id ls -la /var/log/nginxions-features)"
 [ -n "$(find "$work/dump-stock" -name "*.jsonl" -type f -print -quit)" ] || fail "no feature files found in $work/dump-stock"
+echo "    dump-stock: $(du -sh "$work/dump-stock" | cut -f1) ($(cat "$work"/dump-stock/*.jsonl | wc -l) rows)"
 
 step "training"
+# NginxionS: the trainer holds the whole feature dump in memory, and the hosted runner has 16 GB: the stack is
+# stopped while it runs (nothing of it is needed until the new model is installed), so that the kernel does not
+# kill the runner instead. It is started again for the install of the model.
+"${compose[@]}" stop nginxions openappsec test-upstream > /dev/null 2>&1 || true
 "$PYTHON" model/train.py --samples "$samples" --dump "$work/dump-stock" --verdicts "$work/verdicts-stock.jsonl" \
   --base "$work/waap-stock.data" --name "$MODEL_NAME" --out "$work/out" --l2 "${L2:-0.2}" \
   --max-fpr "${MAX_FPR:-0.03}" --fp-cost "${FP_COST:-3.0}"
+"${compose[@]}" start nginxions openappsec test-upstream > /dev/null 2>&1 || true
 
 step "install the new model like an administrator (WAF -> Agent -> model), the agent restarts"
 curl -sS --fail-with-body --max-time 300 -k -b "$JAR" -X PUT -H 'Content-Type: application/octet-stream' \
@@ -188,6 +194,7 @@ ls -la "$NGINXIONS_FEATURES_DIR" >&2 || fail "cannot list feature dump directory
 find "$NGINXIONS_FEATURES_DIR" -maxdepth 1 -name "*.jsonl" -type f -exec mv {} "$work/dump-new/" \; 2>/dev/null || \
   fail "the agent wrote no features with the new model (check: docker exec $openappsec_id ls -la /var/log/nginxions-features)"
 [ -n "$(find "$work/dump-new" -name "*.jsonl" -type f -print -quit)" ] || fail "no feature files found in $work/dump-new after model update"
+echo "    dump-new: $(du -sh "$work/dump-new" | cut -f1) ($(cat "$work"/dump-new/*.jsonl | wc -l) rows)"
 
 step "comparison and the release gate"
 "$PYTHON" model/evaluate.py --samples "$samples" --stock "$work/verdicts-stock.jsonl" \
