@@ -12,8 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       legit_fraction:
-        description: Share of the legitimate requests of the WAF Comparison Project (0.15 = about 1.5 h, the
-          whole set does not fit on the runner: the dump of the features grows to gigabytes)
+        description: >-
+          Share of the legitimate requests of the WAF Comparison Project (0.15 = about 1.5 h; the whole set
+          does not fit on the runner, the dump of the features grows to gigabytes)
         default: "0.15"
       l2:
         description: L2 regularization of the logistic regression
