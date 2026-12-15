@@ -169,6 +169,12 @@ step "training"
   --base "$work/waap-stock.data" --name "$MODEL_NAME" --out "$work/out" --l2 "${L2:-0.2}" \
   --max-fpr "${MAX_FPR:-0.03}" --fp-cost "${FP_COST:-3.0}"
 "${compose[@]}" start nginxions openappsec test-upstream > /dev/null 2>&1 || true
+# the containers were stopped for the training: the upload below needs the admin API of nginxions again
+for i in $(seq 1 60); do
+  curl -sk --max-time 5 "$ADMIN/api/" | grep -q '"status": *"OK"' && break
+  [ "$i" = 60 ] && fail "the admin API did not come back after the training"
+  sleep 2
+done
 
 step "install the new model like an administrator (WAF -> Agent -> model), the agent restarts"
 curl -sS --fail-with-body --max-time 300 -k -b "$JAR" -X PUT -H 'Content-Type: application/octet-stream' \
