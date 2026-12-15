@@ -133,7 +133,7 @@ security → Run workflow.
 | Проверка | Блокирует |
 |---|---|
 | Semgrep, CodeQL | высокие и критические находки **в коде NginxionS** (`nginxions/backend/nginxions`, `nginxions/frontend/src/nginxions`, `openappsec`, `deploy`, `scripts`, `.github`); в коде upstream NPMplus — только в отчёт |
-| Gitleaks | любая находка (примеры upstream исключены в `.github/security/gitleaks.toml` с причинами) |
+| Gitleaks | любая находка. Настройки находятся в `.github/security/gitleaks.toml`, проверенные исторические совпадения из #316 перечислены по коммиту, файлу, правилу и строке в `.github/security/gitleaks-history.ignore`. Для новых коммитов эти отпечатки не действуют. |
 | OSV-Scanner | высокие и критические, **если есть исправленная версия** |
 | Trivy (образы) | высокие и критические с исправленной версией; секреты в слоях — высокие и критические |
 | Dockle | FATAL |

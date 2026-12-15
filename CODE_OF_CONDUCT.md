@@ -199,6 +199,7 @@ flowchart LR
     - `tools.env` — образы и версии всех сканеров, закреплённые по digest
     - `semgrep.yml` — правила Semgrep для NginxionS: таймауты запросов, shell, сырой HTML, SQL из шаблонов; из наших ошибок — регулярные выражения из переменных, секреты в логах, shell из Lua nginx, сокет Docker и privileged в compose, небезопасные строки C в агенте
     - `waf-baseline.json` — базовая оценка WAF (GoTestWAF) и допуск: ниже — тест `waf-score` падает
+    - `gitleaks-history.ignore` — точные отпечатки проверенных примеров для сканирования истории Git
     - `gitleaks.toml` — Gitleaks: стандартные правила и места с примерами вместо секретов
     - `codeql.yml` — CodeQL: что не код продукта
     - `hadolint.yaml` — hadolint: отключённые правила с причинами
