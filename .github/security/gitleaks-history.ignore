@@ -1,0 +1,252 @@
+# Issue #316: only the reviewed commit:file:rule:line fingerprints. No path or branch exemptions.
+# Cloud credential filtering test. Same example ID as the imported AWS documentation. 1 fingerprints.
+737c44257afb69f03601f03635cbf715b65feaa3:model/test_model.py:aws-access-token:190
+# Byte-identical gen-2 WAAP model (Git blob 1d944b05f70f83202428bd6df1ba5ecd3ffc3d4b). 62 fingerprints.
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:100838
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:101225
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:122828
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:124016
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:127041
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:136424
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:159711
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:165002
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:165717
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:169094
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:169963
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:179412
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:194207
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:194295
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:194933
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:196374
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:196847
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:203821
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:204074
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:204602
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:205075
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:206087
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:206307
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:206813
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:207121
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:207405
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:223898
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:225086
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:228111
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:237494
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:260781
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:266072
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:266787
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:270164
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:271033
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:280482
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:295277
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:295365
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:296003
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:297444
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:297917
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:304891
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:305144
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:305672
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:306145
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:307157
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:307377
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:307883
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:308191
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:40664
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:41636
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:44111
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:51788
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:70841
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:75170
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:75755
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:78518
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:79229
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:86960
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:99065
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:99137
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/generations/gen-2/waap.data:generic-api-key:99659
+# Removed third-party documentation and search terms. Lines verified against the import sources.tsv. 185 fingerprints.
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/API Key Leaks/IIS-Machine-Keys.md.txt:generic-api-key:12
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/API Key Leaks/IIS-Machine-Keys.md.txt:generic-api-key:36
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/API Key Leaks/IIS-Machine-Keys.md.txt:generic-api-key:55
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/API Key Leaks/IIS-Machine-Keys.md.txt:generic-api-key:56
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/API Key Leaks/IIS-Machine-Keys.md.txt:generic-api-key:60
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/API Key Leaks/IIS-Machine-Keys.md.txt:generic-api-key:62
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/File Inclusion/Wrappers.md.txt:curl-auth-user:25
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_active-directory_ad-adds-linux.md.txt:generic-api-key:28
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_cheatsheets_mimikatz-cheatsheet.md.txt:generic-api-key:49
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_cheatsheets_mimikatz-cheatsheet.md.txt:generic-api-key:51
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_cloud_aws_aws-access-token.md.txt:aws-access-token:10
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_cloud_aws_aws-metadata.md.txt:generic-api-key:19
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_cloud_aws_aws-metadata.md.txt:generic-api-key:28
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_cloud_aws_aws-s3-bucket.md.txt:generic-api-key:7
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_containers_docker.md.txt:curl-auth-user:41
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_containers_docker.md.txt:curl-auth-user:47
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_containers_docker.md.txt:curl-auth-user:48
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Fuzzing/docs_redteam_evasion_windows-dpapi.md.txt:generic-api-key:13
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1011
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1022
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1034
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1036
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1038
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1044
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1055
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1062
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1068
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1073
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1086
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1088
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1094
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:11
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:110
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1110
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1115
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1120
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1125
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1127
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1145
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1153
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1155
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1157
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1186
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1203
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1206
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1209
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1211
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1213
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1215
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1221
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1223
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1225
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1239
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1241
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1243
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1264
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1266
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:127
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1290
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1299
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1301
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1316
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1318
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1320
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1348
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1357
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1359
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1361
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:1363
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:164
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:188
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:203
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:218
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:223
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:230
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:232
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:234
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:236
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:239
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:245
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:247
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:249
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:252
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:264
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:282
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:308
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:310
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:315
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:332
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:335
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:368
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:375
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:377
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:382
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:385
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:391
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:398
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:40
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:418
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:425
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:430
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:435
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:45
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:452
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:461
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:468
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:471
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:481
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:484
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:503
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:505
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:507
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:510
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:518
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:525
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:532
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:534
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:553
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:556
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:566
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:572
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:576
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:579
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:596
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:6
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:607
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:614
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:626
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:638
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:644
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:650
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:653
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:662
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:670
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:672
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:690
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:692
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:696
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:708
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:727
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:740
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:742
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:762
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:764
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:768
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:770
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:777
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:779
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:785
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:799
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:8
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:809
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:811
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:833
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:836
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:839
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:842
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:846
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:848
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:859
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:86
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:867
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:871
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:875
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:877
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:88
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:884
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:890
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:892
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:894
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:900
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:902
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:908
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:911
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:913
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:923
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:961
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:973
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:978
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:981
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:983
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:992
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:995
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Insecure Source Code Management/Files_github-dorks.txt.txt:generic-api-key:997
+f4f5fa75adb516e6b44783da2e0c0739743bfc7c:training/payload-registry/Server_Side_Request_Forgery/SSRF-Cloud-Instances.md.txt:curl-auth-header:87

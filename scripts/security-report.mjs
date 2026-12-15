@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Security report of NginxionS: reads the results of every scanner of the pipeline (.github/workflows/security.yml,
 // scripts/scan-images.sh, scripts/test-dast.sh), applies the policy below and writes
-//   <out>/security-report.md     the summary (also the summary of the run on GitHub)
+//   <out>/security-report.md     the report with every blocking finding
 //   <out>/security-report.html   the same as a page, with every finding
 //   <out>/sbom/<name>.html       each SBOM to read, search and copy; its CycloneDX, SPDX and CSV files next to it
 // It exits 1 when the policy fails the run: a blocking finding, or an expected check that left no result (a check
@@ -861,7 +861,7 @@ const countBy = (findings) => Object.fromEntries(SEVERITIES.map((s) => [s, findi
 const where = (f) => (f.location ? `\`${md(f.location)}\`` : "");
 const link = (f) => (f.url ? `[${md(f.rule)}](${f.url})` : md(f.rule));
 
-const markdown = () => {
+const markdown = (summaryOnly = false) => {
 	const out = [];
 	out.push("# Отчёт безопасности NginxionS", "");
 	out.push(
@@ -887,7 +887,7 @@ const markdown = () => {
 	}
 	out.push(
 		"",
-		"Серьёзность — открытые находки; **Ложные** — ложные срабатывания (инструмент ошибся, причина в списке ниже); **Принято** — настоящие находки, принятые с причиной и сроком.",
+		"Серьёзность — открытые находки; **Ложные** — ложные срабатывания (инструмент ошибся, причина в полном отчёте); **Принято** — настоящие находки, принятые с причиной и сроком.",
 		"",
 		"✅ открытых нет · ⚠️ есть открытые, не блокируют · ❌ блокирует · ❗ проверка не дала результата · ➖ не запускалась в этом прогоне",
 		"",
@@ -897,14 +897,17 @@ const markdown = () => {
 		for (const c of broken) out.push(`- **${md(c.tool)}**: ${c.error || "файл результата не найден — шаг упал или не запускался"}`);
 		out.push("");
 	}
+	if (summaryOnly) {
+		out.push("Полный список находок и SBOM — в артефакте `security-report` этого прогона. Откройте `security-report.html` или `findings.json`.");
+		return out.join("\n");
+	}
 	if (blocking.length) {
 		out.push("## Блокирующие находки", "");
 		out.push("| Серьёзность | Инструмент | Правило | Что | Где | Исправление |", "|---|---|---|---|---|---|");
-		for (const f of blocking.slice(0, 200))
+		for (const f of blocking)
 			out.push(
 				`| ${SEVERITY_RU[f.severity]} | ${md(f.check.tool)} | ${link(f)} | ${md(f.title)}${f.expired ? ` *(срок принятия риска истёк ${f.expired.until})*` : ""} | ${where(f)} | ${md(f.fix ?? "")} |`,
 			);
-		if (blocking.length > 200) out.push("", `…и ещё ${blocking.length - 200} — в security-report.html.`);
 		out.push("");
 	}
 	const placesOf = (g) =>
@@ -1117,7 +1120,7 @@ if (outDir) {
 		copyFileSync(file, dest);
 	}
 }
-if (args.summary) writeFileSync(args.summary, `${report.slice(0, 900_000)}\n`, { flag: "a" });
+if (args.summary) writeFileSync(args.summary, `${markdown(true)}\n`, { flag: "a" });
 
 for (const c of checks)
 	console.log(

@@ -72,6 +72,8 @@ function runReport(t, scans, { now = "2026-11-24", scope = "published" } = {}) {
 			input,
 			"--out",
 			output,
+			"--summary",
+			join(output, "summary.md"),
 			"--expect",
 			scope === "published" ? "published" : "",
 			"--scope",
@@ -81,7 +83,7 @@ function runReport(t, scans, { now = "2026-11-24", scope = "published" } = {}) {
 	);
 	assert.ifError(result.error);
 	assert.equal(result.signal, null, result.stderr);
-	return { ...result, findings: JSON.parse(readFileSync(join(output, "findings.json"), "utf8")) };
+	return { ...result, output, findings: JSON.parse(readFileSync(join(output, "findings.json"), "utf8")) };
 }
 
 const grype = {
@@ -287,4 +289,23 @@ test("template write triage applies only to its reviewed source line", (t) => {
 	}));
 	const report = runReport(t, { "codeql-javascript-typescript.sarif": { runs: [{ results }] } }, { scope: "source" });
 	assert.deepEqual(report.findings.map(({ verdict }) => verdict), ["false-positive", "open"]);
+});
+
+test("weekly reports keep every blocker in the artifact and only counts in the Actions summary", (t) => {
+	const results = Array.from({ length: 264 }, (_, i) => ({
+		ruleId: "example",
+		message: { text: "redacted finding" },
+		locations: [{ physicalLocation: { artifactLocation: { uri: "example.txt" }, region: { startLine: i + 1 } } }],
+	}));
+	const report = runReport(t, { "gitleaks.sarif": { runs: [{ results }] } }, { scope: "source" });
+	assert.equal(report.status, 1);
+	assert.equal(report.findings.filter((f) => f.verdict === "blocking").length, results.length);
+	const read = (file) => readFileSync(join(report.output, file), "utf8");
+	const summary = read("summary.md");
+	assert.match(summary, /блокирующих находок: 264/);
+	assert.match(summary, /security-report.html/);
+	assert.doesNotMatch(summary, /example\.txt|redacted finding/);
+	const blockers = read("security-report.md").split("## Блокирующие находки")[1].split("\n## ")[0];
+	assert.equal(blockers.match(/example\.txt:/g)?.length, results.length);
+	assert.match(read("security-report.html"), /example\.txt:264/);
 });
