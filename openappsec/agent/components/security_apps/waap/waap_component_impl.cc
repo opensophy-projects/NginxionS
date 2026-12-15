@@ -51,13 +51,12 @@ WaapComponent::Impl::Impl() :
     // the environment of the agent: they are set by the backend from the GUI (the entrypoint reads them).
     if (const char *events = getenv("NGINXIONS_SOURCE_BAN_EVENTS")) {
         const unsigned long max_events = strtoul(events, NULL, 10);
-        if (max_events > 0) {
-            const char *minutes = getenv("NGINXIONS_SOURCE_BAN_MINUTES");
-            const char *ban_minutes = getenv("NGINXIONS_SOURCE_BAN_DURATION_MINUTES");
-            const unsigned long window = minutes ? strtoul(minutes, NULL, 10) : 10;
-            const unsigned long duration = ban_minutes ? strtoul(ban_minutes, NULL, 10) : window;
-            Waap::SourceBan::SourceBanList::instance().configure(window * 60, max_events, duration * 60);
-        }
+        // 0 turns the ban off (it is off by default: see deploy/openappsec/agent/nginxions-entry.sh)
+        const char *minutes = getenv("NGINXIONS_SOURCE_BAN_MINUTES");
+        const char *ban_minutes = getenv("NGINXIONS_SOURCE_BAN_DURATION_MINUTES");
+        const unsigned long window = minutes ? strtoul(minutes, NULL, 10) : 10;
+        const unsigned long duration = ban_minutes ? strtoul(ban_minutes, NULL, 10) : window;
+        Waap::SourceBan::SourceBanList::instance().configure(window * 60, max_events, duration * 60);
     }
 }
 

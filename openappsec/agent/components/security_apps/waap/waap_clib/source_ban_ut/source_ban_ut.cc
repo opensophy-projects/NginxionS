@@ -37,6 +37,16 @@ TEST(SourceBan, the_sources_are_kept_apart)
     EXPECT_FALSE(bans.isBanned("5.6.7.8", 1000));
 }
 
+TEST(SourceBan, a_list_with_no_events_bans_nobody)
+{
+    // the ban is off by default (NGINXIONS_SOURCE_BAN_EVENTS=0): no source is ever banned
+    Waap::SourceBan::SourceBanList bans(600, 0, 600, 100);
+    for (size_t i = 0; i < 100; i++) {
+        EXPECT_FALSE(bans.recordRefusal("1.2.3.4", 1000));
+    }
+    EXPECT_FALSE(bans.isBanned("1.2.3.4", 1000));
+}
+
 TEST(SourceBan, the_old_refusals_leave_the_window)
 {
     Waap::SourceBan::SourceBanList bans(600, 3, 600, 100);

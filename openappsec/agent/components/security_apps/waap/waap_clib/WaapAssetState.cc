@@ -13,7 +13,8 @@
 #include "agent_core_utilities.h"
 #include <algorithm>
 #include <cctype>
-#include <fstream>#include <boost/regex.hpp>
+#include <fstream>
+#include <boost/regex.hpp>
 
 #define MAX_CACHE_VALUE_SIZE 1024
 

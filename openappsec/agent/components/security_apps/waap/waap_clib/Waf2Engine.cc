@@ -1651,8 +1651,10 @@ Waf2Transaction::decideFinal(
 
     // NginxionS: the ban of the source by the agent itself (waap_clib/SourceBan.h): a client that keeps
     // getting refused is banned for a while. The bans of the sources are the same for all the hosts of the
-    // agent, so a client that moves from one host to another does not escape the ban.
-    if (shouldBlock) {
+    // agent, so a client that moves from one host to another does not escape the ban. Only the attacks are
+    // counted: a block of the user limits or of the CSRF protection is not an attack, and the rate limit and
+    // the limiting of the errors are decided by their own policies (decideResponse), not here.
+    if (shouldBlock && isSuspicious()) {
         I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
         const uint64_t now = static_cast<uint64_t>(
             std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());

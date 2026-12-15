@@ -11,8 +11,9 @@ NGINXIONS_FAIL_OPEN=true
 NGINXIONS_FAIL_OPEN_TIMEOUT_MS=50
 NGINXIONS_SMARTSYNC=false
 NGINXIONS_LEARNING_VIA=local
-# the ban of a source by the agent itself (the client that keeps getting refused is banned)
-NGINXIONS_SOURCE_BAN_EVENTS=5
+# the ban of a source by the agent itself (the client that keeps getting refused is banned); off by
+# default: it is turned on in WAF -> Agent, and CrowdSec bans the sources of the deployment already
+NGINXIONS_SOURCE_BAN_EVENTS=0
 NGINXIONS_SOURCE_BAN_MINUTES=10
 NGINXIONS_SOURCE_BAN_DURATION_MINUTES=10
 export NGINXIONS_SOURCE_BAN_EVENTS NGINXIONS_SOURCE_BAN_MINUTES NGINXIONS_SOURCE_BAN_DURATION_MINUTES

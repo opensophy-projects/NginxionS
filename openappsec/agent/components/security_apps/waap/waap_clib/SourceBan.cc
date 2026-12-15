@@ -20,7 +20,7 @@ SourceBanList::~SourceBanList()
 SourceBanList &
 SourceBanList::instance()
 {
-    static SourceBanList list(600, 5, 600, 10000);
+    static SourceBanList list(600, 0, 600, 10000);
     return list;
 }
 
@@ -34,7 +34,7 @@ void SourceBanList::configure(uint64_t windowSeconds, size_t maxEvents, uint64_t
 
 bool SourceBanList::recordRefusal(const string &sourceKey, uint64_t now)
 {
-    if (sourceKey.empty()) {
+    if (sourceKey.empty() || m_maxEvents == 0) {
         return false;
     }
     lock_guard<mutex> guard(m_mutex);
