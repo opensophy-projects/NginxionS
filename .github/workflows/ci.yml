@@ -521,6 +521,8 @@ jobs:
           rm images.tar.zst
       - name: ${{ matrix.suite }}
         env:
+          # Only the runner binding changes. Peers still use 443 inside the stack.
+          NGINXIONS_HTTPS_PORT: "18443"
           DAST_LEVEL: ${{ needs.level.outputs.level }}
           NGINXIONS_REGISTRY: docker.io/${{ env.NAMESPACE }}
           FROM_REGISTRY: docker.io/${{ env.NAMESPACE }}

@@ -290,6 +290,9 @@ held_version=$(node_field "${NODE_ID[node2]}" .info.package_version)
 # both nodes have the label "cluster": lab.local goes to every node with it
 call manager PUT /nginxions/nodes/label-hosts/cluster "{\"host_ids\": [$lab_id]}" | jq -e ". == [$lab_id]" > /dev/null \
   || fail "lab.local was not given to the label cluster"
+until_ok "the canary did not report the new package" 40 3 changed_package node1 "${version_before[node1]}"
+canary_version=$(applied_version node1)
+[ -n "$canary_version" ] || fail "the canary has no applied package"
 until_ok "the canary node1 does not serve lab.local" 40 3 serves node1 lab.local
 sleep 35
 serves node2 lab.local && fail "node2 got the change before the staged rollout reached it"
@@ -299,8 +302,13 @@ until_ok "node2 does not serve lab.local after the rollout to all nodes" 40 3 se
 # back to the package before on node2 only: lab.local goes from it, node1 keeps it
 call manager PUT "/nginxions/nodes/${NODE_ID[node2]}/packages" "{\"version\": \"$held_version\"}" \
   | jq -e '.pinned.by == "manual"' > /dev/null || fail "node2 was not held on its package before"
+# A failed connection is not proof of rollback. Wait for the acknowledged version
+# and a working original host before checking the two different configurations.
+pinned_package() { [ "$(applied_version node2)" = "$held_version" ] && proxied node2; }
+until_ok "node2 did not restore its pinned package and $DOMAIN" 40 3 pinned_package
 until_ok "node2 still serves lab.local held on its package before" 40 3 not_serves node2 lab.local
-serves node1 lab.local || fail "node1 dropped lab.local when node2 was rolled back"
+[ "$(applied_version node1)" = "$canary_version" ] || fail "node1 changed package when node2 was rolled back"
+until_ok "node1 dropped lab.local when node2 was rolled back" 5 2 serves node1 lab.local
 call manager PUT "/nginxions/nodes/${NODE_ID[node2]}/packages" '{"version": null}' > /dev/null
 until_ok "node2 does not serve lab.local again" 40 3 serves node2 lab.local
 call manager PUT /nginxions/nodes/staged '{"staged": false}' > /dev/null

@@ -66,6 +66,9 @@ jobs:
   acceptance:
     name: Import and run without registry
     needs: pack
+    env:
+      # Keep the runner’s own HTTPS listener free during installation and air-gap tests.
+      NGINXIONS_HTTPS_PORT: "18443"
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -111,7 +114,7 @@ jobs:
         if: inputs.ci_image_tag != ''
         run: |
           installation=$(sudo mktemp -d /var/tmp/nginxions-install-test.XXXXXXXX)/installed
-          sudo scripts/install.sh --dir "$installation"
+          sudo --preserve-env=NGINXIONS_HTTPS_PORT scripts/install.sh --dir "$installation"
           bash scripts/test-installed-broker.sh "$installation"
           printf 'n\n' | sudo "$installation/uninstall.sh" --yes
           sudo test ! -e "$installation"

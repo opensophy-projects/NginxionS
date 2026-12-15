@@ -212,6 +212,7 @@ jobs:
           [ "$LEVEL" = extended ] && all=(--log-opts=--all)
           docker run --rm -v "$PWD:/repo" -w /repo -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory \
             -e GIT_CONFIG_VALUE_0='*' "$GITLEAKS_IMAGE" git "${all[@]}" --config .github/security/gitleaks.toml --redact \
+            --gitleaks-ignore-path .github/security/gitleaks-history.ignore \
             --report-format sarif --report-path out/gitleaks.sarif --exit-code 0 --log-level warn .
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always() && hashFiles('out/gitleaks.sarif') != ''
