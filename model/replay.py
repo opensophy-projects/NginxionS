@@ -26,6 +26,12 @@ import urllib.parse
 SKIP = {"host", "content-length", "connection", "transfer-encoding", "x-forwarded-for", "x-nginxions-sample"}
 # like requests: characters a URL may carry as they are, everything else is percent-encoded
 SAFE = "!#$%&'()*+,/:;=?@[]~"
+# the model weighs the length of a value in buckets (len_16_ ... len_160_ and up), so a payload of megabytes
+# teaches it nothing that a shorter one does not, while the real agent scans every byte of it: a few of them at
+# once starve the hosted runner of CPU and memory, and it loses its connection to the server. The beginning of
+# the payload is sent; the attack stays an attack for the agent.
+MAX_BODY = 8192
+MAX_PATH = 4096
 
 
 def source_ip(n):
@@ -63,7 +69,7 @@ class Client:
         self.conn = cls(self.host, self.port, timeout=self.timeout)
 
     def send(self, sample, host, n):
-        body = sample.get("data") or ""
+        body = (sample.get("data") or "")[:MAX_BODY]
         body = body.encode("utf-8", "surrogatepass") if body else None
         headers = [("X-Nginxions-Sample", sample["id"]), ("Host", host), ("X-Forwarded-For", source_ip(n))]
         headers += [(k, latin1(v)) for k, v in sample["headers"].items() if k.lower() not in SKIP]
@@ -71,7 +77,7 @@ class Client:
             try:
                 if self.conn is None:
                     self.connect()
-                self.conn.putrequest(sample["method"], path_of(sample["url"]), skip_host=True,
+                self.conn.putrequest(sample["method"], path_of(sample["url"])[:MAX_PATH], skip_host=True,
                                      skip_accept_encoding=True)
                 for k, v in headers:
                     self.conn.putheader(k, v)

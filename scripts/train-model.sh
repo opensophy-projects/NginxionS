@@ -20,7 +20,8 @@ cd "$(dirname "$0")/.."
 WORK="${WORK:-model-work}"
 SAMPLES="${SAMPLES:?SAMPLES=<samples.jsonl of model/datasets.py>}"
 PYTHON="${PYTHON:-python3}"
-WORKERS="${WORKERS:-16}"
+# the runner has 4 vCPU: more connections only queue at the agent, and the scan of every value waits
+WORKERS="${WORKERS:-8}"
 MODEL_NAME="${MODEL_NAME:-$(date -u +%F)}"
 mkdir -p "$WORK"
 work="$(cd "$WORK" && pwd)"
@@ -40,7 +41,12 @@ SITE="http://127.0.0.1:${NGINXIONS_HTTP_PORT:-80}"
 JAR="$work/cookies"
 rm -f "$JAR"
 
-step() { echo "==> $*"; }
+step() {
+  echo "==> $*"
+  # the runner is a 4 vCPU box: a phase that starves it of memory or disk loses the whole job (GitHub reports
+  # "the hosted runner lost communication with the server"), so the state is written before every phase
+  echo "    free: $(free -m | awk '/Mem:/{print $7}') MB, disk: $(df -Pm . | awk 'NR==2{print $4}') MB"
+}
 fail() { echo "FAIL: $*" >&2; exit 1; }
 api() {
   local out code
