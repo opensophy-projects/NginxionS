@@ -186,7 +186,7 @@ flowchart LR
   - `workflows/nightly.yml` — каждую ночь: долгий фаззинг парсеров (`fuzz.test.mjs`, Lua File Security), опубликованный `develop` под длительной нагрузкой (`test-soak.sh`), отказы частей стека (`test-chaos.sh`), все группы smoke на одном стеке и интерфейс глазами пользователя (`gui-e2e.mjs`), отчёт о флейках последних прогонов CI (`flaky-report.mjs`)
   - `workflows/security-weekly.yml` — каждую неделю: ветка `security/<дата>` от `work`, полный CI на ней, issue с
     отчётом, удаление веток старше 8 недель
-  - `workflows/upstream-issues.yml` — каждый час: issue openappsec (5 репозиториев агента) копируются сюда как issue, их закрытие и открытие повторяется (`scripts/upstream-issues.mjs`)
+  - `workflows/upstream-issues.yml` — каждый час: issue openappsec (5 репозиториев агента) копируются сюда как issue, закрытые вручную копии остаются закрытыми (`scripts/upstream-issues.mjs`)
   - `workflows/training.yml` — обучение модели WAF: ветки `training/**`, `[train]` в коммите или кнопка; модель,
     её карточка и сравнение со штатной — в артефакте `waf-model` (`docs/MODEL.md`)
   - `workflows/security.yml` — DevSecOps: SAST, секреты, SCA и SBOM исходников, IaC, workflow, качество кода;
@@ -199,6 +199,7 @@ flowchart LR
     - `tools.env` — образы и версии всех сканеров, закреплённые по digest
     - `semgrep.yml` — правила Semgrep для NginxionS: таймауты запросов, shell, сырой HTML, SQL из шаблонов; из наших ошибок — регулярные выражения из переменных, секреты в логах, shell из Lua nginx, сокет Docker и privileged в compose, небезопасные строки C в агенте
     - `waf-baseline.json` — базовая оценка WAF (GoTestWAF) и допуск: ниже — тест `waf-score` падает
+    - `gitleaks-history.ignore` — точные отпечатки проверенных примеров для сканирования истории Git
     - `gitleaks.toml` — Gitleaks: стандартные правила и места с примерами вместо секретов
     - `codeql.yml` — CodeQL: что не код продукта
     - `hadolint.yaml` — hadolint: отключённые правила с причинами
@@ -337,7 +338,7 @@ flowchart LR
 - `security-report.mjs` (+ `security-report.test.mjs`) — сводный отчёт безопасности, политика блокировки, читаемые страницы SBOM
 - `coverage-report.mjs` (+ `coverage-report.test.mjs`) — покрытие кода тестами: unit-тесты и то, что backend выполнил в тестах стека (V8 coverage), вместе; «храповик» по `.github/coverage-baseline.json`
 - `seccomp-profile.mjs` — `deploy/seccomp/nginxions.json` из штатного профиля seccomp Docker: `socket()` IPv4/IPv6 без SCTP и seqpacket
-- `upstream-issues.mjs` — копии issue репозиториев агента (openappsec/openappsec, attachment, smartsync-shared-files, smartsync-tuning, smartsync) в issue этого репозитория с меткой `upstream`; копия закрывается и открывается вместе с исходной
+- `upstream-issues.mjs` — копии issue репозиториев агента (openappsec/openappsec, attachment, smartsync-shared-files, smartsync-tuning, smartsync) в issue этого репозитория с меткой `upstream`; бот повторно открывает только те копии, которые сам закрыл и для которых нет локального решения
 - `sarif-accepted.mjs` — убирает из SARIF принятые риски и подавленные в коде находки перед загрузкой в Code scanning
 - `update-ips-signatures.mjs` — сигнатуры IPS агента из правил виртуальных патчей хаба CrowdSec (`openappsec/agent/nginxions/ips-protections.json`; коммит хаба — `CROWDSEC_HUB_REF` в `deploy/openappsec/sources.env`)
 - `upgrade-from-npmos.sh` — перенос томов стека времён названия NPMOS (`npmos_*`) в NginxionS: копия томов, имена секретов, роль и база Postgres

@@ -3,8 +3,7 @@
 // the bugs reported upstream are seen here (.github/workflows/upstream-issues.yml, hourly).
 //
 // - every open upstream issue gets one copy (pull requests are left out); its state follows upstream: closed when
-//   upstream closes it, reopened when upstream reopens it; a copy closed here with a verdict (any label besides the
-//   two of upstream: duplicate, invalid, fix complete...) stays closed, what upstream does with the issue;
+//   upstream closes it. Only copies closed by Actions without a local verdict can reopen automatically.
 // - a copy is found again by the marker <!-- upstream: owner/repo#N --> in its body, labels "upstream" and
 //   "upstream:<repo>";
 // - the text is upstream's, untrusted: @mentions are broken (no one upstream is notified from here), #N becomes
@@ -47,7 +46,7 @@ export const copyBody = (repo, issue) => {
 			(labels.length ? ` · labels: ${labels.map((l) => `\`${l}\``).join(", ")}` : ""),
 		"",
 		"> Copied automatically from the upstream repository of the agent (scripts/upstream-issues.mjs). " +
-			"The discussion stays upstream; this copy follows its state.",
+			"The discussion stays upstream; closing this copy manually stops automatic reopening.",
 		"",
 		"---",
 		"",
@@ -118,6 +117,19 @@ export const plan = (copies, upstream) => {
 	return { create, close, reopen };
 };
 
+// The list endpoint may omit closed_by. Check only candidates against the current issue,
+// including any local verdict added after the list was fetched. Unknown closers stay closed.
+export const confirmReopens = async (candidates, readIssue) => {
+	const confirmed = [];
+	for (const candidate of candidates) {
+		const current = await readIssue(candidate.copy.number);
+		if (current.state !== "closed" || current.closed_by?.login !== "github-actions[bot]") continue;
+		const labels = current.labels.map((label) => (typeof label === "string" ? label : label.name));
+		if (labels.includes(LABEL) && !decided({ labels })) confirmed.push(candidate);
+	}
+	return confirmed;
+};
+
 const main = async () => {
 	const token = process.env.GITHUB_TOKEN;
 	const target = process.env.GITHUB_REPOSITORY;
@@ -148,6 +160,10 @@ const main = async () => {
 		upstream.push({ repo, issues: [...open, ...recent] });
 	}
 	const todo = plan(copies, upstream);
+	todo.reopen = await confirmReopens(todo.reopen, async (number) => {
+		const { data } = await request(token, "GET", `/repos/${target}/issues/${number}`);
+		return data;
+	});
 	console.log(
 		`copies here: ${copies.size}; to create: ${todo.create.length} (at most ${maxCreate} now), ` +
 			`to close: ${todo.close.length}, to reopen: ${todo.reopen.length}`,

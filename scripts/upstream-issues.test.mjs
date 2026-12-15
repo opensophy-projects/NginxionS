@@ -1,7 +1,7 @@
 // node --test scripts/upstream-issues.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { copyBody, copyTitle, marker, neutralize, plan, UPSTREAM } from "./upstream-issues.mjs";
+import { confirmReopens, copyBody, copyTitle, marker, neutralize, plan, UPSTREAM } from "./upstream-issues.mjs";
 
 const issue = (number, state, extra = {}) => ({
 	number,
@@ -103,4 +103,20 @@ test("the copy carries its marker, its link and the upstream text, cut to fit", 
 	assert.match(body, /cut, the full text is upstream/);
 	assert.match(copyBody("openappsec/openappsec", issue(1, "open", { body: null })), /no description/);
 	assert.equal(copyTitle("openappsec/smartsync-tuning", issue(4, "open")), "[smartsync-tuning#4] issue 4");
+});
+
+test("manual closure (#304), unknown closer and late local decisions survive sync", async () => {
+	const bot = { login: "github-actions[bot]" };
+	const closed = { state: "closed", closed_by: bot, labels: [{ name: "upstream" }, "upstream:openappsec"] };
+	const current = new Map([
+		[304, { ...closed, closed_by: { login: "maintainer" } }],
+		[305, { ...closed, closed_by: null }],
+		[306, { ...closed, labels: [...closed.labels, { name: "fix complete" }] }],
+		[307, { ...closed, state: "open" }],
+		[308, { ...closed, labels: [] }],
+		[309, closed],
+	]);
+	const candidates = Array.from(current.keys(), (number) => ({ copy: { number } }));
+	const confirmed = await confirmReopens(candidates, async (number) => current.get(number));
+	assert.deepEqual(confirmed, [{ copy: { number: 309 } }]);
 });
