@@ -177,8 +177,18 @@ for i in $(seq 1 60); do
 done
 
 step "install the new model like an administrator (WAF -> Agent -> model), the agent restarts"
-curl -sS --fail-with-body --max-time 300 -k -b "$JAR" -X PUT -H 'Content-Type: application/octet-stream' \
-  --data-binary "@$work/out/open-appsec-advanced-model.tgz" "$ADMIN/api/nginxions/waf/agent/model?apply=true" > /dev/null
+# the stack was stopped for the training and comes back here: even when the admin API answers, the agent may
+# still be restarting and drop the connection in the middle of the upload (curl exit 35, "Broken pipe"), so the
+# upload is retried instead of failing a run that took an hour
+for i in $(seq 1 5); do
+  if curl -sS --fail-with-body --max-time 300 -k -b "$JAR" -X PUT -H 'Content-Type: application/octet-stream' \
+    --data-binary "@$work/out/open-appsec-advanced-model.tgz" "$ADMIN/api/nginxions/waf/agent/model?apply=true" > /dev/null; then
+    break
+  fi
+  [ "$i" = 5 ] && fail "the model upload failed 5 times"
+  echo "    the upload was dropped by the agent, retrying in 10 s ($i/5)" >&2
+  sleep 10
+done
 for i in $(seq 1 90); do
   docker exec "$("${compose[@]}" ps -q openappsec)" head -c 200 /etc/cp/conf/waap/waap.data 2> /dev/null \
     | grep -qF "NginxionS $MODEL_NAME" && break
