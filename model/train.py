@@ -51,6 +51,7 @@ from waapmodel import (  # noqa: E402
     TYPE_KEYWORD,
     TYPE_SPECIAL,
     Model,
+    is_added_by_agent,
     load_waap_data,
     read_dump,
     save_waap_data,
@@ -139,7 +140,10 @@ class Data:
             indices.extend(sorted(cols))
             indptr.append(len(indices))
             offset.append(off)
-            nnz.append(math.log(len(words) + len(combinations) + 1))
+            # NginxionS: the agent counts every word of the model in the number of the non-zero features
+            # (WaapScores.cc: coefArray holds the numerical features too), so the trainer counts them the same way:
+            # otherwise the coefficient of log_nnz it fits is not the one the agent uses.
+            nnz.append(math.log(len(words) + len(numbers) + len(combinations) + 1))
         return indptr, indices, np.array(offset), np.array(nnz)
 
     def matrix(self, indptr, indices):
@@ -252,6 +256,10 @@ def fit_model(base, samples, rows, l2):
         elif base.linear and "coef" in entry:
             # never seen in training: the base model's weight stays
             c = entry["coef"]
+        elif is_added_by_agent(feature):
+            # NginxionS: a feature the agent adds itself is neutral for a model that does not know it
+            # (ModelFeatures.h of the agent): the model of the image keeps its own decisions.
+            c = 0.0
         else:
             # never seen in training: what the agent gives a feature it does not know
             c = DEFAULT_KEYWORD_COEF if entry.get("type") == TYPE_KEYWORD else DEFAULT_COMBI_COEF

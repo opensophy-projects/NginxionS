@@ -48,6 +48,25 @@ class WaapModelTest(unittest.TestCase):
         # as a keyword the stored coefficient counts, even 0
         self.assertEqual(m.coef("p q", False), 0)
 
+    def test_a_feature_the_agent_adds_is_neutral_for_a_model_that_does_not_know_it(self):
+        """the model of the image was trained before the numerical features and the behavior indicators: the agent
+        must not give them the default coefficient of an unknown word (ModelFeatures.h)"""
+        m = Model({}, {"intercept": 0, "log_nnz_coef": 0})
+        for name in ("len_16_", "words_8_", "specials_50_", "entropy_12_", "run_32_", "digits_30_",
+                     "bhw_paths_60_", "bhw_notfound_10_", "bhw_nostatic"):
+            self.assertEqual(m.coef(name, False), 0.0, name)
+        # a word of the signatures keeps the default coefficient of the agent
+        self.assertEqual(m.coef("jndi:", False), waapmodel.DEFAULT_KEYWORD_COEF)
+        # a feature the model knows weighs what the model learned
+        known = Model({"len_16_": kd(1, -0.7)}, {"intercept": 0, "log_nnz_coef": 0})
+        self.assertAlmostEqual(known.coef("len_16_", False), -0.7)
+        self.assertTrue(waapmodel.is_added_by_agent("bhw_nostatic"))
+        self.assertFalse(waapmodel.is_added_by_agent("probing"))
+        # the bucket is a number and the name ends with the separator
+        self.assertFalse(waapmodel.is_added_by_agent("len_"))
+        self.assertFalse(waapmodel.is_added_by_agent("len_16"))
+        self.assertFalse(waapmodel.is_added_by_agent("lengthy_16_"))
+
     def test_round_trip_and_bytes(self):
         utf8 = "й".encode().decode("latin-1")  # how the dump writes the bytes of "й"
         broken = "\xd0"  # a lone byte: not UTF-8, JSON cannot carry it
@@ -208,9 +227,9 @@ class NumericFeatureTest(unittest.TestCase):
 class TrainingCycleTest(unittest.TestCase):
     """The cycle on synthetic traffic: the stock agent's run, training, the new model's run, the gate."""
 
-    def test_the_numeric_features_are_counted_apart(self):
-        """the number of the words is what the agent weighs: a value with three numerical features must not
-        look richer than a value with three words of an attack"""
+    def test_the_numeric_features_count_towards_the_number_of_the_features(self):
+        """the agent counts every word of the model in the number of the non-zero features (WaapScores.cc:
+        coefArray holds the numerical features too), so the trainer counts them the same way"""
         import math
         from train import Data
         base = Model({}, {"intercept": 0.0, "log_nnz_coef": 1.0})
@@ -221,8 +240,8 @@ class TrainingCycleTest(unittest.TestCase):
         ])
         self.assertEqual(len(nnz), 2)
         # the first value has one word and three numerical features, the second three words
-        self.assertAlmostEqual(nnz[0], math.log(1 + 0 + 1))
-        self.assertAlmostEqual(nnz[1], math.log(3 + 0 + 1))
+        self.assertAlmostEqual(nnz[0], math.log(1 + 3 + 0 + 1))
+        self.assertAlmostEqual(nnz[1], math.log(3 + 0 + 0 + 1))
         # the numerical features are columns of their own
         self.assertIn("len_16_", data.index)
         self.assertIn("specials_8_", data.index)

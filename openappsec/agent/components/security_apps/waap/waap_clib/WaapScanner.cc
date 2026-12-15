@@ -14,6 +14,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <cstdlib>
+#include "ModelFeatures.h"
 
 USE_DEBUG_FLAG(D_WAAP_SCANNER);
 USE_DEBUG_FLAG(D_OA_SCHEMA_UPDATER);
@@ -133,9 +134,20 @@ double Waap::Scanner::getScoreFromPool(
         // Collect scores of individual keywords
         Waap::Scores::calcIndividualKeywords(m_transaction->getAssetState()->scoreBuilder, poolName, newKeywords,
             res.scoreArray, res.coefArray);
+        // NginxionS: the combinations are pairs of the words of the signatures. The features the agent adds itself
+        // (numerical features of a value, indicators of the behavior) are not words: a pair of them means nothing,
+        // and the model of the image gives every pair it does not know the default coefficient 0.8, so a value with
+        // five numerical features would collect ten of them (ModelFeatures.h).
+        std::vector<std::string> words;
+        words.reserve(newKeywords.size());
+        for (const std::string &keyword : newKeywords) {
+            if (!Waap::ModelFeatures::isAddedByAgent(keyword)) {
+                words.push_back(keyword);
+            }
+        }
         // Collect keyword combinations and their scores. Append scores to scoresArray,
         // and also populate m_scanResultKeywordCombinations list
-        Waap::Scores::calcCombinations(m_transaction->getAssetState()->scoreBuilder, poolName, newKeywords,
+        Waap::Scores::calcCombinations(m_transaction->getAssetState()->scoreBuilder, poolName, words,
             res.scoreArray, res.coefArray, res.keywordCombinations);
     }
 

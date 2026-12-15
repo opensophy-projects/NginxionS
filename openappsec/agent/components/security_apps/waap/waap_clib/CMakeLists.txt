@@ -87,6 +87,7 @@ add_library(waap_clib
     ParserPercentEncode.cc
     ParserPairs.cc
     NumericFeatures.cc
+    ModelFeatures.cc
     BehaviorWindow.cc
     SourceBan.cc
     Waf2Util2.cc
@@ -110,9 +111,10 @@ add_definitions("-Wno-unused-function")
 add_definitions("-Wno-unused-parameter")
 add_definitions("-Wno-deprecated-declarations")
 
-# NginxionS: the unit tests of the numerical features of a value and of the behavior of a client
-# (model/, docs/MODEL.md)
+# NginxionS: the unit tests of the numerical features of a value, of the behavior of a client and of the
+# features the agent adds itself (model/, docs/MODEL.md)
 add_subdirectory(numeric_features_ut)
+add_subdirectory(model_features_ut)
 add_subdirectory(behavior_window_ut)
 add_subdirectory(source_ban_ut)
 

@@ -270,7 +270,9 @@ flowchart LR
   выгрузка признаков модели для обучения (только на стенде обучения, `docs/MODEL.md`); числовые признаки
   значения (`components/security_apps/waap/waap_clib/NumericFeatures.cc`: длина, число слов, число
   специальных символов — по ним модель видит значение нагрузки, где сигнатуры не нашли ни слова;
-  тест — `numeric_features_ut/`); модель
+  тест — `numeric_features_ut/`); признак, которого модель не знает, для признаков, добавленных агент
+  (`ModelFeatures.cc`), нейтрален (0), а не взвешен коэффициентом неизвестного слова — иначе модель образа,
+  обученная до них, блокировала бы легитимный трафик (тест `model_features_ut/`); модель
   `components/security_apps/waap/resources/waap.data` — продвинутая модель («V3.0»,
   лицензия внутри файла) с заголовками браузеров (`Sec-Fetch-*`, `Priority`…) среди чистых заголовков сигнатур;
   конвертер сигнатур Snort на JavaScript (`nodes/http_transaction_handler/package/snort_to_ips_local.mjs`: в образе

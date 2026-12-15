@@ -17,8 +17,10 @@ on:
           does not fit on the runner, the dump of the features grows to gigabytes)
         default: "0.15"
       l2:
-        description: L2 regularization of the logistic regression
-        default: "1.0"
+        description: >-
+          L2 regularization of the logistic regression (0.2: the regularization is a ridge toward the model of the
+          image, so too large a value keeps the new model at the decisions of the image model)
+        default: "0.2"
 
 permissions:
   contents: read
@@ -32,7 +34,7 @@ env:
   # go through the real agent one by one and the dump of the features grows to gigabytes (the whole set is
   # 1.3 million requests and the dump of it does not fit on the runner).
   LEGIT_FRACTION: ${{ inputs.legit_fraction || '0.15' }}
-  L2: ${{ inputs.l2 || '1.0' }}
+  L2: ${{ inputs.l2 || '0.2' }}
   WCP_DATA: https://downloads.openappsec.io/waf-comparison-project
 
 jobs:
