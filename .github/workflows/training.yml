@@ -89,10 +89,10 @@ jobs:
         # kernel kills the runner (GitHub: "the hosted runner lost communication with the server", exit 143)
         # before Python can report anything. A swap file trades speed for a diagnosable run.
         run: |
-          sudo fallocate -l 4G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=4096
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile || echo "no swap: the run goes on, the trainer may be killed"
+          sudo fallocate -l 4G /swapfile.training || sudo dd if=/dev/zero of=/swapfile.training bs=1M count=4096
+          sudo chmod 600 /swapfile.training
+          sudo mkswap /swapfile.training
+          sudo swapon /swapfile.training || echo "no swap: the run goes on, the trainer may be killed"
           free -m
       - name: build nginxions-test-upstream
         # the site behind the proxy host of the training: whoami on Alpine (scripts/train-model.sh)
