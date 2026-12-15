@@ -5,6 +5,7 @@ import express from "express";
 import { DBError } from "objection";
 import fileUpload from "express-fileupload";
 import { debug, express as logger } from "./logger.js";
+import { validateContentType } from "./nginxions/content-type.js";
 import mainRoutes from "./routes/main.js";
 
 /**
@@ -29,6 +30,7 @@ app.use((_req, res, next) => {
 	next();
 });
 
+app.use(validateContentType);
 app.use(
 	fileUpload({
 		limits: { fileSize: 1024 * 1024 },

@@ -148,6 +148,11 @@ for body in '{"name": "no password", "items": [{"username": "bob"}]}' \
   [ "$code" = 400 ] || fail "access list $body: expected 400, got $code"
 done
 
+step "OPTIONS at the last hop terminates locally on the host and the panel"
+want "$(host_code basic.local -X OPTIONS -H 'Max-Forwards: 0' -u alice:wonderland1)" 204 "OPTIONS on host"
+code=$(curl -sS -k -o /dev/null -w '%{http_code}' --max-time 10 -X OPTIONS -H 'Max-Forwards: 0' "$ADMIN/api/")
+want "$code" 204 "OPTIONS on panel"
+
 step "debugging methods: TRACK, DEBUG and TRACE get 405 on a host and on the interface (DAST: Proxy Disclosure)"
 for m in TRACK DEBUG TRACE; do
   want "$(host_code basic.local -X $m -u alice:wonderland1)" 405 "$m on a host"

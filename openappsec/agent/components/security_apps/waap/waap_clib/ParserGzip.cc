@@ -81,12 +81,9 @@ size_t ParserGzip::push(const char *buf, size_t len) {
         }
         break;
     case s_done:
-        if (len > 0) {
-            dbgTrace(D_WAAP_PARSER_GZIP) << " unexpected data after completion, len=" << len;
-            m_state = s_error;
-            return 0; // Return 0 to indicate error
-        }
-        break;
+        dbgTrace(D_WAAP_PARSER_GZIP) << " unexpected data after completion, len=" << len;
+        m_state = s_error;
+        return 0;
     case s_error:
         dbgTrace(D_WAAP_PARSER_GZIP) << "s_error";
         return 0;

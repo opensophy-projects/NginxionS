@@ -395,7 +395,7 @@ flowchart LR
   - `usr/local/nginx/conf/conf.d/nginxions-crowdsec-hub.conf` — локальная раздача снимка hub CrowdSec
   - `usr/local/nginx/conf/conf.d/nginxions-cluster.conf` — сертификат узла на его канале к manager (сервер `nginxions-cluster` в `npmplus.conf`) для backend, пустой на любом другом имени
   - `usr/local/nginx/conf/conf.d/nginxions-geo.conf` — страны по GeoIP (переписывается backend при загрузке базы)
-  - `usr/local/nginx/conf/conf.d/nginxions-methods.conf` — отладочные методы TRACK, DEBUG и TRACE получают 405 на всех хостах и в интерфейсе (DAST: Proxy Disclosure)
+  - `usr/local/nginx/conf/conf.d/nginxions-methods.conf` — отладочные методы TRACK, DEBUG и TRACE получают 405 на всех хостах и в интерфейсе. OPTIONS с нулевым Max-Forwards завершается локально
   - `usr/local/nginx/conf/conf.d/nginxions-mtls-log.conf` — лог отказов mTLS
   - `usr/local/nginx/conf/conf.d/nginxions-ocsp.conf` — проверка клиентских сертификатов через OCSP NginxionS
   - `usr/local/nginx/html/nginxions-error.html` — страница ошибок nginx в дизайне NginxionS
@@ -435,6 +435,7 @@ flowchart LR
     - `Builder.tsx` (frontend/src/nginxions/pages/BlockPage) — конструктор страницы 403: настройки отказа в интерфейсе или YAML.
     - `response-pages.js` — каталог HTML-шаблонов ответов nginx и CrowdSec, чтение, сохранение и возврат встроенного шаблона.
     - `block-page.js` — Агенты → Страница блокировки: настройки и файл страницы
+    - `content-type.js` — проверка заголовка Content-Type до разбора тела запроса
     - `stream-ports.js` — один входящий порт (диапазон) на протокол у потоков
     - **`acme/`** — `servers.js` (ACME-серверы: пресеты и свои, EAB), `lego.js` (второй ACME-клиент), `certs.js` (сертификаты NPMplus с сервером из настроек)
     - **`audit/`** — `index.js`: журнал аудита со страницами и фильтрами

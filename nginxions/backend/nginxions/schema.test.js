@@ -10,6 +10,7 @@ test("names that go into the config of nginx refuse its syntax", () => {
 	const forwardDomain = new RegExp(
 		read("components/redirection-host-object.json").properties.forward_domain_name.pattern,
 	);
+	assert.ok(!domain.test("~domain\u0008"));
 	for (const ok of ["example.com", "*.example.com", "пример.рф", "xn--e1afmkfd.xn--p1ai", "a_b.local", "example.*"]) {
 		assert.ok(domain.test(ok), ok);
 	}
@@ -27,4 +28,5 @@ test("an id stays within the integer of Postgres (a bigger one made the query fa
 	const id = read("common.json").properties.id;
 	assert.equal(id.minimum, 1);
 	assert.equal(id.maximum, 2147483647);
+	assert.equal(read("common.json").properties.certificate_id.anyOf[0].maximum, id.maximum);
 });

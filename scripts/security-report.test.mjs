@@ -309,3 +309,18 @@ test("weekly reports keep every blocker in the artifact and only counts in the A
 	assert.equal(blockers.match(/example\.txt:/g)?.length, results.length);
 	assert.match(read("security-report.html"), /example\.txt:264/);
 });
+
+test("C++ quality counts keep test and external results and exclude security queries", (t) => {
+	const rules = ["quality", "security"].map((id) => ({ id, properties: { tags: [id] } }));
+	const results = ["src/main.cc", "core/logging_ut/logging_ut.cc", "external/vendor/test/a.cc", "core/file.cc"].map(
+		(uri, i) => ({
+			ruleId: i === 3 ? "security" : "quality",
+			locations: [{ physicalLocation: { artifactLocation: { uri } } }],
+		}),
+	);
+	const scan = { runs: [{ tool: { driver: { rules } }, results }] };
+	const report = runReport(t, { "codeql-c-cpp.sarif": scan }, { scope: "source" });
+	assert.equal(report.findings.length, 4);
+	assert.ok(readFileSync(join(report.output, "security-report.md"), "utf8").includes("| quality | 1 | 1 | 1 |"));
+	assert.ok(readFileSync(join(report.output, "security-report.html"), "utf8").includes("<td>quality</td><td>1</td><td>1</td><td>1</td>"));
+});

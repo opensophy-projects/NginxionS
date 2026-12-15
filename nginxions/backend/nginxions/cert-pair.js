@@ -1,6 +1,7 @@
 // NginxionS: an uploaded certificate and its key must belong together. Upstream checked each file on its own, so a key of
 // another certificate was accepted and nginx then failed on every host using it ("key values mismatch").
 import { createPrivateKey, X509Certificate } from "node:crypto";
+import { stat } from "node:fs/promises";
 import errs from "../lib/error.js";
 import { firstPemCertificate } from "./pem.js";
 
@@ -20,3 +21,15 @@ export const assertKeyMatches = (certificatePem, keyPem) => {
 		);
 	}
 };
+
+// A custom certificate can exist in the database before the administrator uploads its files.
+// Do not attach that placeholder to a host and break unrelated nginx reloads.
+export async function assertCertificateFiles(directory) {
+	for (const name of ["fullchain.pem", "privkey.pem"]) {
+		const file = await stat(`${directory}/${name}`).catch((err) => {
+			if (err.code === "ENOENT") return null;
+			throw err;
+		});
+		if (!file?.isFile() || !file.size) throw new errs.ValidationError("Certificate or private key is missing");
+	}
+}

@@ -59,42 +59,25 @@ get_socket_for_mode(ngx_uint_t filter_mode)
 static ngx_int_t
 ngx_http_cp_signal_to_service(uint32_t cur_session_id, ngx_uint_t filter_mode)
 {
-    int res = 0;
-    int bytes_written = 0;
-    struct timeval timeout = get_timeout_val_sec(1);
-    int is_fail_open_disabled = (inspection_mode != NON_BLOCKING_THREAD);
+    size_t bytes_written = 0;
     int socket = get_socket_for_mode(filter_mode);
 
     write_dbg(DBG_LEVEL_DEBUG, "Sending signal to the service to notify about new session data to inspect");
 
-    while (res >= 0) {
-        res = write(socket, ((char *)&cur_session_id) + bytes_written, sizeof(cur_session_id) - bytes_written);
+    while (bytes_written < sizeof(cur_session_id)) {
+        ssize_t res = write(socket, ((char *)&cur_session_id) + bytes_written, sizeof(cur_session_id) - bytes_written);
         if (res > 0) {
-            bytes_written += res;
-            if (bytes_written == sizeof(cur_session_id)) break;
+            bytes_written += (size_t)res;
             continue;
         }
-
-        if (res < 0) {
-            if (filter_mode == ASYNC_FILTER) {
-                if (errno == EBADF || errno == EPIPE || errno == ECONNRESET) {
-                    write_dbg(DBG_LEVEL_DEBUG, "Error (errno=%d) on async socket, restarting communication", errno);
-                    disconnect_communication();
-                    return NGX_ERROR;
-                } else {
-                    return NGX_HTTP_REQUEST_TIME_OUT;
-                }
-            } else {
-                write_dbg(DBG_LEVEL_DEBUG, "Failed to signal nano service, restarting communication");
-                disconnect_communication();
-                return NGX_ERROR;
-            }
-        }
-
-        if (!is_fail_open_disabled && is_timeout_reached(&timeout)) {
-            write_dbg(DBG_LEVEL_WARNING, "Reached timeout during attempt to signal nano service");
+        if (res < 0 && errno == EINTR) continue;
+        if (res < 0 && filter_mode == ASYNC_FILTER && errno != EBADF && errno != EPIPE && errno != ECONNRESET) {
             return NGX_HTTP_REQUEST_TIME_OUT;
         }
+        // Zero bytes for a non-empty write cannot advance the frame. Never spin in the worker.
+        write_dbg(DBG_LEVEL_DEBUG, "Failed to signal nano service, restarting communication");
+        disconnect_communication();
+        return NGX_ERROR;
     }
 
     return NGX_OK;

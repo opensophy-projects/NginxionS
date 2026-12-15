@@ -11,7 +11,7 @@ using namespace testing;
 static Maybe<int>
 returnIfEven(int i)
 {
-    if (i%2 == 1) return genError("Odd number");
+    if (i % 2 != 0) return genError("Odd number");
     return i;
 }
 
@@ -22,6 +22,7 @@ TEST(Usage, typical_function)
     EXPECT_EQ(4, *even);
     EXPECT_THAT(even, IsValue(4));
 
+    EXPECT_FALSE(returnIfEven(-5).ok());
     auto odd = returnIfEven(5);
     ASSERT_FALSE(odd.ok());
     EXPECT_EQ("Odd number", odd.getErr());
@@ -91,14 +92,14 @@ TEST(Maybe, unpack_execption)
     EXPECT_THROW(err.unpack<string>(), string);
     try {
         err.unpack<string>();
-    } catch (string str) {
+    } catch (const string &str) {
         EXPECT_EQ("error", str);
     }
 
     EXPECT_THROW(err.unpack<string>("really ", "bad "), string);
     try {
         err.unpack<string>("really ", "bad ");
-    } catch (string str) {
+    } catch (const string &str) {
         EXPECT_EQ("really bad error", str);
     }
 }
@@ -114,14 +115,14 @@ TEST(Maybe, verify)
     EXPECT_THROW(err.verify<string>(), string);
     try {
         err.verify<string>();
-    } catch (string str) {
+    } catch (const string &str) {
         EXPECT_EQ("error", str);
     }
 
     EXPECT_THROW(err.verify<string>("really ", "bad "), string);
     try {
         err.verify<string>("really ", "bad ");
-    } catch (string str) {
+    } catch (const string &str) {
         EXPECT_EQ("really bad error", str);
     }
 }
@@ -308,7 +309,7 @@ TEST(Maybe, diff_aggr)
     map<int, string> trans = { { 8, "my error" } };
     try {
         err.verify<string, ErrorTranslator>(trans);
-    } catch (string str) {
+    } catch (const string &str) {
         EXPECT_EQ("my error", str);
     }
 }

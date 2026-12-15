@@ -239,7 +239,7 @@ const restore = async (state) => {
 		if (removed.length) await trx("nginxions_waf_object").whereIn("id", removed).delete();
 
 		const map = (refs) => {
-			if (!refs) return refs ?? null;
+			if (refs === null || refs === undefined) return null;
 			const out = { ...refs };
 			for (const [field, { many }] of Object.entries(RULE_FIELDS)) {
 				if (out[field] === undefined || out[field] === null) continue;

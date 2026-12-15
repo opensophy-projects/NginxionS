@@ -20,7 +20,7 @@ import {
 import internalAcmeCsr from "../nginxions/acme-csr.js"; // NginxionS: ACME with your own CSR
 import legoCerts, { clientOf, withServer } from "../nginxions/acme/certs.js"; // NginxionS: lego, the second ACME client
 import acmeServers from "../nginxions/acme/servers.js"; // NginxionS: the ACME server of each certificate
-import { assertKeyMatches } from "../nginxions/cert-pair.js"; // NginxionS: the key must belong to the certificate
+import { assertCertificateFiles, assertKeyMatches } from "../nginxions/cert-pair.js"; // NginxionS: the key must belong to the certificate
 import { assertNotInterfaceCert } from "../nginxions/certificates.js"; // NginxionS: the interface certificate is not deleted
 import error from "../lib/error.js";
 import utils from "../lib/utils.js";
@@ -35,6 +35,16 @@ const omissions = () => {
 };
 
 const internalCertificate = {
+	assertAssignable: async (access, id, previous) => {
+		if (!id || id === previous) return;
+		const certificate = await internalCertificate.get(access, { id });
+		const directory =
+			certificate.provider === "letsencrypt"
+				? internalCertificate.getLiveCertPath(certificate.id)
+				: `/data/tls/custom/npm-${certificate.id}`;
+		await assertCertificateFiles(directory);
+	},
+
 	allowedSslFiles: ["certificate", "certificate_key"],
 	intervalTimeout: 1000 * 60 * 60 * Number.parseInt(process.env.CERTBOT_RUN_INTERVAL, 10),
 	interval: null,

@@ -230,7 +230,7 @@ WaapAssetState::WaapAssetState(
                         bytes_left = 0;
                     }
                 }
-                else if (bytes_left > 0) {
+                else {
                     // "good" encoder would check that the following bytes contain "10" as their high bits,
                     // but buggy encoders don't, so are we!
                     acc = (acc << 6) | (ch & 0x3F);
@@ -386,7 +386,7 @@ WaapAssetState::WaapAssetState(
                         bytes_left = 0;
                     }
                 }
-                else if (bytes_left > 0) {
+                else {
                     // "good" encoder would check that the following bytes contain "10" as their high bits,
                     // but buggy encoders don't, so are we!
                     acc = (acc << 6) | (ch & 0x3F);

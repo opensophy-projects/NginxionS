@@ -30,7 +30,8 @@ const internalRedirectionHost = {
 
 		return access
 			.can("redirection_hosts:create", thisData)
-			.then((/*access_data*/) => {
+			.then(async () => {
+				await internalCertificate.assertAssignable(access, thisData.certificate_id);
 				// Get a list of the domain names and check each of them against existing records
 				const domain_name_check_promises = [];
 
@@ -149,7 +150,8 @@ const internalRedirectionHost = {
 			.then(() => {
 				return internalRedirectionHost.get(access, { id: thisData.id });
 			})
-			.then((row) => {
+			.then(async (row) => {
+				await internalCertificate.assertAssignable(access, thisData.certificate_id, row.certificate_id);
 				if (row.id !== thisData.id) {
 					// Sanity check that something crazy hasn't happened
 					throw new errs.InternalValidationError(

@@ -75,6 +75,18 @@ test("service token API and RBAC with PostgreSQL", { skip: !postgres }, async (t
 	});
 	assert.equal(setup.status, 201, admin.error?.message);
 	const cookie = await session(email);
+
+	await t.test("malformed media types return 400 before dispatch or body parsing", async () => {
+		for (const method of ["DELETE", "POST", "PUT"]) {
+			const res = await fetch(`http://127.0.0.1:${server.address().port}/api/nginx/streams`, {
+				method,
+				headers: { Cookie: cookie, "Content-Type": ";" },
+				body: "{}",
+			});
+			assert.equal(res.status, 400);
+			assert.equal((await res.json()).error.message, "Invalid Content-Type");
+		}
+	});
 	const login = await request("/users/me", { cookie });
 	assert.equal(login.res.status, 200);
 	assert.equal(login.data.id, admin.id);
@@ -125,6 +137,19 @@ test("service token API and RBAC with PostgreSQL", { skip: !postgres }, async (t
 			},
 		});
 		assert.equal(stream.res.status, 400);
+		for (const fields of [
+			{ forwarding_port: "" },
+			{ incoming_port: "0" },
+			{ certificate_id: 2147483648 },
+			{ certificate_id: 2147483647 },
+		]) {
+			const invalid = await request("/nginx/streams", {
+				cookie,
+				method: "POST",
+				body: { incoming_port: "9123", forwarding_host: "localhost", forwarding_port: "8080", ...fields },
+			});
+			assert.ok([400, 404].includes(invalid.res.status), JSON.stringify(invalid.data));
+		}
 		assert.deepEqual(await db("stream").select("id"), before);
 		for (const body of [
 			{ value: "html", meta: {} },

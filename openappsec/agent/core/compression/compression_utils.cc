@@ -85,7 +85,6 @@ static const int default_mem_level = 8; // Default recommended in zlib documenta
 static const int default_strategy = Z_DEFAULT_STRATEGY;
 
 static const int zlib_ok_return_value = Z_OK;
-static const int zlib_stream_done_return_value = Z_STREAM_END;
 static const int zlib_bad_stream_state_error = Z_STREAM_ERROR;
 static const int zlib_invalid_data_error = Z_DATA_ERROR;
 static const int zlib_out_of_memory_error = Z_MEM_ERROR;
@@ -426,8 +425,8 @@ private:
         if (size < 4) return false;
 
         // Reject known non-Brotli formats to avoid false positives (e.g. gzip mistaken for Brotli).
-        if (size >= 2 && data[0] == 0x1f && data[1] == 0x8b) return false;  // gzip magic
-        if (size >= 2 && data[0] == 0x78 && (data[1] == 0x01 || data[1] == 0x9c || data[1] == 0xda))
+        if (data[0] == 0x1f && data[1] == 0x8b) return false;  // gzip magic
+        if (data[0] == 0x78 && (data[1] == 0x01 || data[1] == 0x9c || data[1] == 0xda))
             return false;  // zlib magic
 
         BrotliDecoderState* test_decoder = BrotliDecoderCreateInstance(nullptr, nullptr, nullptr);

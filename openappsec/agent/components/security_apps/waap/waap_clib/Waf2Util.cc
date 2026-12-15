@@ -541,9 +541,6 @@ const char* g_htmlTags[] = {
 };
 
 static const string b64_prefix("base64,");
-// Empirically calculated entropy threshold for base64 encoded data, value above it is considered as base64 encoded
-static const double base64_entropy_threshold = 4.01;
-
 const size_t g_htmlTagsCount = sizeof(g_htmlTags) / sizeof(g_htmlTags[0]);
 
 bool startsWithHtmlTagName(const char* text) {

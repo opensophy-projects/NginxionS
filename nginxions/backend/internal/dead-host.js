@@ -28,6 +28,7 @@ const internalDeadHost = {
 		}
 
 		await access.can("dead_hosts:create", data);
+		await internalCertificate.assertAssignable(access, data.certificate_id);
 
 		// Get a list of the domain names and check each of them against existing records
 		const domainNameCheckPromises = [];
@@ -124,6 +125,7 @@ const internalDeadHost = {
 			});
 		}
 		const row = await internalDeadHost.get(access, { id: data.id });
+		await internalCertificate.assertAssignable(access, data.certificate_id, row.certificate_id);
 
 		if (row.id !== data.id) {
 			// Sanity check that something crazy hasn't happened

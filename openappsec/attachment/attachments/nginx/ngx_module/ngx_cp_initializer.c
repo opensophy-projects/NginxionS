@@ -826,9 +826,8 @@ ngx_cp_attachment_init_process(ngx_http_request_t *request)
         return NGX_ERROR;
     }
 
-    // Initalize the the communication channel with the service.
-    // If we encounter repeated failures - we will restart the whole communication.
-    int max_retry_count = 10;
+    // Each call makes one IPC attempt. Keep the consecutive failure count across requests in this worker.
+    static unsigned int ipc_failures = 0;
     if (nano_service_ipc == NULL) {
         write_dbg(DBG_LEVEL_INFO, "Initializing IPC channel");
         nano_service_ipc = initIpc(
@@ -841,13 +840,19 @@ ngx_cp_attachment_init_process(ngx_http_request_t *request)
             shmem_ipc_2_write_dbg_wrapper
         );
         if (nano_service_ipc == NULL) {
-            if (max_retry_count-- == 0) {
-                restart_communication(request);
-            }
+            pthread_mutex_lock(&mutex);
+            int restart = ++ipc_failures >= 10;
+            if (restart) ipc_failures = 0;
+            pthread_mutex_unlock(&mutex);
+            if (restart) restart_communication(request);
             write_dbg(DBG_LEVEL_INFO, "Failed to initialize IPC with nano service");
             return NGX_ERROR;
         }
     }
+
+    pthread_mutex_lock(&mutex);
+    ipc_failures = 0;
+    pthread_mutex_unlock(&mutex);
 
     // Initialize secondary sync IPC channel (only needed in async mode)
     if (is_async_mode_enabled && nano_service_secondary_sync_ipc == NULL) {
