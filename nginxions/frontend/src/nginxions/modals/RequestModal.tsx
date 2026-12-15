@@ -34,7 +34,7 @@ export const hostLabel = (host: string) => (host === "_" || !host ? t("nginxions
 function Field({ label, value }: { label: string; value?: React.ReactNode }) {
 	if (value === undefined || value === null || value === "") return null;
 	return (
-		<div className="datagrid-item">
+		<div className={cn("datagrid-item", label === "nginxions.traffic.log.request" && logStyles.fullRequest)}>
 			<div className="datagrid-title">
 				<T id={label} />
 			</div>
@@ -68,11 +68,11 @@ const RequestModal = EasyModal.create(({ visible, remove, request: r, onFilter, 
 		);
 	return (
 		<Modal show={visible} onHide={remove} size="xl">
-			<Modal.Header closeButton>
-				<Modal.Title className="text-break">
+			<Modal.Header closeButton className={logStyles.detailHeader}>
+				<Modal.Title className={logStyles.detailTitle}>
 					<span className={cn(logStyles.status, statusTone(r.status))}>{r.status}</span> {r.method}{" "}
 					{hostLabel(r.host)}
-					{r.path}
+					<span className={logStyles.detailPath}>{r.path}</span>
 					{!r.known && (
 						<span className={cn(analyticsStyles.unknown, "ms-2 small")}>
 							{t("nginxions.traffic.host.unknown")}

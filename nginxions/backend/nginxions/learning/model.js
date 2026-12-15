@@ -122,7 +122,8 @@ export const groupsOf = (
 			(a, b) =>
 				REASON_ORDER[a.reason] - REASON_ORDER[b.reason] ||
 				b.events - a.events ||
-				(b.last || "").localeCompare(a.last || ""),
+				(b.last || "").localeCompare(a.last || "") ||
+				a.key.localeCompare(b.key),
 		);
 };
 
@@ -446,4 +447,30 @@ export const shiftOf = (before, after) => {
 		}
 	}
 	return out.sort((x, y) => x.asset.localeCompare(y.asset));
+};
+
+// Positions are relative to the entire ordered, filtered queue. Bind them to its group keys
+// and scope values so an incoming event or concurrent label cannot redirect a bulk decision.
+export const queueRevision = (groups) =>
+	createHash("sha256")
+		.update(JSON.stringify(groups.map((g) => [g.key, g.reason, scopeRevision(g)])))
+		.digest("hex");
+
+export const selectForLearning = (groups, { revision, positions, decision }) => {
+	if (!["benign", "malicious"].includes(decision)) throw new Error("Invalid learning decision");
+	if (revision !== queueRevision(groups)) throw new Error("The queue changed. Refresh and review the selection.");
+	if (
+		!Array.isArray(positions) ||
+		!positions.length ||
+		positions.length > groups.length ||
+		new Set(positions).size !== positions.length ||
+		positions.some((n) => !Number.isInteger(n) || n < 0 || n >= groups.length)
+	)
+		throw new Error("Invalid group selection");
+	return positions.map((n) => {
+		const group = groups[n];
+		const label = checkLabel({ decision, scopes: defaultScopes(group) });
+		if (label.errors) throw new Error(label.errors.join("; "));
+		return { group, label };
+	});
 };

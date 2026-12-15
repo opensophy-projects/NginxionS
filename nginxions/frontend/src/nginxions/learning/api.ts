@@ -47,6 +47,7 @@ export interface Suggestion {
 }
 
 export interface Queue {
+	revision: string;
 	period: string;
 	total: number;
 	counts: Record<Reason, number>;
@@ -336,3 +337,12 @@ export const downloadLearningProfile = (id: string) =>
 
 export const uploadLearningProfile = (file: File): Promise<LearningProfile> =>
 	uploadFile("/api/nginxions/learning/profiles/upload", file);
+
+export const labelQueue = (data: {
+	period: string;
+	q: string;
+	reason: Reason | null;
+	revision: string;
+	positions: number[];
+	decision: "benign" | "malicious";
+}): Promise<{ count: number }> => api.post({ url: "/nginxions/learning/labels/bulk", data });

@@ -340,3 +340,34 @@
 		padding-block: 0.75rem;
 	}
 }
+
+.bulk,
+.bulkActions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.625rem;
+}
+.bulk {
+	padding: 0.875rem 1rem;
+	border-bottom: 1px solid var(--border);
+	font-size: 0.875rem;
+}
+.bulkActions {
+	margin-inline-start: auto;
+}
+@media (max-width: 767.98px) {
+	.bulkActions {
+		margin-inline-start: 0;
+	}
+	.responsiveTable tr:has(.selectCell) {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.responsiveTable tr:has(.selectCell) td:not(.selectCell) {
+		grid-column: 2;
+	}
+	.responsiveTable .selectCell {
+		grid-column: 1;
+		grid-row: 1;
+	}
+}

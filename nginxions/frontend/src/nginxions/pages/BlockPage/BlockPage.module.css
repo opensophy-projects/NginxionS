@@ -87,3 +87,7 @@
 	color: var(--foreground);
 	box-shadow: 0 0 0 1px var(--border-strong);
 }
+
+.pageSelect {
+	max-width: 24rem;
+}

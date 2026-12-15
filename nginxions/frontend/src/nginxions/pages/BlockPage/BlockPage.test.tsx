@@ -5,6 +5,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { changeLocale } from "src/locale";
 import { mockApi, renderApp, settle } from "../../test/harness";
+import { BlockPageForm } from "./Builder";
 import BlockPage from "./index";
 
 beforeAll(mockApi);
@@ -21,6 +22,36 @@ const previewText = () =>
 		?.textContent ?? "";
 
 describe("response pages", () => {
+	it("translates the original 403 text but preserves an edited message", async () => {
+		await changeLocale("en");
+		await renderApp(
+			<BlockPageForm
+				manage
+				onPreview={() => {}}
+				initial={{
+					enabled: true,
+					language: "ru",
+					title: "Access denied",
+					text: "The security system of this site has blocked your request. If you think this is a mistake, contact the administrator and give them the request ID below.",
+					accent: "#ff0000",
+					contact: "",
+					details: true,
+				}}
+			/>,
+		);
+		const title = screen.getByLabelText("Title") as HTMLInputElement;
+		const text = screen.getByLabelText("Text") as HTMLTextAreaElement;
+		const language = screen.getByLabelText("Page language");
+		expect(title.value).toBe("Доступ заблокирован");
+		expect(text.value).toContain("Система защиты");
+		fireEvent.change(language, { target: { value: "en" } });
+		expect(title.value).toBe("Access denied");
+		fireEvent.change(text, { target: { value: "Please contact support." } });
+		fireEvent.change(language, { target: { value: "ru" } });
+		expect(text.value).toBe("Please contact support.");
+		expect(title.value).toBe("Access denied");
+	});
+
 	it("the list of the pages and the page of 403 are in one panel", async () => {
 		await changeLocale("en");
 		await page();

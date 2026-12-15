@@ -18,6 +18,23 @@ import { CodePane } from "../../policy/CodePane";
 import { useCan } from "../../rbac/hooks";
 
 const t = (id: string, values?: Record<string, any>) => intl.formatMessage({ id }, values);
+// Only translate the original pair of texts. An administrator's own wording is never replaced.
+const stock = {
+	en: {
+		title: "Access denied",
+		text: "The security system of this site has blocked your request. If you think this is a mistake, contact the administrator and give them the request ID below.",
+	},
+	ru: {
+		title: "Доступ заблокирован",
+		text: "Система защиты сайта заблокировала ваш запрос. Если вы считаете, что произошла ошибка, свяжитесь с администратором сайта и сообщите номер запроса.",
+	},
+};
+
+const localizeStock = (settings: BlockPageSettings, language: "en" | "ru") => {
+	const standard = Object.values(stock).some(({ title, text }) => settings.title === title && settings.text === text);
+	return { ...settings, language, ...(standard ? stock[language] : {}) };
+};
+
 export const QUERY = ["nginxions-block-page"];
 
 /** the settings of the page of 403, and the page as it will look (the server renders it) */
@@ -41,7 +58,7 @@ export function BlockPageForm({
 	onPreview: (html: string) => void;
 }) {
 	const queryClient = useQueryClient();
-	const [form, setForm] = useState(initial);
+	const [form, setForm] = useState(() => localizeStock(initial, initial.language ?? "en"));
 	const [saving, setSaving] = useState(false);
 	const set = (patch: Partial<BlockPageSettings>) => setForm({ ...form, ...patch });
 	const changed = JSON.stringify(form) !== JSON.stringify(initial);
@@ -148,7 +165,7 @@ export function BlockPageForm({
 						id="bp-language"
 						className="form-select"
 						value={form.language ?? "en"}
-						onChange={(e) => set({ language: e.target.value as "en" | "ru" })}
+						onChange={(e) => setForm(localizeStock(form, e.target.value as "en" | "ru"))}
 					>
 						<option value="ru">Русский</option>
 						<option value="en">English</option>

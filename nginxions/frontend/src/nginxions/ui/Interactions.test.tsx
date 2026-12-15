@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { LearningTab } from "../learning/Learning";
 import { MetricsPanel } from "../pages/Crowdsec/Metrics";
 import WafEvents from "../pages/WafEvents";
-import { event } from "../test/fixtures";
+import { event, queueGroup } from "../test/fixtures";
 import { answer, mockApi, renderApp } from "../test/harness";
 import { Dropdown } from "./Dropdown";
 import { Popover } from "./Popover";
@@ -432,4 +432,50 @@ it("marks the active section and tab and changes theme and language without leav
 	expect(screen.getByTestId("page")).toHaveTextContent("/users");
 	fireEvent.click(sidebar.getByRole("link", { name: "NginxionS" }));
 	expect(screen.getByTestId("page").textContent).toBe("/");
+});
+
+it("selects a page or all matching groups and confirms a learning-only decision", async () => {
+	changeLocale("en");
+	mockApi();
+	const posts: unknown[] = [];
+	vi.mocked(fetch).mockImplementation(async (input, init) => {
+		const url = new URL(String(input), "http://localhost");
+		if (url.pathname.endsWith("/learning/labels/bulk")) {
+			posts.push(JSON.parse(String(init?.body)));
+			return Response.json({ count: 26 });
+		}
+		if (url.pathname.endsWith("/learning/queue")) {
+			return Response.json({
+				...(answer(String(input)) as object),
+				items: Array.from({ length: 25 }, (_, i) => ({ ...queueGroup, key: String(i) })),
+				total: 26,
+				revision: "unchanged",
+			});
+		}
+		return Response.json(answer(String(input)));
+	});
+	await renderApp(<LearningTab />);
+	const page = (await screen.findAllByLabelText("Select all groups on this page"))[0];
+	fireEvent.click(screen.getByLabelText(/Select group 1 ·/));
+	expect(page).toBePartiallyChecked();
+	fireEvent.click(page);
+	expect(screen.getByText("Selected 25 of 26")).toBeVisible();
+	fireEvent.click(screen.getByRole("button", { name: "Select all 26 groups" }));
+	const toolbar = screen.getByRole("group", { name: "Label selected groups" });
+	fireEvent.click(within(toolbar).getByRole("button", { name: "Attack" }));
+	const dialog = await screen.findByRole("dialog");
+	expect(posts).toHaveLength(0);
+	fireEvent.click(within(dialog).getByRole("button", { name: "Attack" }));
+	await waitFor(() =>
+		expect(posts).toEqual([
+			{
+				period: "7d",
+				q: "",
+				reason: null,
+				revision: "unchanged",
+				decision: "malicious",
+				positions: Array.from({ length: 26 }, (_, i) => i),
+			},
+		]),
+	);
 });
