@@ -132,6 +132,16 @@ TrackEntry::isBlocked() const
     return state != TrackEntry::State::MEASURING;
 }
 
+bool
+TrackEntry::isBlocked(std::chrono::seconds now)
+{
+    // NginxionS: release the quarantine when its time is over, as event() does
+    if (state == TrackEntry::State::QUARANTINED && now >= quarantinedUntil) {
+        state = TrackEntry::State::MEASURING;
+    }
+    return state != TrackEntry::State::MEASURING;
+}
+
 State::State(const std::shared_ptr<Policy> &policy)
 :policy(policy), perRuleTrackingTable()
 {
@@ -238,6 +248,45 @@ State::execute(const std::string& sourceIdentifier, const std::string& uriStr, s
     }
 
     return allow;
+}
+
+// NginxionS: whether the source is in a quarantine now, without counting a new event
+bool State::isBlocked(const std::string& sourceIdentifier, const std::string& uriStr, std::chrono::seconds now)
+{
+    for (unsigned ruleId=0; ruleId < policy->rules.size(); ++ruleId) {
+        const Policy::Rule &rule = policy->rules[ruleId];
+        const Policy::Rule::UriFilter &uriFilter = rule.uriFilter;
+        const Policy::Rule::SourceFilter &sourceFilter = rule.sourceFilter;
+
+        if (uriFilter.scope == Waap::RateLimiting::Policy::Rule::UriFilter::Scope::SPECIFIC
+            && !matchOneOfRegexes(uriStr, uriFilter.specific_uri_regexes))
+        {
+            continue;
+        }
+
+        if (sourceFilter.scope == Waap::RateLimiting::Policy::Rule::SourceFilter::Scope::SPECIFIC
+            && !matchOneOfRegexes(sourceIdentifier, sourceFilter.specific_source_regexes))
+        {
+            continue;
+        }
+
+        EntryKey entryKey;
+
+        if (uriFilter.groupBy == Policy::Rule::UriFilter::GroupBy::URL) {
+            entryKey.url = uriStr;
+        }
+
+        if (sourceFilter.groupBy == Policy::Rule::SourceFilter::GroupBy::SOURCE) {
+            entryKey.source = sourceIdentifier;
+        }
+
+        std::shared_ptr<TrackEntry> trackEntry;
+        if (perRuleTrackingTable[ruleId]->get(entryKey, trackEntry) && trackEntry->isBlocked(now)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 }

@@ -80,5 +80,11 @@ namespace ErrorLimiting
         const std::shared_ptr<WaapAssetState>& pWaapAssetState,
         bool& log);
 
+    // NginxionS: whether the source is in a quarantine now
+    bool isBlocked(
+        const std::string& sourceIdentifier,
+        const std::string& uriStr,
+        const std::shared_ptr<WaapAssetState>& pWaapAssetState);
+
 }
 }

@@ -1173,6 +1173,19 @@ void Waf2Transaction::end_request_hdrs() {
         else {
             dbgTrace(D_WAAP) << "(Waf2Engine::end_request_hdrs): No rate limiting policy.";
         }
+
+        // NginxionS: the source quarantined by a wave of the answers 404 is refused every request while the
+        // quarantine lasts (the answers themselves are counted in start_response)
+        const std::shared_ptr<Waap::RateLimiting::Policy> errorLimitingPolicy =
+            m_siteConfig->get_ErrorLimitingPolicy();
+        if (errorLimitingPolicy && errorLimitingPolicy->getRateLimitingEnforcementStatus() &&
+            Waap::ErrorLimiting::isBlocked(m_source_identifier, m_uriPath, m_pWaapAssetState))
+        {
+            dbgTrace(D_WAAP) << "(Waf2Engine::end_request_hdrs): ErrorLimiting decision: Block.";
+            auto decision = m_waapDecision.getDecision(ERROR_LIMITING_DECISION);
+            decision->setBlock(true);
+            decision->setLog(true);
+        }
     }
 }
 
