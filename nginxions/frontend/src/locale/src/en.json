@@ -1074,7 +1074,7 @@
 		"defaultMessage": "Off: each component answers with its own page (open-appsec, CrowdSec, nginx)."
 	},
 	"nginxions.block-page.language": {
-		"defaultMessage": "Language of the labels"
+		"defaultMessage": "Page language"
 	},
 	"nginxions.block-page.mode.code": {
 		"defaultMessage": "YAML"
@@ -3286,6 +3286,33 @@
 	},
 	"nginxions.learning.ban.duration": {
 		"defaultMessage": "for"
+	},
+	"nginxions.learning.bulk.all": {
+		"defaultMessage": "Select all {count} groups"
+	},
+	"nginxions.learning.bulk.clear": {
+		"defaultMessage": "Clear selection"
+	},
+	"nginxions.learning.bulk.confirm": {
+		"defaultMessage": "Apply “{decision}” to the selected groups ({count})?"
+	},
+	"nginxions.learning.bulk.done": {
+		"defaultMessage": "Groups labelled: {count}"
+	},
+	"nginxions.learning.bulk.effect": {
+		"defaultMessage": "Each group uses its parameter name and value when available, otherwise its URL. No IP bans or policy exceptions will be created. You can undo individual labels in the history."
+	},
+	"nginxions.learning.bulk.page": {
+		"defaultMessage": "Select all groups on this page"
+	},
+	"nginxions.learning.bulk.row": {
+		"defaultMessage": "Select group {number} · {host}{path}"
+	},
+	"nginxions.learning.bulk.selected": {
+		"defaultMessage": "Selected {count} of {total}"
+	},
+	"nginxions.learning.bulk.title": {
+		"defaultMessage": "Label selected groups"
 	},
 	"nginxions.learning.decision": {
 		"defaultMessage": "Decision"

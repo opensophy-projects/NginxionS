@@ -24,6 +24,7 @@ import {
 	getLearningHosts,
 	getLearningSnapshots,
 	getQueue,
+	labelQueue,
 	type LearningHost,
 	type QueueGroup,
 	type Reason,
@@ -373,8 +374,10 @@ function Queue({ label }: { label: boolean }) {
 	const q = params.get("q") || "";
 	const page = Math.max(Number.parseInt(params.get("page") || "0", 10) || 0, 0);
 	const [search, setSearch] = useState(q);
+	const [selection, setSelection] = useState<{ id: string; rows: Set<number> }>({ id: "", rows: new Set() });
 
 	const update = (changes: Record<string, string>) => {
+		if (!("page" in changes)) setSelection({ id: "", rows: new Set() });
 		const next = new URLSearchParams(params);
 		for (const [key, value] of Object.entries(changes)) {
 			if (value) next.set(key, value);
@@ -404,6 +407,71 @@ function Queue({ label }: { label: boolean }) {
 		refetchInterval: 60000,
 	});
 	const pages = data ? Math.max(Math.ceil(data.total / PAGE_SIZE), 1) : 1;
+	const id = JSON.stringify([period, reason, q, data?.revision]);
+	const selected = selection.id === id ? selection.rows : new Set<number>();
+	const offset = data?.offset ?? 0;
+	const shown = data?.items.map((_, i) => offset + i) ?? [];
+	const allShown = shown.length > 0 && shown.every((i) => selected.has(i));
+	const toggle = (positions: number[], checked: boolean) => {
+		const rows = new Set(selected);
+		for (const i of positions) {
+			if (checked) rows.add(i);
+			else rows.delete(i);
+		}
+		setSelection({ id, rows });
+	};
+	const selectPage = (inputId?: string) => (
+		<input
+			type="checkbox"
+			className="form-check-input m-0"
+			id={inputId}
+			aria-label={t("nginxions.learning.bulk.page")}
+			checked={allShown}
+			ref={(el) => {
+				if (el) el.indeterminate = !allShown && shown.some((i) => selected.has(i));
+			}}
+			disabled={!shown.length || !data?.revision}
+			onChange={() => toggle(shown, !allShown)}
+		/>
+	);
+	const markSelected = (decision: "benign" | "malicious") => {
+		if (!data?.revision || !selected.size) return;
+		const positions = [...selected];
+		const action = `nginxions.learning.decision.${decision}`;
+		showConfirmModal({
+			tTitle: "nginxions.learning.bulk.title",
+			tConfirm: action,
+			danger: decision === "malicious",
+			children: (
+				<>
+					<p>
+						<T
+							id="nginxions.learning.bulk.confirm"
+							data={{ count: positions.length, decision: t(action) }}
+						/>
+					</p>
+					<T id="nginxions.learning.bulk.effect" />
+				</>
+			),
+			onConfirm: async () => {
+				try {
+					const result = await labelQueue({
+						period,
+						reason,
+						q,
+						revision: data.revision,
+						positions,
+						decision,
+					});
+					showSuccess(t("nginxions.learning.bulk.done", { count: result.count }));
+					setSelection({ id, rows: new Set() });
+					if (page > 0) update({ page: "" });
+				} finally {
+					refresh();
+				}
+			},
+		});
+	};
 	const open = (group: QueueGroup, decision: Decision) => showLabelModal({ group, decision, onDone: refresh });
 	const openSuggestion = (suggestion: Suggestion, decision: Decision) =>
 		showLabelModal({ suggestion, decision, onDone: refresh });
@@ -463,6 +531,65 @@ function Queue({ label }: { label: boolean }) {
 					</div>
 				) : (
 					<>
+						{label && data.items.length > 0 && (
+							<div
+								role="group"
+								aria-label={t("nginxions.learning.bulk.title")}
+								className={cn(styles.bulk, !selected.size && "d-md-none")}
+							>
+								<label
+									htmlFor="learning-mobile-page"
+									className="d-flex d-md-none align-items-center gap-2 m-0"
+								>
+									{selectPage("learning-mobile-page")}
+									<T id="nginxions.learning.bulk.page" />
+								</label>
+								{selected.size > 0 && (
+									<>
+										<span aria-live="polite">
+											<T
+												id="nginxions.learning.bulk.selected"
+												data={{ count: selected.size, total: data.total }}
+											/>
+										</span>
+										{data.total > shown.length && selected.size < data.total && (
+											<button
+												type="button"
+												className="btn btn-sm"
+												onClick={() =>
+													toggle(
+														Array.from({ length: data.total }, (_, i) => i),
+														true,
+													)
+												}
+											>
+												<T id="nginxions.learning.bulk.all" data={{ count: data.total }} />
+											</button>
+										)}
+										<button
+											type="button"
+											className="btn btn-sm"
+											onClick={() => setSelection({ id, rows: new Set() })}
+										>
+											<T id="nginxions.learning.bulk.clear" />
+										</button>
+										<div className={styles.bulkActions}>
+											{(["benign", "malicious"] as const).map((decision) => (
+												<button
+													type="button"
+													className="btn btn-sm"
+													key={decision}
+													onClick={() => markSelected(decision)}
+												>
+													{DECISION_ICON[decision]}
+													<T id={`nginxions.learning.decision.${decision}`} />
+												</button>
+											))}
+										</div>
+									</>
+								)}
+							</div>
+						)}
 						<div className={hostStyles.scroller}>
 							<table
 								className={cn(
@@ -473,6 +600,11 @@ function Queue({ label }: { label: boolean }) {
 							>
 								<thead>
 									<tr>
+										{label && (
+											<th className={cn(hostStyles.check, "d-none d-md-table-cell")}>
+												{selectPage()}
+											</th>
+										)}
 										<th>
 											<T id="nginxions.learning.what" />
 										</th>
@@ -491,13 +623,34 @@ function Queue({ label }: { label: boolean }) {
 								<tbody>
 									{data.items.length === 0 ? (
 										<tr>
-											<td colSpan={label ? 5 : 4} className={hostStyles.empty}>
+											<td colSpan={label ? 6 : 4} className={hostStyles.empty}>
 												<T id="nginxions.learning.queue.empty" />
 											</td>
 										</tr>
 									) : (
-										data.items.map((g) => (
-											<tr key={g.key}>
+										data.items.map((g, i) => (
+											<tr
+												key={g.key}
+												className={cn(selected.has(offset + i) && hostStyles.rowSelected)}
+											>
+												{label && (
+													<td className={cn(hostStyles.check, styles.selectCell)}>
+														<input
+															type="checkbox"
+															className="form-check-input m-0"
+															aria-label={t("nginxions.learning.bulk.row", {
+																number: offset + i + 1,
+																host: g.hostName,
+																path: g.uri,
+															})}
+															checked={selected.has(offset + i)}
+															disabled={!data.revision}
+															onChange={(event) =>
+																toggle([offset + i], event.target.checked)
+															}
+														/>
+													</td>
+												)}
 												<td data-label={t("nginxions.learning.what")} className={styles.what}>
 													<div className={styles.whatHead}>
 														<span className={cn(styles.badge, styles[g.reason])}>

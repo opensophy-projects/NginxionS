@@ -85,6 +85,7 @@ const ROUTES: [RegExp, unknown][] = [
 		/\/nginxions\/learning\/queue$/,
 		{
 			...page([f.queueGroup]),
+			revision: "queue1",
 			period: "7d",
 			suggestions: [f.suggestion],
 			suggestionsError: null,

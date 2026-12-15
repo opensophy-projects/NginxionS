@@ -117,35 +117,37 @@ export function Templates() {
 	const [id, setId] = useState(new URLSearchParams(location.search).get("page") === "default" ? "default" : "403");
 	const ids = useQuery({ queryKey: ["response-pages"], queryFn: getResponsePages });
 	return (
-		<section className="card card-body mb-3">
-			<label className="form-label" htmlFor="response-selection">
-				<T id="nginxions.pages.choose" />
-			</label>
-			<select
-				className="form-select mb-3"
-				id="response-selection"
-				value={id}
-				onChange={(e) => setId(e.target.value)}
-			>
-				<option value="default">
-					<TText id="settings.default-site" />
-				</option>
-				{(ids.data ?? []).map((key) => (
-					<option key={key} value={key}>
-						<TText id={`nginxions.pages.kind.${key}`} />
+		<section className="card mb-3">
+			<div className="card-body">
+				<label className="form-label" htmlFor="response-selection">
+					<T id="nginxions.pages.choose" />
+				</label>
+				<select
+					className={cn("form-select mb-3", own.pageSelect)}
+					id="response-selection"
+					value={id}
+					onChange={(e) => setId(e.target.value)}
+				>
+					<option value="default">
+						<TText id="settings.default-site" />
 					</option>
-				))}
-			</select>
-			{ids.error && <div role="alert">{ids.error.message}</div>}
-			{id === "default" ? (
-				<fieldset disabled={!can("settings", "manage")}>
-					<DefaultSite />
-				</fieldset>
-			) : id === "403" ? (
-				<Block403 manage={can("waf_policy", "manage")} managePage={can("settings", "manage")} />
-			) : (
-				<PageWithHtml key={id} id={id} />
-			)}
+					{(ids.data ?? []).map((key) => (
+						<option key={key} value={key}>
+							<TText id={`nginxions.pages.kind.${key}`} />
+						</option>
+					))}
+				</select>
+				{ids.error && <div role="alert">{ids.error.message}</div>}
+				{id === "default" ? (
+					<fieldset disabled={!can("settings", "manage")}>
+						<DefaultSite />
+					</fieldset>
+				) : id === "403" ? (
+					<Block403 manage={can("waf_policy", "manage")} managePage={can("settings", "manage")} />
+				) : (
+					<PageWithHtml key={id} id={id} />
+				)}
+			</div>
 		</section>
 	);
 }

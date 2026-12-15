@@ -3050,6 +3050,12 @@ router
 	.post(handle((req, res) => internalLearning.label(res.locals.access, req.body), 201));
 
 router
+	.route("/learning/labels/bulk")
+	.options((_, res) => res.sendStatus(204))
+	.all(panelLimiter, serviceAuth)
+	.post(handle((req, res) => internalLearning.labelQueue(res.locals.access, req.body), 201));
+
+router
 	.route("/learning/labels/:label_id")
 	.options((_, res) => res.sendStatus(204))
 	.all(panelLimiter, serviceAuth)

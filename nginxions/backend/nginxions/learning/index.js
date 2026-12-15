@@ -33,7 +33,9 @@ import {
 	learnedFolders,
 	learnedOf,
 	mergeDecisions,
+	queueRevision,
 	resolveGroupScopes,
+	selectForLearning,
 	scopeRevision,
 	statsOf,
 	suggestionOf,
@@ -142,6 +144,7 @@ const groupRows = (from, assets, only = null) => {
 			db().raw("max(id) as event_id"),
 		)
 		.orderBy("events", "desc")
+		.orderBy(["asset", "uri", "parameter", "indicators"])
 		.limit(MAX_GROUPS);
 };
 
@@ -165,9 +168,9 @@ const findGroups = async (from, hosts, labelled = new Set(), only = null) =>
 		assetOwner(hosts),
 	);
 
-const activeKeys = async () =>
+const activeKeys = async (knex = db()) =>
 	new Set(
-		(await db()(LABEL_TABLE).whereNull("undone_on").where("origin", "group").select("group_key")).map(
+		(await knex(LABEL_TABLE).whereNull("undone_on").where("origin", "group").select("group_key")).map(
 			(r) => r.group_key,
 		),
 	);
@@ -341,7 +344,100 @@ const userNames = async (ids) => {
 
 const crowdsec = async () => (await import("../crowdsec/index.js")).default;
 
+const filteredQueue = async (period, hostId, hosts, query) => {
+	let groups = await queueGroups(period, hostId, hosts);
+	const counts = { blocked: 0, grey: 0, detected: 0 };
+	for (const g of groups) counts[g.reason]++;
+	if (["blocked", "grey", "detected"].includes(query.reason))
+		groups = groups.filter((g) => g.reason === query.reason);
+	const q = String(query.q || "")
+		.trim()
+		.toLowerCase();
+	if (q) {
+		groups = groups.filter((g) =>
+			[g.uri, g.parameter, g.indicators, g.sample, g.host, g.incidentType].some((v) =>
+				v.toLowerCase().includes(q),
+			),
+		);
+	}
+	return { groups, counts };
+};
+
+const groupRow = (group, label, host, userId, now, banned) => ({
+	created_on: now,
+	user_id: userId,
+	origin: "group",
+	group_key: group.key,
+	proxy_host_id: group.hostId,
+	host: host?.name || group.host,
+	decision: label.decision,
+	scopes: JSON.stringify(label.scopes),
+	features: JSON.stringify({
+		uri: group.uri,
+		parameter: group.parameter,
+		indicators: group.indicators,
+		incidentType: group.incidentType,
+		sample: group.sample,
+		events: group.events,
+		sources: group.sources,
+		blocked: group.blocked,
+		score: group.score,
+		reason: group.reason,
+		first: group.first,
+		last: group.last,
+		eventId: group.eventId,
+	}),
+	note: label.note,
+	exception: label.exception,
+	expires_on: label.exception && label.ttlDays ? new Date(now.getTime() + label.ttlDays * DAY) : null,
+	banned: JSON.stringify(banned),
+	ban_duration: label.ban ? label.banDuration : "",
+	sync_error: "",
+});
+
 const internalLearning = {
+	// Learning only. Never accept client-provided scopes, exceptions or bans in a batch.
+	labelQueue: async (access, input) => {
+		const hosts = await accessibleWafHosts(access, "waf_learning:label");
+		if (!input || !Object.hasOwn(PERIODS, input.period)) throw new errs.ValidationError("Invalid period");
+		const { groups } = await filteredQueue(input.period, null, hosts, input);
+		let selection;
+		try {
+			selection = selectForLearning(groups, input);
+		} catch (err) {
+			throw new errs.ValidationError(err.message);
+		}
+		const byId = new Map(hosts.map((h) => [h.id, h]));
+		const ids = [...new Set(selection.map(({ group }) => group.hostId))];
+		const now = new Date();
+		const userId = access.token.getUserId(0);
+		const rows = selection.map(({ group, label }) =>
+			groupRow(group, label, byId.get(group.hostId), userId, now, []),
+		);
+		await db().transaction(async (trx) => {
+			await trx("nginxions_waf_host")
+				.whereIn("proxy_host_id", ids)
+				.orderBy("proxy_host_id")
+				.forUpdate()
+				.select("proxy_host_id");
+			const active = await activeKeys(trx);
+			if (rows.some((row) => active.has(row.group_key)))
+				throw new errs.ValidationError("The group is already labelled");
+			for (let i = 0; i < rows.length; i += 40) await trx(LABEL_TABLE).insert(rows.slice(i, i + 40));
+			await internalAuditLog.add(
+				access,
+				{
+					action: "labeled",
+					object_type: "waf_learning",
+					meta: { decision: input.decision, count: rows.length, hosts: ids },
+				},
+				trx,
+			);
+		});
+		await syncDecisions(ids).catch((err) => logger.warn(`Learning: ${err.message}`));
+		return { count: rows.length };
+	},
+
 	/**
 	 * The queue: groups of events (and suggestions of the tuning service), most important first.
 	 * @param {Access} access
@@ -352,21 +448,7 @@ const internalLearning = {
 		const hostId = Number.parseInt(query.host, 10) || null;
 		const hosts = await accessibleWafHosts(access);
 		const names = new Map(hosts.map((h) => [h.id, h.name]));
-		let groups = await queueGroups(period, hostId, hosts);
-		const counts = { blocked: 0, grey: 0, detected: 0 };
-		for (const g of groups) counts[g.reason]++;
-		if (["blocked", "grey", "detected"].includes(query.reason))
-			groups = groups.filter((g) => g.reason === query.reason);
-		const q = String(query.q || "")
-			.trim()
-			.toLowerCase();
-		if (q) {
-			groups = groups.filter((g) =>
-				[g.uri, g.parameter, g.indicators, g.sample, g.host, g.incidentType].some((v) =>
-					v.toLowerCase().includes(q),
-				),
-			);
-		}
+		const { groups, counts } = await filteredQueue(period, hostId, hosts, query);
 		const limit = Math.min(Math.max(Number.parseInt(query.limit, 10) || 25, 1), 200);
 		const offset = Math.max(Number.parseInt(query.offset, 10) || 0, 0);
 		let tuning = { items: [], error: null };
@@ -376,6 +458,7 @@ const internalLearning = {
 		return {
 			period,
 			total: groups.length,
+			revision: queueRevision(groups),
 			counts,
 			limit,
 			offset,
@@ -519,37 +602,7 @@ const internalLearning = {
 			});
 		}
 		const [row] = await db()(LABEL_TABLE)
-			.insert({
-				created_on: now,
-				user_id: userId,
-				origin: "group",
-				group_key: group.key,
-				proxy_host_id: group.hostId,
-				host: host?.name || group.host,
-				decision: label.decision,
-				scopes: JSON.stringify(label.scopes),
-				features: JSON.stringify({
-					uri: group.uri,
-					parameter: group.parameter,
-					indicators: group.indicators,
-					incidentType: group.incidentType,
-					sample: group.sample,
-					events: group.events,
-					sources: group.sources,
-					blocked: group.blocked,
-					score: group.score,
-					reason: group.reason,
-					first: group.first,
-					last: group.last,
-					eventId: group.eventId,
-				}),
-				note: label.note,
-				exception: label.exception,
-				expires_on: label.exception && label.ttlDays ? new Date(now.getTime() + label.ttlDays * DAY) : null,
-				banned: JSON.stringify(banned),
-				ban_duration: label.ban ? label.banDuration : "",
-				sync_error: "",
-			})
+			.insert(groupRow(group, label, host, userId, now, banned))
 			.returning("id");
 		const id = typeof row === "object" ? row.id : row;
 		await audit(access, "labeled", {

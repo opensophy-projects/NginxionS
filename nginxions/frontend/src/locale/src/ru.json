@@ -1050,31 +1050,31 @@
 		"defaultMessage": "Страницы ответов"
 	},
 	"nginxions.block-page.accent": {
-		"defaultMessage": "Цвет"
+		"defaultMessage": "Цвет акцента"
 	},
 	"nginxions.block-page.builder": {
 		"defaultMessage": "Конструктор страницы 403"
 	},
 	"nginxions.block-page.contact": {
-		"defaultMessage": "Контакт (необязательно)"
+		"defaultMessage": "Как связаться с администратором (необязательно)"
 	},
 	"nginxions.block-page.contact.placeholder": {
-		"defaultMessage": "Например: напишите на security@example.com"
+		"defaultMessage": "Например, напишите нам на security@example.com"
 	},
 	"nginxions.block-page.description": {
-		"defaultMessage": "Выберите страницу, чтобы изменить её HTML. Для неизвестных доменов можно настроить страницу по умолчанию."
+		"defaultMessage": "Выберите страницу, настройте её содержимое и проверьте результат в предпросмотре. Для неизвестных доменов выберите страницу по умолчанию."
 	},
 	"nginxions.block-page.details": {
-		"defaultMessage": "Показывать ID запроса, IP, хост и время (для обращения к администратору)"
+		"defaultMessage": "Показывать номер запроса, IP-адрес, домен и время блокировки"
 	},
 	"nginxions.block-page.enabled": {
-		"defaultMessage": "Показывать страницу NginxionS"
+		"defaultMessage": "Показывать страницу NginxionS при блокировке"
 	},
 	"nginxions.block-page.enabled.hint": {
-		"defaultMessage": "Выключено: каждый компонент отвечает своей страницей (open-appsec, CrowdSec, nginx)."
+		"defaultMessage": "Если отключить эту настройку, посетитель увидит стандартный ответ nginx, open-appsec или CrowdSec."
 	},
 	"nginxions.block-page.language": {
-		"defaultMessage": "Язык подписей"
+		"defaultMessage": "Язык страницы"
 	},
 	"nginxions.block-page.mode.code": {
 		"defaultMessage": "YAML"
@@ -1101,19 +1101,19 @@
 		"defaultMessage": "Не удалось построить предпросмотр: {error}"
 	},
 	"nginxions.block-page.saved": {
-		"defaultMessage": "Страница блокировки сохранена"
+		"defaultMessage": "Страница ответа сохранена"
 	},
 	"nginxions.block-page.settings": {
 		"defaultMessage": "Конструктор страницы 403"
 	},
 	"nginxions.block-page.text": {
-		"defaultMessage": "Текст"
+		"defaultMessage": "Сообщение для посетителя"
 	},
 	"nginxions.block-page.text.hint": {
-		"defaultMessage": "Пустая строка начинает новый абзац."
+		"defaultMessage": "Чтобы начать новый абзац, оставьте пустую строку."
 	},
 	"nginxions.block-page.title": {
-		"defaultMessage": "Заголовок"
+		"defaultMessage": "Заголовок страницы"
 	},
 	"nginxions.block-page.where": {
 		"defaultMessage": "Страница отдаётся на каждый отказ, который nginx делает сам (код 403); ответы ваших сервисов не трогаются. У mTLS и панели администратора свои страницы."
@@ -3286,6 +3286,33 @@
 	},
 	"nginxions.learning.ban.duration": {
 		"defaultMessage": "на"
+	},
+	"nginxions.learning.bulk.all": {
+		"defaultMessage": "Выбрать все группы ({count})"
+	},
+	"nginxions.learning.bulk.clear": {
+		"defaultMessage": "Снять выделение"
+	},
+	"nginxions.learning.bulk.confirm": {
+		"defaultMessage": "Применить решение «{decision}» ко всем выбранным группам ({count})?"
+	},
+	"nginxions.learning.bulk.done": {
+		"defaultMessage": "Размечено групп: {count}"
+	},
+	"nginxions.learning.bulk.effect": {
+		"defaultMessage": "Агент учтёт имя и доступное значение параметра, а если параметра нет — URL. Банов и исключений в политике не будет. Каждую метку можно отменить в истории."
+	},
+	"nginxions.learning.bulk.page": {
+		"defaultMessage": "Выбрать все группы на странице"
+	},
+	"nginxions.learning.bulk.row": {
+		"defaultMessage": "Выбрать группу {number} · {host}{path}"
+	},
+	"nginxions.learning.bulk.selected": {
+		"defaultMessage": "Выбрано {count} из {total}"
+	},
+	"nginxions.learning.bulk.title": {
+		"defaultMessage": "Разметка выбранных групп"
 	},
 	"nginxions.learning.decision": {
 		"defaultMessage": "Решение"
@@ -5520,13 +5547,13 @@
 		"defaultMessage": "{prevent} · {detect} · {off}"
 	},
 	"nginxions.pages.403-hint": {
-		"defaultMessage": "Для этого шаблона включите страницу блокировки ниже. Свой HTML имеет приоритет над настройками оформления."
+		"defaultMessage": "Свой HTML имеет приоритет над оформлением на вкладке «Настройки». На этой вкладке включите показ страницы NginxionS."
 	},
 	"nginxions.pages.captcha-hint": {
 		"defaultMessage": "Сохраните переменные провайдера капчи, форму и функцию её отправки."
 	},
 	"nginxions.pages.choose": {
-		"defaultMessage": "Страница"
+		"defaultMessage": "Страница ответа"
 	},
 	"nginxions.pages.kind.400": {
 		"defaultMessage": "400 · Неверный запрос"

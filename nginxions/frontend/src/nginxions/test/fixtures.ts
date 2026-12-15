@@ -281,6 +281,7 @@ export const learningHost = {
 
 export const queueGroup = {
 	key: "g1",
+	scopeRevision: "scope1",
 	hostId: 1,
 	hostName: "app.example.com",
 	hostMode: "detect-learn",

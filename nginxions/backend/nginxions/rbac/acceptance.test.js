@@ -200,6 +200,47 @@ test("RBAC on PostgreSQL", { skip: !postgres && "no test database" }, async (t) 
 		await assert.rejects(crowdsec.setHost(reviewAccess, "proxy_host", outside.id, true), { status: 404 });
 		const { default: learning } = await import("../learning/index.js");
 		await assert.rejects(learning.learned(reviewAccess, outside.id), { status: 404 });
+
+		const { ensureCurrentPartitions, EVENT_TABLE } = await import("../events/store.js");
+		await ensureCurrentPartitions();
+		const now = new Date();
+		await db("nginxions_waf_host")
+			.insert([shared, outside].map((h) => ({ proxy_host_id: h.id, enabled: true, modified_on: now })))
+			.onConflict("proxy_host_id")
+			.ignore();
+		await db(EVENT_TABLE).insert(
+			["shared.example.test", "outside.example.test"].flatMap((asset) =>
+				["/first", "/second", "/other"].map((uri) => ({
+					time: now,
+					kind: "security",
+					action: "prevent",
+					asset,
+					uri,
+					raw: {},
+				})),
+			),
+		);
+		const query = { period: "7d", reason: "blocked", suggestions: "0", limit: 1 };
+		const page = await learning.queue(reviewAccess, query);
+		assert.equal(page.total, 3);
+		const batch = { ...query, positions: [0, 2], revision: page.revision, decision: "benign" };
+		await assert.rejects(learning.labelQueue(reviewAccess, { ...batch, q: "first" }), { status: 400 });
+		await assert.rejects(learning.labelQueue(reviewAccess, { ...batch, positions: [0, 3] }), { status: 400 });
+		assert.deepEqual(await db("nginxions_learning_label"), []);
+		assert.deepEqual(await learning.labelQueue(reviewAccess, { ...batch, ban: true, exception: true }), {
+			count: 2,
+		});
+		const rows = await db("nginxions_learning_label");
+		assert.equal(rows.length, 2);
+		for (const row of rows) {
+			assert.equal(row.proxy_host_id, shared.id);
+			assert.equal(row.exception, false);
+			assert.deepEqual(JSON.parse(row.banned), []);
+			assert.equal(row.decision, "benign");
+		}
+		await assert.rejects(learning.labelQueue(reviewAccess, batch), { status: 400 });
+		assert.equal((await learning.queue(reviewAccess, query)).total, 1);
+
 		const { default: wafSettings } = await import("../waf/index.js");
 		const { default: wafObjects } = await import("../waf/objects/api.js");
 		const { default: snapshots } = await import("../learning/snapshots.js");

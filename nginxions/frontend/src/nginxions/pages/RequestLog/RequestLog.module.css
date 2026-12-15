@@ -95,3 +95,31 @@
 	align-self: end;
 	padding-bottom: 0.375rem;
 }
+
+.detailHeader:global(.modal-header) {
+	height: auto;
+	min-height: 0;
+	align-items: flex-start;
+	padding: 1.25rem 1.5rem 0.25rem;
+	gap: 1rem;
+}
+.detailTitle {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	line-height: 1.5;
+}
+.detailPath {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--foreground-muted);
+	font-weight: 400;
+	font-size: 0.875rem;
+}
+.fullRequest {
+	grid-column: 1 / -1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
