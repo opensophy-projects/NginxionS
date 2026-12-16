@@ -110,7 +110,16 @@ trap cleanup EXIT
 # Prepare the images separately so the installation and its one-shot checks cannot contact a registry.
 echo "==> prepare the images, then start without registry pulls"
 if [ "${AIRGAP_PRELOADED:-0}" != 1 ]; then
-  "${compose[@]}" pull --policy missing --include-deps "${services[@]}" test-upstream tester
+  for attempt in 1 2 3; do
+    if "${compose[@]}" pull --policy missing --include-deps "${services[@]}" test-upstream tester; then
+      break
+    fi
+    if [ "$attempt" -eq 3 ]; then
+      echo "Image preparation failed after $attempt attempts" >&2
+      exit 1
+    fi
+    sleep "$((attempt * 5))"
+  done
 fi
 "${compose[@]}" up -d --no-build --pull never "${services[@]}" test-upstream
 

@@ -38,6 +38,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
+      # The test upstream is not published. All three suites expect the local tag.
+      - name: Build test upstream
+        run: docker build -t "$NGINXIONS_REGISTRY/nginxions-test-upstream:$NGINXIONS_VERSION" deploy/test/upstream
       - name: images
         run: |
           docker pull "$NGINXIONS_REGISTRY/nginxions:$NGINXIONS_VERSION"

@@ -30,3 +30,34 @@ test("an id stays within the integer of Postgres (a bigger one made the query fa
 	assert.equal(id.maximum, 2147483647);
 	assert.equal(read("common.json").properties.certificate_id.anyOf[0].maximum, id.maximum);
 });
+
+test("host and stream forms preserve numeric certificate IDs, including zero for no TLS", async () => {
+	const { getCompiledSchema, getValidationSchema } = await import("../schema/index.js");
+	const { default: validate } = await import("../lib/validator/api.js");
+	await getCompiledSchema();
+	const domain_names = ["site.example.org"];
+	const fixtures = {
+		"proxy-hosts": { domain_names, forward_scheme: "http", forward_host: "upstream", forward_port: 80 },
+		"redirection-hosts": {
+			domain_names,
+			forward_scheme: "https",
+			forward_domain_name: "target.example.org",
+			forward_http_code: 302,
+		},
+		"dead-hosts": { domain_names },
+		streams: { incoming_port: 2333, forwarding_host: "upstream", forwarding_port: 80, domain_names },
+	};
+	for (const [kind, fixture] of Object.entries(fixtures)) {
+		const path = `/nginx/${kind}`;
+		for (const schema of [
+			getValidationSchema(path, "post"),
+			getValidationSchema(path + (kind === "streams" ? "/{streamID}" : "/{hostID}"), "put"),
+		]) {
+			for (const id of [0, 42, "new"]) {
+				const result = await validate(schema, { ...fixture, certificate_id: id });
+				assert.equal(result.certificate_id, id, kind);
+			}
+			await assert.rejects(validate(schema, { ...fixture, certificate_id: "unknown" }));
+		}
+	}
+});
