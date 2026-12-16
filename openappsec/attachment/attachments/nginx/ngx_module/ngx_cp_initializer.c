@@ -107,7 +107,9 @@ char shared_verdict_signal_path[128]; // Holds the path associating the attachme
 
 int registration_socket = -1; // Holds the file descriptor used for registering the instance.
 
-LoggingData logging_data = {0}; // Global logging data for shmem_ipc_2 (process-based)
+// Configuration callbacks run before worker initialization, including during nginx -t.
+// Keep early diagnostics on stderr and avoid a debug line per location until policy load.
+LoggingData logging_data = { .dbg_level = DBG_LEVEL_WARNING, .fd = ngx_stderr };
 
 ///
 /// @brief Initialize global logging data if not already initialized

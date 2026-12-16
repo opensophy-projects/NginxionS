@@ -125,6 +125,34 @@ wait_healthy() {
 
 echo "==> waiting for nginxions to become healthy"
 wait_healthy
+if smoke_has waf; then
+  echo "==> nginx configuration logging leaves stdin untouched (#315)"
+  # A writable file on fd 0 catches even a single misplaced write without waiting for a full pipe.
+  "${compose[@]}" exec -T nginxions node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { closeSync, fstatSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+
+const conf = readFileSync("/usr/local/nginx/conf/nginx.conf", "utf8");
+assert.match(conf, /^\s*load_module\s+modules\/libngx_module\.so;/m);
+const dir = mkdtempSync("/tmp/nginx-stdin-");
+try {
+  const fd = openSync(dir + "/stdin", "wx+", 0o600);
+  try {
+    const result = spawnSync("nginx", ["-tq"], {
+      stdio: [fd, "pipe", "pipe"], timeout: 30000, killSignal: "SIGKILL", encoding: "utf8"
+    });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(fstatSync(fd).size, 0, "nginx -t wrote to stdin");
+  } finally {
+    closeSync(fd);
+  }
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+JS
+fi
 echo "==> smoke (groups: $SMOKE_GROUPS)"
 smoke_status=0
 # Read the panel certificate from the Manager container so the tests can verify it independently of enrollment.
