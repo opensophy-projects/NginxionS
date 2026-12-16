@@ -61,8 +61,7 @@ COPY --from=agent-build /out/boost.deps /tmp/boost.deps
 # the day of the build (CI passes the UTC date): a new value rebuilds this layer, so "apk upgrade" takes the security
 # fixes of Alpine at least daily; the build cache otherwise kept an old layer (OpenSSL 3.5.9-r0, 5 CVEs fixed in -r1)
 ARG APK_REFRESH=
-RUN echo "packages of ${APK_REFRESH:-this build}"
-RUN apk upgrade --no-cache -a
+RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a
 # hadolint ignore=SC2046
 RUN apk add --no-cache busybox~=1.38 zlib~=1.4 brotli~=1.2 bash~=5.3 libstdc++~=15.2 icu-libs~=78.3 curl~=8.23 \
         libunwind~=1.8 libxml2~=2.13 pcre2~=10.49 ca-certificates~=20261020 $(cat /tmp/boost.deps)
@@ -82,28 +81,29 @@ ENV GOMODCACHE=/vendor CGO_ENABLED=0 GOOS=linux GOTOOLCHAIN=local
 FROM go-build AS shared-storage
 COPY --from=openappsec smartsync-shared-files/ /app/
 WORKDIR /app
-RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ && cp -r configs /out/configs
+RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ && cp -R configs /out/configs
 
 FROM go-build AS tuning
 # tuning: no database password in its log (NginxionS: in its code)
 COPY --from=openappsec smartsync-tuning/ /app/
 WORKDIR /app
-RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ && cp -r configs /out/configs && \
-    { [ ! -d api ] || cp -r api /out/api; }
+RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ && cp -R configs /out/configs && \
+    { [ ! -d api ] || cp -R api /out/api; }
 
 FROM go-build AS smartsync
 # standalone: REST /api/sync and a file lock, no Kafka, Redis or tenant of a cloud (NginxionS: the local tenant is the
 # root of the storage, in its code)
 COPY --from=openappsec smartsync/ /app/
 WORKDIR /app
-RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ && cp -r configs /out/configs
+RUN go build -ldflags="-w -s" -a -installsuffix cgo -o /out/app ./cmd/server/ && cp -R configs /out/configs
 
 # ---------------------------------------------------------------- the image
 FROM ${AGENT_RUNTIME}
 ARG NGINXIONS_BUILD_VERSION=develop
 LABEL org.opencontainers.image.version=$NGINXIONS_BUILD_VERSION
 # Node.js for nginxions-control (its own container, deploy/compose.yaml) and the Snort converter of the agent
-RUN apk add --no-cache nodejs~=26 'sqlite-libs>=3.54.1'
+RUN apk add --no-cache nodejs~=26 'sqlite-libs>=3.54.1' && \
+    node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major !== 26 || minor < 15) process.exit(1)'
 COPY --from=shared-storage /out/ /opt/appsec-shared-storage/
 COPY --from=tuning /out/ /opt/appsec-tuning/
 COPY --from=smartsync /out/ /opt/appsec-smartsync/

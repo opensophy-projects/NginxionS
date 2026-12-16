@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Security report of NginxionS: reads the results of every scanner of the pipeline (.github/workflows/security.yml,
 // scripts/scan-images.sh, scripts/test-dast.sh), applies the policy below and writes
-//   <out>/security-report.md     the summary (also the summary of the run on GitHub)
+//   <out>/security-report.md     the report with every blocking finding
 //   <out>/security-report.html   the same as a page, with every finding
 //   <out>/sbom/<name>.html       each SBOM to read, search and copy; its CycloneDX, SPDX and CSV files next to it
 // It exits 1 when the policy fails the run: a blocking finding, or an expected check that left no result (a check
@@ -861,7 +861,21 @@ const countBy = (findings) => Object.fromEntries(SEVERITIES.map((s) => [s, findi
 const where = (f) => (f.location ? `\`${md(f.location)}\`` : "");
 const link = (f) => (f.url ? `[${md(f.rule)}](${f.url})` : md(f.rule));
 
-const markdown = () => {
+// Group only quality diagnostics. A path category never changes a verdict or a gate.
+const cppQuality = new Map();
+for (const f of checks.find((c) => c.id === "codeql-cpp")?.open ?? []) {
+	if (!f.quality) continue;
+	const counts = cppQuality.get(f.rule) ?? [0, 0, 0];
+	const external = /(?:^|\/)(?:external|vendor|third_party)\//.test(f.path);
+	const tests = /(?:^|\/)(?:tests?|[^/]+_ut)(?:\/|\.)/.test(f.path);
+	counts[external ? 2 : tests ? 1 : 0]++;
+	cppQuality.set(f.rule, counts);
+}
+const cppRows = [...cppQuality].sort((a, b) => b[1][0] - a[1][0] || a[0].localeCompare(b[0]));
+const cppHeading = "CodeQL C/C++ · замечания по качеству кода";
+const cppColumns = ["Правило", "Основной код", "Тесты", "Внешний код"];
+
+const markdown = (summaryOnly = false) => {
 	const out = [];
 	out.push("# Отчёт безопасности NginxionS", "");
 	out.push(
@@ -887,7 +901,7 @@ const markdown = () => {
 	}
 	out.push(
 		"",
-		"Серьёзность — открытые находки; **Ложные** — ложные срабатывания (инструмент ошибся, причина в списке ниже); **Принято** — настоящие находки, принятые с причиной и сроком.",
+		"Серьёзность — открытые находки; **Ложные** — ложные срабатывания (инструмент ошибся, причина в полном отчёте); **Принято** — настоящие находки, принятые с причиной и сроком.",
 		"",
 		"✅ открытых нет · ⚠️ есть открытые, не блокируют · ❌ блокирует · ❗ проверка не дала результата · ➖ не запускалась в этом прогоне",
 		"",
@@ -897,14 +911,22 @@ const markdown = () => {
 		for (const c of broken) out.push(`- **${md(c.tool)}**: ${c.error || "файл результата не найден — шаг упал или не запускался"}`);
 		out.push("");
 	}
+	if (summaryOnly) {
+		out.push("Полный список находок и SBOM — в артефакте `security-report` этого прогона. Откройте `security-report.html` или `findings.json`.");
+		return out.join("\n");
+	}
 	if (blocking.length) {
 		out.push("## Блокирующие находки", "");
 		out.push("| Серьёзность | Инструмент | Правило | Что | Где | Исправление |", "|---|---|---|---|---|---|");
-		for (const f of blocking.slice(0, 200))
+		for (const f of blocking)
 			out.push(
 				`| ${SEVERITY_RU[f.severity]} | ${md(f.check.tool)} | ${link(f)} | ${md(f.title)}${f.expired ? ` *(срок принятия риска истёк ${f.expired.until})*` : ""} | ${where(f)} | ${md(f.fix ?? "")} |`,
 			);
-		if (blocking.length > 200) out.push("", `…и ещё ${blocking.length - 200} — в security-report.html.`);
+		out.push("");
+	}
+	if (cppRows.length) {
+		out.push("## " + cppHeading, "", "| " + cppColumns.join(" | ") + " |", "|---|---:|---:|---:|");
+		for (const [rule, counts] of cppRows) out.push(`| ${md(rule)} | ${counts.join(" | ")} |`);
 		out.push("");
 	}
 	const placesOf = (g) =>
@@ -1020,6 +1042,11 @@ const html = () => {
 		b.push(
 			`<h2>Блокирующие находки</h2><div class="table"><table><tr><th>Серьёзность</th><th>Инструмент</th><th>Правило</th><th>Что</th><th>Где</th><th>Исправление</th></tr>${findingRows(blocking, true)}</table></div>`,
 		);
+	if (cppRows.length) {
+		b.push(`<h2>${cppHeading}</h2><div class="table"><table><tr><th>${cppColumns.join("</th><th>")}</th></tr>`);
+		for (const [rule, counts] of cppRows) b.push(`<tr><td>${esc(rule)}</td><td>${counts.join("</td><td>")}</td></tr>`);
+		b.push("</table></div>");
+	}
 	if (falsePositives.length)
 		b.push(
 			`<h2>Ложные срабатывания</h2><div class="table"><table><tr><th>Серьёзность</th><th>Инструмент</th><th>Правило</th><th>Что</th><th>Где</th><th>Исправление</th></tr>${findingRows(falsePositives, true)}</table></div>`,
@@ -1117,7 +1144,7 @@ if (outDir) {
 		copyFileSync(file, dest);
 	}
 }
-if (args.summary) writeFileSync(args.summary, `${report.slice(0, 900_000)}\n`, { flag: "a" });
+if (args.summary) writeFileSync(args.summary, `${markdown(true)}\n`, { flag: "a" });
 
 for (const c of checks)
 	console.log(

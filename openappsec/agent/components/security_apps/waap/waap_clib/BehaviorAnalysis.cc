@@ -14,8 +14,6 @@
 #include <iostream>
 #include <assert.h>
 
-static const int BUCKET_SIZE = 300;
-
 #define INITIAL_COUNT 1000
 #define INITIAL_VARIANCE 100.0
 #define INITIAL_MEAN 40.0

@@ -49,6 +49,21 @@ export const portConflict = (stream, others, reserved) => {
  * @param {() => Promise<Array>} enabledStreams  the enabled streams that are not deleted
  */
 export const assertStreamPortFree = async (stream, enabledStreams) => {
+	const incoming = String(stream.incoming_port);
+	const [start, end] = incoming.split("-").map(Number);
+	if (!/^\d{1,5}(-\d{1,5})?$/.test(incoming) || start < 1 || start > 65535 || end < start || end > 65535) {
+		throw new errs.ValidationError("Invalid incoming port or port range");
+	}
+	const port = stream.forwarding_port;
+	if (!stream.forwarding_host?.startsWith("cu_") && port !== "$server_port") {
+		const host = stream.forwarding_host || "";
+		const socket = host.startsWith("unix:") && host.length > 5;
+		if (port === "" || port == null) {
+			if (!socket) throw new errs.ValidationError("A forwarding port is required");
+		} else if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+			throw new errs.ValidationError("Invalid forwarding port");
+		}
+	}
 	const conflict = portConflict(stream, await enabledStreams(), reservedPorts());
 	if (conflict) throw new errs.ValidationError(conflict);
 };

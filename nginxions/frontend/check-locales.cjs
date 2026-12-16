@@ -4,7 +4,6 @@
 // - Ensures that the name of the locale exists in the language list
 // - Ensures that each locale contains the translations used in the application
 // - Ensures that there are no unused translations in the locale files
-// - Also checks the error messages returned by the backend
 
 const allLocales = [
 	["en", "en-US"],
@@ -14,28 +13,8 @@ const allLocales = [
 const ignoreUnused = [/^.*$/];
 
 const { spawnSync } = require("child_process");
-const fs = require("fs");
 
 const tmp = require("tmp");
-
-// Parse backend errors
-const BACKEND_ERRORS_FILE = "../backend/internal/errors/errors.go";
-const BACKEND_ERRORS = [];
-/*
-try {
-	const backendErrorsContent = fs.readFileSync(BACKEND_ERRORS_FILE, "utf8");
-	const backendErrorsContentRes = [
-		...backendErrorsContent.matchAll(/(?:errors|eris)\.New\("([^"]+)"\)/g),
-	];
-	backendErrorsContentRes.map((item) => {
-		BACKEND_ERRORS.push("error." + item[1]);
-		return null;
-	});
-} catch (err) {
-	console.log("\x1b[31m%s\x1b[0m", err);
-	process.exit(1);
-}
-*/
 
 // get all translations used in frontend code
 const tmpobj = tmp.fileSync({ postfix: ".json" });
@@ -67,14 +46,6 @@ const compareLocale = (locale) => {
     }
     return null;
   });
-  // Check that locale contains all error.* items
-  BACKEND_ERRORS.forEach((key) => {
-    if (typeof locale.data[key] === "undefined") {
-      allErrors.push("ERROR: `" + locale[0] + "` does not contain item: `" + key + "`");
-    }
-    return null;
-  });
-
   // Check that locale does not contain items not used in the codebase
   const localeKeys = Object.keys(locale.data);
   localeKeys.map((key) => {
@@ -87,10 +58,7 @@ const compareLocale = (locale) => {
     });
 
     if (!ignored && typeof allLocalesInProject[key] === "undefined") {
-      // ensure this key doesn't exist in the backend errors either
-      if (!BACKEND_ERRORS.includes(key)) {
-        allErrors.push("ERROR: `" + locale[0] + "` contains unused item: `" + key + "`");
-      }
+      allErrors.push("ERROR: `" + locale[0] + "` contains unused item: `" + key + "`");
     }
 
     // Add this key to allKeys

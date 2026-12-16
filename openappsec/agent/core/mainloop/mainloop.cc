@@ -397,7 +397,7 @@ MainloopComponent::Impl::addOneTimeRoutine(
         try {
             if (this->do_stop) return;
             func();
-        } catch (MainloopStop) {
+        } catch (const MainloopStop &) {
             return;
         }
     };
@@ -560,7 +560,7 @@ MainloopComponent::Impl::stopAll()
     }
     try {
         if (curr_iter != routines.end()) stop(curr_iter);
-    } catch (MainloopStop) {
+    } catch (const MainloopStop &) {
     }
 }
 

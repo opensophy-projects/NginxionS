@@ -37,9 +37,7 @@
 		<div id="root"></div>
 		<script type="module" src="/src/main.tsx"></script>
 		<script>
-			if (global === undefined) {
-				var global = window;
-			}
+			if (window.global === undefined) window.global = window;
 		</script>
 	</body>
 </html>

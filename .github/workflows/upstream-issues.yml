@@ -1,6 +1,6 @@
 # Every hour: the issues of the upstream repositories of the agent (openappsec/openappsec, attachment,
 # smartsync-shared-files, smartsync-tuning, smartsync) are copied here as issues labelled "upstream", and a copy is
-# closed or reopened with its upstream issue (scripts/upstream-issues.mjs). By hand: Actions → Upstream issues →
+# closed with its upstream issue. Manually closed copies stay closed. By hand: Actions → Upstream issues →
 # Run workflow.
 #
 # Scheduled workflows run from the default branch of the repository.

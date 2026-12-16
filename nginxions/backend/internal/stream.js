@@ -34,7 +34,8 @@ const internalStream = {
 
 		return access
 			.can("streams:create", data)
-			.then(async (/*access_data*/) => {
+			.then(async () => {
+				await internalCertificate.assertAssignable(access, data.certificate_id);
 				// TODO: At this point the existing ports should have been checked
 				// NginxionS: checked (a second stream on a port shared its connections with the first)
 				if (data.enabled !== false) await assertStreamPortFree(data, enabledStreams);
@@ -119,6 +120,7 @@ const internalStream = {
 				return internalStream.get(access, { id: thisData.id });
 			})
 			.then(async (row) => {
+				await internalCertificate.assertAssignable(access, thisData.certificate_id, row.certificate_id);
 				if (row.id !== thisData.id) {
 					// Sanity check that something crazy hasn't happened
 					throw new errs.InternalValidationError(

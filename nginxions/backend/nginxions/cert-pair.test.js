@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { assertKeyMatches } from "./cert-pair.js";
+import { assertCertificateFiles, assertKeyMatches } from "./cert-pair.js";
 
 const pair = (dir, name) => {
 	execFileSync(
@@ -39,4 +39,15 @@ test("a key of another certificate is refused, its own is taken", () => {
 	assert.throws(() => assertKeyMatches(a, bKey), /does not match/);
 	// a chain: the first certificate counts
 	assert.doesNotThrow(() => assertKeyMatches(a + a, aKey));
+});
+
+test("an incomplete certificate cannot be assigned to a host", async (t) => {
+	const dir = mkdtempSync(path.join(tmpdir(), "cert-files-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	await assert.rejects(assertCertificateFiles(dir), { status: 400 });
+	writeFileSync(path.join(dir, "fullchain.pem"), "chain");
+	writeFileSync(path.join(dir, "privkey.pem"), "");
+	await assert.rejects(assertCertificateFiles(dir), { status: 400 });
+	writeFileSync(path.join(dir, "privkey.pem"), "key");
+	await assertCertificateFiles(dir);
 });

@@ -92,10 +92,6 @@ struct IPv6ExtGeneric
 static const uint basic_ext_len = 8;
 static const uint format_multiplier_four = 4;
 static const uint format_multiplier_eight = 8;
-static const char ipv4_chr = 0x40;
-static const char ipv6_chr = 0x60;
-static const char ipversion_mask = 0x60;
-
 static bool
 isIPv6ProtoExtension(u_char proto)
 {

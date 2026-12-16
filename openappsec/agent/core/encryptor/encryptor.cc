@@ -14,8 +14,6 @@
 
 using namespace std;
 
-static const int bits = 256;
-
 class Encryptor::Impl : Singleton::Provide<I_Encryptor>::From<Encryptor>
 {
     // Base64

@@ -375,11 +375,6 @@ ngx_send_keep_alive(ngx_event_t *event)
     family_name_size = strlen(family_name);
     write_dbg(DBG_LEVEL_DEBUG, "Keep alive signal. Family id: %s, UID: %u", family_name, worker_id);
 
-    if (keep_alive_socket > 0) {
-        close(keep_alive_socket);
-        keep_alive_socket = -1;
-    }
-
     // Attempting to create a socket.
     keep_alive_socket = socket(AF_UNIX, SOCK_STREAM, 0);
     if (keep_alive_socket < 0) {
@@ -461,10 +456,7 @@ keep_alive_handler_out:
     // Sends another signal.
     write_dbg(DBG_LEVEL_TRACE, "send signal again in %u sec", (timer_interval_msec / 1000));
     ngx_add_timer(event, timer_interval_msec);
-    if (keep_alive_socket > 0) {
-        close(keep_alive_socket);
-        keep_alive_socket = -1;
-    }
+    if (keep_alive_socket >= 0) close(keep_alive_socket);
 }
 
 static ngx_int_t
