@@ -2,7 +2,7 @@
 # the offline CrowdSec seed. Builds in seconds. The production image is built from nginxions/Dockerfile (CI).
 # Keep the NPMplus image of the last stage equal to the tag nginxions/ was last synced to (see CLAUDE.md). Images are
 # pinned by digest (OpenSSF Scorecard); CI checks the tag of CrowdSec against deploy/.env.
-FROM docker.io/crowdsecurity/crowdsec:v1.8.2@sha256:65b74942f7e7ed5c60fde4ac15fc4ba715904c398c8b16dd451f4907d90347d4 AS crowdsec-seed
+FROM docker.io/crowdsecurity/crowdsec:v1.8.3@sha256:37c8e8120838a18e1e27e1cd175764018143121972f3934ae801129fcc3c3c42 AS crowdsec-seed
 ARG HUB_BRANCH=master
 ARG HUB_ITEMS="parsers crowdsecurity/docker-logs crowdsecurity/cri-logs; collections ZoeyVid/npmplus crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules crowdsecurity/appsec-bot-challenge-good-bots"
 ARG HUB_URL_TEMPLATE=
