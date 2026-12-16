@@ -21,17 +21,17 @@ import {
 } from "../../crowdsec/api";
 import { showBanModal } from "../../crowdsec/BanModal";
 import { originLabel, t } from "../../crowdsec/labels";
+import { NodePicker, NodeServiceView } from "../../nodes/NodeView";
 import styles from "../../pki/Pki.module.css";
 import { CodePane } from "../../policy/CodePane";
-import { NodePicker, NodeServiceView } from "../../nodes/NodeView";
 import { useCan } from "../../rbac/hooks";
 import agentStyles from "../AgentOpenappsec/Agent.module.css";
 import hostStyles from "../Hosts/Hosts.module.css";
 import { BlocklistsTab, RegistryTab } from "./Blocklists";
+import crowdsecStyles from "./Crowdsec.module.css";
 import { AlertsTab, DecisionsTab } from "./Decisions";
 import { HubTab } from "./Hub";
 import { MetricsPanel } from "./Metrics";
-import crowdsecStyles from "./Crowdsec.module.css";
 import { SettingsTab } from "./Settings";
 import { AgentTriggersTab } from "./Triggers";
 
@@ -369,7 +369,12 @@ function CrowdsecPage({ place }: { place: Place }) {
 					{tab === "alerts" && <AlertsTab initialQuery={params.get("q") ?? ""} refresh={refresh} />}
 					{tab === "triggers" && <AgentTriggersTab refresh={refresh} />}
 					{tab === "blocklists" && (
-						<BlocklistsTab shareEnabled={!!settings.data?.shareEnabled} refresh={refresh} />
+						<BlocklistsTab
+							community={data.community}
+							count={data.decisions.byOrigin.CAPI ?? data.decisions.byOrigin.capi ?? 0}
+							shareEnabled={!!settings.data?.shareEnabled}
+							refresh={refresh}
+						/>
 					)}
 					{tab === "hub" && <HubTab onlineHub={!!settings.data?.onlineHub} refresh={refresh} />}
 					{tab === "settings" &&

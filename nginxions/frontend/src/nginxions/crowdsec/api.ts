@@ -109,7 +109,18 @@ interface CrowdsecMetrics {
 	appsecBlocked: number;
 }
 
+export interface CommunityStatus {
+	enabled: boolean;
+	syncedOn: string | null;
+	attemptedOn: string | null;
+	error: string;
+}
+
+export const setCommunity = (enabled: boolean): Promise<CommunityStatus> =>
+	api.put({ url: "/nginxions/crowdsec/community", data: { enabled } });
+
 export interface CrowdsecOverview {
+	community?: CommunityStatus;
 	settings: {
 		bouncer: boolean;
 		sources: { nginx: boolean; openappsec: boolean };

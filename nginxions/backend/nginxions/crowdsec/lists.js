@@ -57,7 +57,8 @@ export const parseList = (text, allowlist = []) => {
 export const exportText = (decisions) => {
 	const values = new Set();
 	for (const d of decisions) {
-		if (d.origin === "lists" || String(d.scenario || "").startsWith("nginxions/blocklist/")) continue;
+		if (d.origin === "CAPI" || d.origin === "lists" || String(d.scenario || "").startsWith("nginxions/blocklist/"))
+			continue;
 		if (d.type !== "ban" || !["Ip", "Range"].includes(d.scope)) continue;
 		values.add(d.value);
 	}

@@ -1755,7 +1755,7 @@
 		"defaultMessage": "Другой узел NginxionS: его адрес с /api/nginxions/crowdsec/public/decisions и его токен. NginxionS скачивает его сам, только отсюда, с таймаутом 30 с."
 	},
 	"nginxions.crowdsec.blocklists.hint": {
-		"defaultMessage": "Списки IP и CIDR, которые банятся на этом узле вместо community blocklist облака CrowdSec: файл или URL, который скачивается по расписанию (другой узел NginxionS или любой список того же формата)."
+		"defaultMessage": "Списки IP и CIDR из файлов и по URL работают вместе с Community Blocklist. Каждый источник можно отключить отдельно."
 	},
 	"nginxions.crowdsec.blocklists.none": {
 		"defaultMessage": "Блок-листов нет."
@@ -1833,7 +1833,7 @@
 		"defaultMessage": "Баунсеры применяют решения CrowdSec. nginxions — nginx NginxionS, баунсер для всех хостов; ключи создаёт nginxions-init."
 	},
 	"nginxions.crowdsec.capi": {
-		"defaultMessage": "Центральный API CrowdSec (обмен сигналами, community blocklist) не используется: его заменяют локальные блок-листы и решения других узлов NginxionS."
+		"defaultMessage": "Облачный список CrowdSec по умолчанию отключён. Управление доступно на вкладке «Блок-листы»."
 	},
 	"nginxions.crowdsec.captcha.needs-provider": {
 		"defaultMessage": "Для капчи нужен провайдер капчи в настройках баунсера; без него баунсер банит."
@@ -1858,6 +1858,24 @@
 	},
 	"nginxions.crowdsec.captcha.site-key": {
 		"defaultMessage": "Ключ сайта"
+	},
+	"nginxions.crowdsec.community.consent": {
+		"defaultMessage": "NginxionS зарегистрирует узел в CrowdSec и передаст случайный идентификатор, версию NginxionS и названия установленных сценариев. CrowdSec увидит исходящий IP. Локальные события и ваши списки не отправляются. Доступность списка зависит от CrowdSec."
+	},
+	"nginxions.crowdsec.community.count": {
+		"defaultMessage": "Активных решений — {count}"
+	},
+	"nginxions.crowdsec.community.enable": {
+		"defaultMessage": "Подключить Community Blocklist?"
+	},
+	"nginxions.crowdsec.community.error": {
+		"defaultMessage": "Ошибка синхронизации ({error}). Повтор через 15 минут."
+	},
+	"nginxions.crowdsec.community.hint": {
+		"defaultMessage": "Получать блокировки от CrowdSec каждые два часа. Исключения IP и CIDR из настроек применяются при синхронизации. Для блокировки запросов включите баунсер NGINX в настройках CrowdSec."
+	},
+	"nginxions.crowdsec.community.title": {
+		"defaultMessage": "CrowdSec Community Blocklist"
 	},
 	"nginxions.crowdsec.decision": {
 		"defaultMessage": "Решение"

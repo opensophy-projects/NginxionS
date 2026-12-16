@@ -1,4 +1,4 @@
-// CrowdSec → Blocklists: local lists instead of the community blocklist (a file or a URL) and the
+// CrowdSec → Blocklists: optional community blocklist, local lists (a file or a URL) and the
 // export of this node's decisions that other NginxionS nodes subscribe to.
 import { IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
 import cn from "classnames";
@@ -9,9 +9,11 @@ import { showError, showSuccess } from "src/notifications";
 import {
 	type Blocklist,
 	type Bouncer,
+	type CommunityStatus,
 	deleteBlocklist,
 	deleteRegistered,
 	type Machine,
+	setCommunity,
 	setShare,
 	shareUrl,
 	syncBlocklist,
@@ -83,7 +85,93 @@ function Share({ enabled, onChange }: { enabled: boolean; onChange: () => void }
 	);
 }
 
-export function BlocklistsTab({ shareEnabled, refresh }: { shareEnabled: boolean; refresh: () => void }) {
+function Community({ status, count, refresh }: { status: CommunityStatus; count: number; refresh: () => void }) {
+	const manage = useCan()("crowdsec", "manage");
+	const [busy, setBusy] = useState(false);
+	const change = async (enabled: boolean) => {
+		setBusy(true);
+		try {
+			const result = await setCommunity(enabled);
+			if (result.error) showError(t("nginxions.crowdsec.community.error", { error: result.error }));
+		} catch (err: any) {
+			showError(err.message);
+		} finally {
+			setBusy(false);
+			refresh();
+		}
+	};
+	return (
+		<section className={cn("card", styles.card)}>
+			<div className={styles.cardHead}>
+				<div>
+					<h3 className="card-title mb-1">
+						<T id="nginxions.crowdsec.community.title" />
+					</h3>
+					<div className="text-secondary small">
+						<T id="nginxions.crowdsec.community.hint" />
+					</div>
+				</div>
+				{manage && (
+					<div className="d-flex gap-2">
+						{status.enabled && (
+							<button type="button" disabled={busy} className="btn btn-sm" onClick={() => change(true)}>
+								<T id="nginxions.crowdsec.blocklist.sync" />
+							</button>
+						)}
+						<button
+							type="button"
+							disabled={busy}
+							className="btn btn-sm"
+							onClick={() =>
+								status.enabled
+									? change(false)
+									: showConfirmModal({
+											tTitle: "nginxions.crowdsec.community.enable",
+											tConfirm: "action.enable",
+											children: <T id="nginxions.crowdsec.community.consent" />,
+											onConfirm: () => change(true),
+										})
+							}
+						>
+							<T id={status.enabled ? "action.disable" : "action.enable"} />
+						</button>
+					</div>
+				)}
+			</div>
+			<div className="small">
+				<span className={cn("badge me-2", status.enabled ? "bg-green-lt" : "bg-secondary-lt")}>
+					<T id={status.enabled ? "enabled" : "disabled"} />
+				</span>
+				<T id="nginxions.crowdsec.community.count" data={{ count }} />
+				{status.syncedOn && (
+					<>
+						{" "}
+						· <T id="nginxions.crowdsec.blocklist.synced-on" /> {ago(status.syncedOn)}
+					</>
+				)}
+				{busy && <span className="spinner-border spinner-border-sm ms-2" />}
+			</div>
+			{status.error && (
+				<div className="text-danger small">
+					<T id="nginxions.crowdsec.community.error" data={{ error: status.error }} />{" "}
+					{ago(status.attemptedOn)}
+				</div>
+			)}
+		</section>
+	);
+}
+
+export function BlocklistsTab({
+	community,
+	count,
+	shareEnabled,
+	refresh,
+}: {
+	community?: CommunityStatus;
+	count: number;
+	shareEnabled: boolean;
+	refresh: () => void;
+}) {
 	const can = useCan();
 	const lists = useBlocklists({ refetchInterval: 60000 });
 	const manage = can("crowdsec", "manage");
@@ -250,6 +338,7 @@ export function BlocklistsTab({ shareEnabled, refresh }: { shareEnabled: boolean
 					</div>
 				)}
 			</section>
+			{community && <Community status={community} count={count} refresh={refresh} />}
 			<Share enabled={shareEnabled} onChange={refresh} />
 		</>
 	);

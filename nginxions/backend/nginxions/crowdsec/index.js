@@ -1,7 +1,7 @@
 // CrowdSec in the GUI of NginxionS (docs/ROADMAP.md, phase 7; docs/adr/0010-crowdsec.md), instead of
 // the CrowdSec Console and cscli: alerts, decisions (ban and unban by hand, in bulk), machines,
 // bouncers, metrics, the hub, settings (sources, profiles, allowlist, AppSec, the bouncer of
-// NginxionS), local blocklists and the hosts the bouncer leaves out. Fully local: the hub is updated
+// NginxionS), local blocklists and the hosts the bouncer leaves out. The community list is opt-in. The hub is updated
 // from an uploaded snapshot, or online only when the administrator allows it.
 
 import { execFile } from "node:child_process";
@@ -23,13 +23,14 @@ import proxyHostModel from "../../models/proxy_host.js";
 import redirectionHostModel from "../../models/redirection_host.js";
 import { EVENT_TABLE } from "../events/store.js";
 import { countryCodes } from "../geoip/index.js";
-import { encrypt } from "../secrets.js";
 import { assertHostAccess, scopeHosts } from "../rbac/scope.js";
+import { encrypt } from "../secrets.js";
 import { getSetting, setSetting } from "../settings.js";
 import { alertsStatus, OWN_SCENARIO, startAlerts } from "./alerts.js";
 import { apply, pending } from "./apply.js";
 import { dueLists, scenarioOf, syncList } from "./blocklists.js";
 import { applyBouncer, HOST_TYPES, perHostSupported } from "./bouncer.js";
+import { communityStatus, communitySync } from "./community.js";
 import {
 	ConfigError,
 	DECISION_TYPES,
@@ -216,12 +217,30 @@ const applyAll = async (access, s, { force = false } = {}) => {
 	return { ...result, bouncer_changed: bouncer.changed };
 };
 
+const loadCommunity = () => getSetting("crowdsec.community");
+const syncCommunity = communitySync({
+	load: loadCommunity,
+	save: (state) => setSetting("crowdsec.community", state),
+	lapi,
+	allowlist: allowlistOf,
+	scenarios: async () => (await hub.list({ installed: true, type: "scenarios" })).map((item) => item.name),
+});
+const refreshCommunity = () =>
+	syncCommunity().catch((err) => logger.warn(`CrowdSec Community Blocklist: ${err.message}`));
+
 const internalCrowdsec = {
+	setCommunity: async (access, enabled) => {
+		await access.can("crowdsec:manage");
+		const status = await syncCommunity(enabled);
+		await audit(access, enabled ? "updated" : "disabled", { name: "CrowdSec Community Blocklist", ...status });
+		return status;
+	},
 	/** @param {Access} access */
 	overview: async (access) => {
 		await access.can("crowdsec:view");
 		const s = await settings();
 		const out = {
+			community: communityStatus(await loadCommunity()),
 			settings: {
 				bouncer: s.bouncer.enabled,
 				sources: s.sources,
@@ -941,6 +960,8 @@ export const bootstrap = async () => {
 		.then((r) => r.restarted && logger.info("NginxionS CrowdSec: settings applied at start"))
 		.catch((err) => logger.error(`NginxionS CrowdSec: ${err.message}`));
 	startAlerts();
+	refreshCommunity();
+	setInterval(refreshCommunity, BLOCKLIST_TIMER_MS).unref();
 	const timer = setInterval(refreshLists, BLOCKLIST_TIMER_MS);
 	timer.unref();
 };

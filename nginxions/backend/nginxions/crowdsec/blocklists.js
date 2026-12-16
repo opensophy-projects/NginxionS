@@ -1,4 +1,4 @@
-// Local blocklists instead of the community blocklist of the CrowdSec cloud: a list of IPs and
+// Local blocklists alongside the optional CrowdSec Community Blocklist: a list of IPs and
 // CIDRs from a file or a URL (also the export of another NginxionS node) becomes decisions in the LAPI,
 // scenario nginxions/blocklist/<id>. A sync replaces the decisions of the list.
 import http from "node:http";

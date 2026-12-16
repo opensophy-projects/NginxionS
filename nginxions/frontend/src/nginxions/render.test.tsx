@@ -399,6 +399,28 @@ describe("Phase 3 permissions", () => {
 		mockApi();
 	});
 
+	it("requires an explicit confirmation before connecting the community list", async () => {
+		const requests = signIn(["crowdsec:view", "crowdsec:manage"]);
+		await changeLocale("en");
+		const { BlocklistsTab } = await import("./pages/Crowdsec/Blocklists");
+		await renderApp(
+			<BlocklistsTab
+				community={{ enabled: false, error: "", attemptedOn: null, syncedOn: null }}
+				count={0}
+				shareEnabled={false}
+				refresh={noop}
+			/>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Enable" }));
+		const modal = await screen.findByRole("dialog");
+		expect(modal.textContent).toContain("Local events and lists stay private");
+		const called = () => requests.mock.calls.some(([url]) => String(url).endsWith("/crowdsec/community"));
+		expect(called()).toBe(false);
+		fireEvent.click(within(modal).getByRole("button", { name: "Enable" }));
+		await settle();
+		expect(called()).toBe(true);
+	});
+
 	it("keeps the user directory read-only except for the current profile", async () => {
 		signIn(["users:view"]);
 		await changeLocale("en");

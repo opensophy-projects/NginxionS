@@ -1,4 +1,3 @@
-import { MAX_ID, validId } from "../lib/row-id.js";
 // NginxionS API: /api/nginxions/*
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -7,6 +6,7 @@ import db from "../db.js";
 import internalAuditLog from "../internal/audit-log.js";
 import errs from "../lib/error.js";
 import jwtdecode from "../lib/express/jwt-decode.js";
+import { MAX_ID, validId } from "../lib/row-id.js";
 import validator from "../lib/validator/api.js";
 import { debug, express as logger } from "../logger.js";
 import { dnsProviderHelp, dnsProviders } from "./acme/lego.js";
@@ -14,7 +14,6 @@ import acmeServers from "./acme/servers.js";
 import { lastFailureLog } from "./acme.js";
 import internalAcmeCsr from "./acme-csr.js";
 import internalAudit from "./audit/index.js";
-import { pageIds, readPage, savePage } from "./response-pages.js";
 import internalBlockPage from "./block-page.js";
 import { certificateTerms } from "./cert-terms.js";
 import internalCertificates from "./certificates.js";
@@ -34,14 +33,15 @@ import internalNodes, { NODE_COMMANDS } from "./nodes/index.js";
 import { MAX_LEARNING_BODY } from "./nodes/learning-model.js";
 import internalMember from "./nodes/member.js";
 import { MANAGER_FINGERPRINT } from "./nodes/model.js";
-import { RULE_TYPES } from "./notifications/rules.js";
 import internalNotifications from "./notifications/index.js";
+import { RULE_TYPES } from "./notifications/rules.js";
 import internalPki from "./pki/index.js";
 import internalMtls, { detachCas, usage as mtlsUsage, usedBy as mtlsUsedBy, protectedHosts } from "./pki/mtls.js";
 import { nodeLearningLimiter, nodeLimiter, panelLimiter, sensitiveLimiter } from "./rate-limit.js";
 import internalRbac from "./rbac/index.js";
-import internalServiceTokens from "./rbac/service-tokens.js";
 import { assertGlobalAccess } from "./rbac/scope.js";
+import internalServiceTokens from "./rbac/service-tokens.js";
+import { pageIds, readPage, savePage } from "./response-pages.js";
 import internalServices from "./services.js";
 import internalSystem from "./system/index.js";
 import { releaseService } from "./system/releases.js";
@@ -2935,6 +2935,26 @@ router
 	.options((_, res) => res.sendStatus(204))
 	.all(panelLimiter, serviceAuth)
 	.post(handle((req, res) => internalCrowdsec.syncBlocklist(res.locals.access, req.params.blocklist_id)));
+
+// Community Blocklist: interactive administrator opt-in or manual refresh.
+router
+	.route("/crowdsec/community")
+	.options((_, res) => res.sendStatus(204))
+	.all(panelLimiter, jwtdecode())
+	.put(
+		handle(async (req, res) => {
+			const data = await validator(
+				{
+					type: "object",
+					additionalProperties: false,
+					required: ["enabled"],
+					properties: { enabled: { type: "boolean" } },
+				},
+				req.body,
+			);
+			return internalCrowdsec.setCommunity(res.locals.access, data.enabled);
+		}),
+	);
 
 /**
  * PUT /api/nginxions/crowdsec/share — {enabled}: export of this node's decisions for other nodes;

@@ -1755,7 +1755,7 @@
 		"defaultMessage": "Another NginxionS node: its address with /api/nginxions/crowdsec/public/decisions and its token. NginxionS downloads it itself, only from here, with a 30 s timeout."
 	},
 	"nginxions.crowdsec.blocklists.hint": {
-		"defaultMessage": "Lists of IPs and CIDRs banned on this node instead of the community blocklist of the CrowdSec cloud: a file, or a URL downloaded on a schedule (another NginxionS node or any list in the same format)."
+		"defaultMessage": "IP and CIDR lists from files and URLs work alongside the Community Blocklist. Each source can be disabled independently."
 	},
 	"nginxions.crowdsec.blocklists.none": {
 		"defaultMessage": "No blocklists."
@@ -1833,7 +1833,7 @@
 		"defaultMessage": "Bouncers enforce the decisions of CrowdSec. nginxions is nginx of NginxionS, the bouncer of every host; keys come from nginxions-init."
 	},
 	"nginxions.crowdsec.capi": {
-		"defaultMessage": "The Central API of CrowdSec (signal sharing, community blocklist) is not used: local blocklists and the decisions of other NginxionS nodes replace it."
+		"defaultMessage": "The CrowdSec cloud list is off by default. Manage it on the Blocklists tab."
 	},
 	"nginxions.crowdsec.captcha.needs-provider": {
 		"defaultMessage": "A captcha needs a captcha provider in the bouncer settings; without one the bouncer bans instead."
@@ -1858,6 +1858,24 @@
 	},
 	"nginxions.crowdsec.captcha.site-key": {
 		"defaultMessage": "Site key"
+	},
+	"nginxions.crowdsec.community.consent": {
+		"defaultMessage": "NginxionS will register this node with CrowdSec and send a random identifier, the NginxionS version and installed scenario names. CrowdSec will see your outbound IP. Local events and lists stay private. List availability depends on CrowdSec."
+	},
+	"nginxions.crowdsec.community.count": {
+		"defaultMessage": "Active decisions — {count}"
+	},
+	"nginxions.crowdsec.community.enable": {
+		"defaultMessage": "Enable Community Blocklist?"
+	},
+	"nginxions.crowdsec.community.error": {
+		"defaultMessage": "Sync failed ({error}). Retrying in 15 minutes."
+	},
+	"nginxions.crowdsec.community.hint": {
+		"defaultMessage": "Fetch decisions from CrowdSec every two hours. IP and CIDR exceptions from Settings apply during sync. Enable the NGINX bouncer in CrowdSec settings to enforce bans."
+	},
+	"nginxions.crowdsec.community.title": {
+		"defaultMessage": "CrowdSec Community Blocklist"
 	},
 	"nginxions.crowdsec.decision": {
 		"defaultMessage": "Decision"

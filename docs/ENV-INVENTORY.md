@@ -88,7 +88,7 @@ smartsync (общее обучение нескольких агентов) ра
 
 | Переменная | NginxionS | Класс | Фаза |
 |---|---|---|---|
-| `DISABLE_ONLINE_API` | **`true`** (без CAPI: никаких сигналов наружу и community blocklist) | NginxionS фиксирует: CAPI не включается, его заменяют локальные блок-листы и обмен решениями между узлами (CrowdSec → Блок-листы) | 7 ✅ |
+| `DISABLE_ONLINE_API` | **`true`** (сам контейнер CrowdSec работает локально) | По желанию администратора backend получает Community Blocklist через CAPI v3 без отправки локальных событий (CrowdSec → Блок-листы) | 7 ✅ |
 | `NO_HUB_UPGRADE` | `true` | NginxionS фиксирует; hub обновляется из GUI (CrowdSec → Hub: загрузка снимка, онлайн — только опцией) | 7 ✅ |
 | `cscli.__hub_url_template__` (config.yaml, config.yaml.local) | `http://nginxions:7480/.nginxions/crowdsec-hub/%s/%s` — индекс hub отдаёт NginxionS (внутренний порт, не публикуется), не CDN | NginxionS фиксирует | 7 ✅ |
 | `cscli.hub_branch` (config.yaml) | `master` (не спрашивать version.crowdsec.net) | NginxionS фиксирует | 0 ✅ |

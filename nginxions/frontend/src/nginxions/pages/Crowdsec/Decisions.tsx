@@ -130,7 +130,7 @@ export function DecisionsTab({ refresh }: { refresh: () => void }) {
 					onChange={(e) => setOrigin(e.target.value)}
 				>
 					<option value="">{t("nginxions.crowdsec.origin.all")}</option>
-					{["crowdsec", "cscli", "lists", "appsec"].map((o) => (
+					{["crowdsec", "cscli", "lists", "appsec", "CAPI"].map((o) => (
 						<option key={o} value={o}>
 							{originLabel(o)}
 						</option>

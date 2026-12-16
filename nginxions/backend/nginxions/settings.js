@@ -169,6 +169,19 @@ const DEFINITIONS = {
 			}
 		},
 	},
+	"crowdsec.community": {
+		default: () => ({
+			enabled: false,
+			cleanup: false,
+			slot: 0,
+			credentials: "",
+			synced_on: null,
+			attempted_on: null,
+			error: "",
+		}),
+		validate: (v) =>
+			typeof v?.enabled === "boolean" && [0, 1].includes(v.slot) && typeof v.credentials === "string",
+	},
 	// export of this node's decisions for other NginxionS nodes: sha256 of the bearer token, "" = off
 	"crowdsec.share": {
 		default: () => ({ token_hash: "" }),
