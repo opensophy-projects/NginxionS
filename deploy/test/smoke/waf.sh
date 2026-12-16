@@ -657,26 +657,32 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   host_objects "{\"threatPreventionPractices\": [$limit_practice]}"
   $CURL -X POST "$ADMIN/api/nginxions/waf/policy/apply" > /dev/null
   sleep 5
-  # 20 answers 404 in 60 s -> the quarantine of the source for a quarter of a minute
-  for i in $(seq 1 25); do
-    curl -s -o /dev/null --max-time 10 -H 'Host: test.local' "$HTTP/nonexistent-$i-$$"
-  done
-  # the agent counts the answers of the server and puts the source in the quarantine; the next request is refused
-  for i in $(seq 1 30); do
-    [ "$(status '/?q=hello')" = 403 ] && break
-    [ "$i" = 30 ] && fail "the source was not quarantined after the wave of the answers 404"
-    sleep 2
-  done
+  # 20 answers 404 in 60 s -> the quarantine of the source for a quarter of a minute. The answers are real: the
+  # health endpoint of the test upstream answers with the code it was given (POST /health 404: its own test)
+  $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '404' "$HTTP/health" > /dev/null
+  [ "$(status /health)" = 404 ] || fail "the test upstream does not answer 404"
+  # one keep-alive connection: one worker of nginx (one handler of the agent) sees the whole wave and then the
+  # request of the check. Separate connections land on different workers, and the agent keeps the quarantine of a
+  # source in its own process: no process would see the 20 answers of the wave
+  wave=""
+  for i in $(seq 1 25); do wave="$wave -o /dev/null $HTTP/health"; done
+  # shellcheck disable=SC2086  # the wave: the output of every request of it is dropped
+  codes=$(curl -s --max-time 60 -H 'Host: test.local' $wave -o /dev/null -w '%{http_code}\n' "$HTTP/?q=hello")
+  last=$(printf '%s\n' "$codes" | tail -n 1)
+  [ "$last" = 403 ] || fail "the source was not quarantined after the wave of the answers 404 (last $last)"
   # the quarantine of the source: the event of it is in the log of the agent
   $CURL "$ADMIN/api/nginxions/events?kind=all&limit=50" | grep -q -i "error.limit\|quarantine" \
     || fail "no event of the quarantine of the source in the events: $($CURL "$ADMIN/api/nginxions/events?kind=all&limit=5")"
-  # the groups that follow need the source free
+  # the groups that follow need the source free and the upstream healthy again: the quarantine ends by itself
+  # (blockingTime), and every request of the source is refused until then, the reset of the health included
   host_objects null
   for i in $(seq 1 30); do
     [ "$(status '/?q=hello')" = 200 ] && break
     [ "$i" = 30 ] && fail "the source stayed in the quarantine: $(status '/?q=hello')"
     sleep 2
   done
+  $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '200' "$HTTP/health" > /dev/null
+  [ "$(status /health)" = 200 ] || fail "the health of the test upstream was not restored"
   [ "$($CURL -o /dev/null -w "%{http_code}" -X DELETE "$ADMIN/api/nginxions/waf/policy/objects/$limit_practice" 2>/dev/null || true)" = 200 ] \
     || fail "the practice of the limiting of the errors was not deleted"
 else
