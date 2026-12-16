@@ -142,6 +142,8 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+          # A restored C++ TRAP cache produced an empty database despite 489 successful extractor commands.
+          trap-caching: ${{ matrix.language == 'c-cpp' && 'false' || '' }}
           # the extended run: the quality queries too (reported, they do not block: scripts/security-report.mjs)
           queries: ${{ inputs.level == 'extended' && 'security-and-quality' || 'security-extended' }}
           config-file: .github/security/codeql.yml
