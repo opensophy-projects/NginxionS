@@ -60,9 +60,7 @@ const execFile = async (cmd, args) => {
 	debug(logger, `CMD: ${cmd} ${args ? args.join(" ") : ""}`);
 
 	try {
-		// NginxionS: stdin is /dev/null, not a pipe: the open-appsec attachment writes its debug lines to
-		// fd 0 while nginx reads its configuration; into a pipe nobody reads, `nginx -t` blocks for good
-		// once the pipe is full (many hosts)
+		// Keep stdin disconnected even with older attachments that logged to fd 0 during nginx -t (#315).
 		const { stdout, stderr } = await spawnFile(cmd, args);
 		return `${stdout || ""}${stderr || ""}`.trim();
 	} catch (err) {
