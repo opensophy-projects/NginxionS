@@ -26,7 +26,7 @@ ARG AGENT_RUNTIME=agent
 FROM docker.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS agent-build
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 RUN apk add --no-cache build-base~=0.5 cmake~=4.3 git~=2.56 python3~=3.14 bash~=5.3 linux-headers~=7.2 \
-        boost-dev~=1.84 openssl-dev~=3.5 pcre2-dev~=10.49 libxml2-dev~=2.13 gtest-dev~=1.18 curl-dev~=8.23 hiredis-dev~=1.3 redis~=8.8 \
+        boost-dev~=1.84 openssl-dev~=3.5 pcre2-dev~=10.49 libxml2-dev~=2.13 gtest-dev~=1.18 curl-dev~=8.24 hiredis-dev~=1.3 redis~=8.8 \
         libmaxminddb-dev~=1.13 yq-go~=4.54 brotli-dev~=1.2 zlib-dev~=1.4 pax-utils~=1.3
 # changes of NginxionS in the agent (grep "NginxionS:"): no cloud at all (no registration, no Fog, no message or
 # download to a host of open-appsec, no token for the local services); rate limits for hosts of the local policy (no
@@ -63,7 +63,7 @@ COPY --from=agent-build /out/boost.deps /tmp/boost.deps
 ARG APK_REFRESH=
 RUN echo "packages of ${APK_REFRESH:-this build}" && apk upgrade --no-cache -a
 # hadolint ignore=SC2046
-RUN apk add --no-cache busybox~=1.38 zlib~=1.4 brotli~=1.2 bash~=5.3 libstdc++~=15.2 icu-libs~=78.3 curl~=8.23 \
+RUN apk add --no-cache busybox~=1.38 zlib~=1.4 brotli~=1.2 bash~=5.3 libstdc++~=15.2 icu-libs~=78.3 curl~=8.24 \
         libunwind~=1.8 libxml2~=2.13 pcre2~=10.49 ca-certificates~=20261020 $(cat /tmp/boost.deps)
 RUN rm /tmp/boost.deps && \
     if apk info -e python3 sqlite-libs; then echo "python3 or sqlite-libs in the agent image" >&2; exit 1; fi
