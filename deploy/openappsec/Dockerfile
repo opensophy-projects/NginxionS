@@ -102,8 +102,7 @@ FROM ${AGENT_RUNTIME}
 ARG NGINXIONS_BUILD_VERSION=develop
 LABEL org.opencontainers.image.version=$NGINXIONS_BUILD_VERSION
 # Node.js for nginxions-control (its own container, deploy/compose.yaml) and the Snort converter of the agent
-RUN apk add --no-cache nodejs~=26 'sqlite-libs>=3.54.1' && \
-    node -e 'const [major, minor] = process.versions.node.split(".").map(Number); if (major !== 26 || minor < 15) process.exit(1)'
+RUN apk add --no-cache nodejs~=26.15.0 sqlite-libs~=3.54.1
 COPY --from=shared-storage /out/ /opt/appsec-shared-storage/
 COPY --from=tuning /out/ /opt/appsec-tuning/
 COPY --from=smartsync /out/ /opt/appsec-smartsync/
