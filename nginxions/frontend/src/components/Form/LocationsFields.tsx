@@ -9,6 +9,18 @@ import { AccessFields } from "src/components";
 import { intl, T } from "src/locale";
 import styles from "./LocationsFields.module.css";
 
+// Both switches are negative. Only undo a disablement confirmed for streaming.
+// Existing explicit opt-outs (including records without a marker) must survive edits.
+export function requestBufferingChange(disable: boolean, appsecDisabled: boolean, restore?: boolean) {
+	const automatic = disable && !appsecDisabled;
+	if (automatic && !window.confirm(intl.formatMessage({ id: "host.flags.streaming-confirm" }))) return null;
+	return {
+		npmplusProxyRequestBuffering: disable,
+		npmplusCrowdsecAppsec: disable || (appsecDisabled && restore !== true),
+		nginxionsRestoreAppsec: automatic,
+	};
+}
+
 interface Props {
 	initialValues: ProxyLocation[];
 	name?: string;
@@ -80,18 +92,25 @@ export function LocationsFields({ initialValues, name = "locations" }: Props) {
 
 			const updatedLocation = { ...v, [field]: fieldValue };
 
-			if (field === "npmplusCrowdsecAppsec" && fieldValue === false) {
-				updatedLocation.npmplusProxyRequestBuffering = false;
+			if (field === "npmplusCrowdsecAppsec") {
+				updatedLocation.nginxionsRestoreAppsec = false;
+				if (!fieldValue) updatedLocation.npmplusProxyRequestBuffering = false;
 			}
-			if (field === "npmplusProxyRequestBuffering" && fieldValue === true) {
-				updatedLocation.npmplusCrowdsecAppsec = true;
+			if (field === "npmplusProxyRequestBuffering") {
+				const change = requestBufferingChange(fieldValue, v.npmplusCrowdsecAppsec, v.nginxionsRestoreAppsec);
+				if (!change) return v;
+				Object.assign(updatedLocation, change);
 			}
 			if (field === "forwardHost" && fieldValue.includes("/")) {
 				updatedLocation.npmplusDisableUriSanitisation = false;
 			}
 			if (field === "forwardScheme" && fieldValue !== "empty") {
 				if (!["http", "https"].includes(fieldValue)) {
-					updatedLocation.npmplusProxyRequestBuffering = false;
+					if (v.npmplusProxyRequestBuffering)
+						Object.assign(
+							updatedLocation,
+							requestBufferingChange(false, v.npmplusCrowdsecAppsec, v.nginxionsRestoreAppsec),
+						);
 					updatedLocation.npmplusProxyResponseBuffering = false;
 					updatedLocation.npmplusDisableUriSanitisation = false;
 				}
@@ -292,6 +311,9 @@ export function LocationsFields({ initialValues, name = "locations" }: Props) {
 										<label className="row" htmlFor={`npmplusCrowdsecAppsec-${item.uiKey}`}>
 											<span className="col">
 												<T id="host.flags.disable-crowdsec-appsec" />
+												<small className="form-hint d-block">
+													<T id="host.flags.disable-crowdsec-appsec-hint" />
+												</small>
 											</span>
 											<span className="col-auto">
 												<label className="form-check form-check-single form-switch">
@@ -314,6 +336,9 @@ export function LocationsFields({ initialValues, name = "locations" }: Props) {
 										<label className="row" htmlFor={`npmplusProxyRequestBuffering-${item.uiKey}`}>
 											<span className="col">
 												<T id="host.flags.disable-request-buffering" />
+												<small className="form-hint d-block">
+													<T id="host.flags.disable-request-buffering-hint" />
+												</small>
 											</span>
 											<span className="col-auto">
 												<label className="form-check form-check-single form-switch">

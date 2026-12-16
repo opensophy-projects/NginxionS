@@ -22,6 +22,7 @@ import {
 	SSLOptionsFields,
 } from "src/components";
 import { useDirectorySuggestions, useProxyHost, useProxyHosts, useSetProxyHost, useUser } from "src/hooks";
+import { requestBufferingChange } from "src/components/Form/LocationsFields";
 import { intl, T } from "src/locale";
 import { MANAGE, PROXY_HOSTS } from "src/modules/Permissions";
 import { validateNumber, validateUpstreamUrl } from "src/modules/Validations";
@@ -59,6 +60,18 @@ const ProxyHostModal = EasyModal.create(({ id, isClone = false, prefill, visible
 	const [errorMsg, setErrorMsg] = useState<ReactNode | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [advVisible, setAdvVisible] = useState(false);
+
+	const applyBuffering = (form: any, disable: boolean) => {
+		const change = requestBufferingChange(
+			disable,
+			form.values.npmplusCrowdsecAppsec,
+			form.values.meta?.nginxionsRestoreAppsec,
+		);
+		if (!change) return;
+		form.setFieldValue("npmplusProxyRequestBuffering", change.npmplusProxyRequestBuffering);
+		form.setFieldValue("npmplusCrowdsecAppsec", change.npmplusCrowdsecAppsec);
+		form.setFieldValue("meta.nginxionsRestoreAppsec", change.nginxionsRestoreAppsec);
+	};
 
 	const onSubmit = async (values: any, { setSubmitting }: any) => {
 		if (isSubmitting) return;
@@ -308,10 +321,11 @@ const ProxyHostModal = EasyModal.create(({ id, isClone = false, prefill, visible
 																			const scheme = e.target.value;
 																			if (scheme === "empty") return;
 																			if (!["http", "https"].includes(scheme)) {
-																				form.setFieldValue(
-																					"npmplusProxyRequestBuffering",
-																					false,
-																				);
+																				if (
+																					form.values
+																						.npmplusProxyRequestBuffering
+																				)
+																					applyBuffering(form, false);
 																				form.setFieldValue(
 																					"npmplusProxyResponseBuffering",
 																					false,
@@ -540,6 +554,9 @@ const ProxyHostModal = EasyModal.create(({ id, isClone = false, prefill, visible
 															<label className="row" htmlFor="npmplusCrowdsecAppsec">
 																<span className="col">
 																	<T id="host.flags.disable-crowdsec-appsec" />
+																	<small className="form-hint d-block">
+																		<T id="host.flags.disable-crowdsec-appsec-hint" />
+																	</small>
 																</span>
 																<span className="col-auto">
 																	<Field name="npmplusCrowdsecAppsec" type="checkbox">
@@ -554,6 +571,10 @@ const ProxyHostModal = EasyModal.create(({ id, isClone = false, prefill, visible
 																					type="checkbox"
 																					onChange={(e) => {
 																						field.onChange(e);
+																						form.setFieldValue(
+																							"meta.nginxionsRestoreAppsec",
+																							false,
+																						);
 																						if (!e.target.checked)
 																							form.setFieldValue(
 																								"npmplusProxyRequestBuffering",
@@ -574,6 +595,9 @@ const ProxyHostModal = EasyModal.create(({ id, isClone = false, prefill, visible
 															>
 																<span className="col">
 																	<T id="host.flags.disable-request-buffering" />
+																	<small className="form-hint d-block">
+																		<T id="host.flags.disable-request-buffering-hint" />
+																	</small>
 																</span>
 																<span className="col-auto">
 																	<Field
@@ -589,14 +613,12 @@ const ProxyHostModal = EasyModal.create(({ id, isClone = false, prefill, visible
 																						"bg-lime": field.checked,
 																					})}
 																					type="checkbox"
-																					onChange={(e) => {
-																						field.onChange(e);
-																						if (e.target.checked)
-																							form.setFieldValue(
-																								"npmplusCrowdsecAppsec",
-																								true,
-																							);
-																					}}
+																					onChange={(e) =>
+																						applyBuffering(
+																							form,
+																							e.target.checked,
+																						)
+																					}
 																					disabled={
 																						form.values.forwardScheme !==
 																							"http" &&

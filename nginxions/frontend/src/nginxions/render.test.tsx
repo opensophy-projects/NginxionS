@@ -665,3 +665,60 @@ it("offers multiple CA files for custom certificates", async () => {
 	await settle();
 	expect(document.querySelector('input#intermediateCertificate[type="file"][multiple]')).not.toBeNull();
 });
+
+it("confirms streaming, restores AppSec and preserves an explicit opt-out", async () => {
+	changeLocale("en");
+	const { showProxyHostModal } = await import("src/modals/ProxyHostModal");
+	const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+	vi.stubGlobal("confirm", confirm);
+	try {
+		await renderApp(<div />);
+		await act(async () => {
+			showProxyHostModal("new");
+		});
+		await settle();
+		const streaming = document.getElementById("npmplusProxyRequestBuffering") as HTMLInputElement;
+		const appsecOff = document.getElementById("npmplusCrowdsecAppsec") as HTMLInputElement;
+		const state = () => [streaming.checked, appsecOff.checked];
+		expect(state()).toEqual([false, false]);
+		for (const [input, expected] of [
+			[streaming, [false, false]],
+			[streaming, [true, true]],
+			[streaming, [false, false]],
+			[appsecOff, [false, true]],
+			[streaming, [true, true]],
+			[streaming, [false, true]],
+			[appsecOff, [false, false]],
+			[streaming, [true, true]],
+			[appsecOff, [false, false]],
+		] as const) {
+			fireEvent.click(input);
+			await settle();
+			expect(state()).toEqual(expected);
+		}
+		expect(confirm).toHaveBeenCalledTimes(3);
+	} finally {
+		vi.unstubAllGlobals();
+		mockApi();
+	}
+});
+
+it("restores only the location that automatically disabled AppSec after reopening", async () => {
+	const { LocationsFields } = await import("src/components/Form/LocationsFields");
+	const loc = { forwardScheme: "http", npmplusProxyRequestBuffering: true, npmplusCrowdsecAppsec: true };
+	await renderApp(
+		<LocationsFields
+			initialValues={
+				[
+					{ ...loc, path: "/one", nginxionsRestoreAppsec: true },
+					{ ...loc, path: "/two" },
+				] as any
+			}
+		/>,
+	);
+	for (const id of [0, 1]) {
+		fireEvent.click(document.getElementById(`npmplusProxyRequestBuffering-${id}`) as HTMLInputElement);
+		await settle();
+		expect((document.getElementById(`npmplusCrowdsecAppsec-${id}`) as HTMLInputElement).checked).toBe(id === 1);
+	}
+});

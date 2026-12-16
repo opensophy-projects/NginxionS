@@ -61,3 +61,33 @@ test("host and stream forms preserve numeric certificate IDs, including zero for
 		}
 	}
 });
+
+test("proxy host create and edit preserve independent AppSec restoration settings", async () => {
+	const { getCompiledSchema, getValidationSchema } = await import("../schema/index.js");
+	const { default: validate } = await import("../lib/validator/api.js");
+	await getCompiledSchema();
+	const upstream = { forward_scheme: "http", forward_host: "upstream", forward_port: 80 };
+	for (const [path, method] of [
+		["/nginx/proxy-hosts", "post"],
+		["/nginx/proxy-hosts/{hostID}", "put"],
+	]) {
+		const result = await validate(getValidationSchema(path, method), {
+			...upstream,
+			domain_names: ["site.example.org"],
+			meta: { nginxions_restore_appsec: false },
+			locations: [
+				{
+					...upstream,
+					path: "/stream",
+					npmplus_access_list_ids: [],
+					npmplus_access_list_type: "global",
+					npmplus_proxy_request_buffering: true,
+					npmplus_crowdsec_appsec: true,
+					nginxions_restore_appsec: true,
+				},
+			],
+		});
+		assert.equal(result.meta.nginxions_restore_appsec, false);
+		assert.equal(result.locations[0].nginxions_restore_appsec, true);
+	}
+});

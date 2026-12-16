@@ -93,6 +93,7 @@ export interface Certificate {
 }
 
 export interface ProxyLocation {
+	nginxionsRestoreAppsec?: boolean;
 	npmplusEnabled: boolean;
 	locationType: string;
 	path: string;

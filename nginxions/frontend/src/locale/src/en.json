@@ -494,8 +494,14 @@
 	"host.flags.disable-crowdsec-appsec": {
 		"defaultMessage": "Disable Crowdsec Appsec"
 	},
+	"host.flags.disable-crowdsec-appsec-hint": {
+		"defaultMessage": "Enabling CrowdSec AppSec also enables request buffering for body inspection."
+	},
 	"host.flags.disable-request-buffering": {
 		"defaultMessage": "Disable Request Buffering"
+	},
+	"host.flags.disable-request-buffering-hint": {
+		"defaultMessage": "Streaming requests requires disabling CrowdSec AppSec. Turning buffering back on restores the previous setting."
 	},
 	"host.flags.disable-response-buffering": {
 		"defaultMessage": "Disable Response Buffering"
@@ -517,6 +523,9 @@
 	},
 	"host.flags.spoof-host-header": {
 		"defaultMessage": "Spoof Host Header, not recommended"
+	},
+	"host.flags.streaming-confirm": {
+		"defaultMessage": "Disable request buffering and CrowdSec AppSec for this host or path? Once saved, CrowdSec AppSec will stop inspecting these requests."
 	},
 	"host.flags.upstream-compression": {
 		"defaultMessage": "Enable compression by upstream, not recommended"

@@ -494,8 +494,14 @@
 	"host.flags.disable-crowdsec-appsec": {
 		"defaultMessage": "Отключить CrowdSec AppSec"
 	},
+	"host.flags.disable-crowdsec-appsec-hint": {
+		"defaultMessage": "При включении CrowdSec AppSec запросы будут буферизоваться для проверки тела."
+	},
 	"host.flags.disable-request-buffering": {
 		"defaultMessage": "Отключить буферизацию запросов"
+	},
+	"host.flags.disable-request-buffering-hint": {
+		"defaultMessage": "Для потоковой передачи запросов требуется отключить CrowdSec AppSec. При возврате буферизации восстановится прежняя настройка."
 	},
 	"host.flags.disable-response-buffering": {
 		"defaultMessage": "Отключить буферизацию ответов"
@@ -517,6 +523,9 @@
 	},
 	"host.flags.spoof-host-header": {
 		"defaultMessage": "Подменять заголовок Host (не рекомендуется)"
+	},
+	"host.flags.streaming-confirm": {
+		"defaultMessage": "Отключить буферизацию запросов и защиту CrowdSec AppSec для этого хоста или пути? После сохранения CrowdSec AppSec перестанет проверять эти запросы."
 	},
 	"host.flags.upstream-compression": {
 		"defaultMessage": "Разрешить сжатие на стороне upstream (не рекомендуется)"

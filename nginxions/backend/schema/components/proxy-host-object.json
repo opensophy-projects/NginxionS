@@ -246,6 +246,10 @@
 					"npmplus_noindex": {
 						"$ref": "#/properties/npmplus_noindex"
 					},
+					"nginxions_restore_appsec": {
+						"type": "boolean",
+						"description": "Restore CrowdSec AppSec when request buffering is re-enabled after a confirmed automatic opt-out."
+					},
 					"npmplus_crowdsec_appsec": {
 						"$ref": "#/properties/npmplus_crowdsec_appsec"
 					},
