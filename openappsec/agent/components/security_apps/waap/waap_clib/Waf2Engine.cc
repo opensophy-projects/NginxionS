@@ -91,7 +91,7 @@ void Waf2Transaction::start_response(int response_status, int http_version)
         Waap::Behavior::Request record;
         record.timestamp = (uint64_t)time(nullptr);
         record.path = m_uriPath;
-        record.target = m_uriQuery.empty() ? m_uriPath : m_uriPath + "?" + m_uriQuery;
+        record.target = m_uriQuery.empty() ? std::string() : m_uriPath + "?" + m_uriQuery;
         record.responseStatus = m_responseStatus;
         record.staticResource = Waap::Behavior::Window::isStaticPath(m_uriPath);
         window.record(m_source_identifier, record);

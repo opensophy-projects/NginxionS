@@ -15,7 +15,8 @@ Waap::Behavior::Request req(uint64_t ts, const string &path, int status, bool st
     Waap::Behavior::Request r;
     r.timestamp = ts;
     r.path = path;
-    r.target = path;
+    // no query: the path of a scanner is not a value of a path
+    r.target = "";
     r.responseStatus = status;
     r.staticResource = stat;
     return r;
@@ -82,6 +83,41 @@ TEST(BehaviorWindow, a_browser_repeats_the_values_of_its_pages)
         for (const string &name : ind.names) {
             EXPECT_THAT(name, Not(HasSubstr("bhw_values_")));
         }
+    }
+}
+
+TEST(BehaviorWindow, a_browser_walks_many_pages_with_a_query_each)
+{
+    Waap::Behavior::Window window(60, 128);
+    // every page is a path of its own with a query of its own: a client that walks a site, not a fuzzer of one
+    // endpoint (the values of one path, not the values of the window)
+    for (uint64_t i = 0; i < 80; i++) {
+        Waap::Behavior::Indicators ind = window.record("client-9",
+            reqTarget(1000 + i, "/item/" + to_string(i), "/item/" + to_string(i) + "?id=" + to_string(i), 200));
+        for (const string &name : ind.names) {
+            EXPECT_THAT(name, Not(HasSubstr("bhw_values_")));
+        }
+    }
+}
+
+TEST(BehaviorWindow, the_values_of_one_path_are_weighed_not_the_values_of_all)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    // 60 different values of the window, 20 of each of three paths: no path of its own is a fuzzer
+    for (uint64_t i = 0; i < 60; i++) {
+        ind = window.record("client-10",
+            reqTarget(1000 + i, "/p" + to_string(i % 3), "/p" + to_string(i % 3) + "?v=" + to_string(i), 200));
+    }
+    for (const string &name : ind.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_values_")));
+    }
+    // and the same value asked for again and again is not a new value
+    for (uint64_t i = 0; i < 60; i++) {
+        ind = window.record("client-10", reqTarget(1100 + i, "/p0", "/p0?v=0", 200));
+    }
+    for (const string &name : ind.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_values_")));
     }
 }
 

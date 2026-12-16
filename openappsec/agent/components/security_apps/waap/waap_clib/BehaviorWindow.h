@@ -33,7 +33,8 @@ struct Indicators {
 struct Request {
     uint64_t timestamp;    // the seconds since the epoch
     std::string path;      // the path of the request, without the query
-    std::string target;    // the path with its query: what the fuzzer changes on every request of one path
+    std::string target;    // the path with its query (empty without a query): what a fuzzer of one endpoint
+                           // changes on every request
     bool staticResource;   // the request is for a file of the site (css, js, image)
     int responseStatus;    // the answer of the server
 };
@@ -62,8 +63,12 @@ private:
         std::deque<Request> requests;
         // the paths of the window and how many times each of them was asked for
         std::map<std::string, size_t> paths;
-        // the paths with their queries: a fuzzer of one endpoint changes the value on every request
-        std::map<std::string, size_t> targets;
+        // the values of every path: a fuzzer of one endpoint sends a new query on every request of that path,
+        // a browser asks the same page with the same (or with a few) queries. The path of a request without a
+        // query is not a value (a scanner of paths sends no query at all, and its paths say the rest)
+        std::map<std::string, std::map<std::string, size_t>> pathValues;
+        // the values of the path that has the most of them: what the indicator weighs
+        size_t maxValues = 0;
         // the counters of the window: a session of a fuzzer holds thousands of requests, and every request must
         // not walk the whole window again (the counters are kept as the requests enter and leave)
         size_t total = 0;
@@ -72,6 +77,17 @@ private:
         // the indicators of the window as they were at the last request of the client
         std::vector<std::string> indicators;
         uint64_t lastSeen = 0;
+
+        size_t valuesOfLongestPath() const
+        {
+            size_t max = 0;
+            for (const auto &path : pathValues) {
+                if (path.second.size() > max) {
+                    max = path.second.size();
+                }
+            }
+            return max;
+        }
     };
 
     uint64_t m_windowSeconds;

@@ -31,10 +31,11 @@ Window::~Window()
 // of them always)
 static const size_t pathBuckets[] = {60, 100, 200, 500, 1000};
 static const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
-// the buckets of the number of the different paths with their queries (one endpoint, many values): a browser
-// repeats the pages of the site, a fuzzer changes the value on every request. The first bucket is far above the
-// requests of a minute of a real session (a browser loads the same page and its files again and again)
-static const size_t targetBuckets[] = {60, 100, 200, 500, 1000};
+// the values of one path: the word is not bucketed on purpose. The run of training sends the sessions of the
+// lists much faster than a client of a site, and its windows hold thousands of values: a bucketed word learned
+// there ("bhw_values_1000_") would say nothing about a fuzzer of the same list at the speed of a real network
+// ("bhw_values_60_"). One word covers every speed, and the model learns it from any of them.
+static const size_t valuesOfPathMin = 30;
 
 // the answer of the server is an error: the client asks for what is not there (or what it may not have)
 static bool
@@ -118,10 +119,20 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
                 state.paths.erase(pathIt);
             }
         }
-        auto targetIt = state.targets.find(old.target);
-        if (targetIt != state.targets.end()) {
-            if (--targetIt->second == 0) {
-                state.targets.erase(targetIt);
+        auto targetIt = state.pathValues.find(old.path);
+        if (targetIt != state.pathValues.end() && !old.target.empty()) {
+            const bool wasLongest = targetIt->second.size() == state.maxValues;
+            auto valueIt = targetIt->second.find(old.target);
+            if (valueIt != targetIt->second.end() && --valueIt->second == 0) {
+                targetIt->second.erase(valueIt);
+            }
+            if (targetIt->second.empty()) {
+                state.pathValues.erase(targetIt);
+            }
+            // the path that had the most values lost one: the longest path is found again (the walk is over the
+            // paths with queries, a few of them for a browser and one for a fuzzer of one endpoint)
+            if (wasLongest) {
+                state.maxValues = state.valuesOfLongestPath();
             }
         }
         state.total--;
@@ -135,7 +146,12 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
 
     state.requests.push_back(request);
     state.paths[request.path]++;
-    state.targets[request.target]++;
+    if (!request.target.empty()) {
+        std::map<std::string, size_t> &values = state.pathValues[request.path];
+        if (values[request.target]++ == 0 && values.size() > state.maxValues) {
+            state.maxValues = values.size();
+        }
+    }
     state.total++;
     if (isErrorAnswer(request.responseStatus)) {
         state.notFound++;
@@ -155,12 +171,12 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     }
 
     // the values of one path: a browser asks the same page again and again (with the same or with a few different
-    // queries), a fuzzer of one endpoint sends a new value every time ("/?p=admin", "/?p=backup", ...). The paths
-    // of the window count once, the values count on every request
-    size_t targets = state.targets.size();
-    if (targets >= targetBuckets[0]) {
-        result.names.push_back("bhw_values_" + to_string(targetBuckets[bucketOf(targetBuckets,
-            sizeof(targetBuckets) / sizeof(targetBuckets[0]), targets)]) + "_");
+    // queries), a fuzzer of one endpoint sends a new value on every request of that path ("/?p=admin",
+    // "/?p=backup", ...). The path of a scanner without a query is not a value: its paths are counted above.
+    // The longest path of the window is weighed, so a client that walks many pages with a query each is not a
+    // fuzzer of one endpoint
+    if (state.maxValues >= valuesOfPathMin) {
+        result.names.push_back("bhw_values_");
     }
 
     // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
