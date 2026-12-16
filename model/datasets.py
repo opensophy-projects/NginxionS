@@ -14,6 +14,12 @@ The split into train and test is by group, never by request: a site (all session
 POST form), a case file. The test part therefore holds sites and payloads the model has never seen: the metric is
 what the model does on new traffic, not how well it remembers.
 
+Every request also carries a session: the file of a recorded site (one browsing session), the file of a list of
+attacks (one fuzzer), one false positive or one case payload. model/replay.py sends a whole session from one source
+over one keep-alive connection, so the agent sees the behavior of that client (waap_clib/BehaviorWindow.cc) and
+can ban it (waap_clib/SourceBan.cc); the split stays by group: a session may hold both the training and the test
+payloads of a list.
+
 The registry of the payloads (training/payload-registry) can be added: every payload of it is sent as an attack
 in GET and in POST (--registry). The payloads of a class are a group, so the model is checked on the classes it
 has never seen.
@@ -85,7 +91,8 @@ def legit(path, fraction):
         for i, item in enumerate(items):
             if unit("legit", name, i) >= fraction:
                 continue
-            yield {"label": 0, "source": "wcp-legit", "category": Path(name).stem, "group": group, **norm(item)}
+            yield {"label": 0, "source": "wcp-legit", "category": Path(name).stem, "group": group,
+                   "session": f"legit:{name}", **norm(item)}
 
 
 def malicious(path):
@@ -94,7 +101,7 @@ def malicious(path):
         for item in items:
             sample = norm(item)
             yield {"label": 1, "source": "wcp-malicious", "category": category,
-                   "group": f"payload:{category}:{payload_of(sample)}", **sample}
+                   "group": f"payload:{category}:{payload_of(sample)}", "session": f"malicious:{name}", **sample}
 
 
 def mgm_false_positives(root):
@@ -105,7 +112,7 @@ def mgm_false_positives(root):
                 continue
             for sample in payload_requests(line):
                 yield {"label": 0, "source": "mgm-fp", "category": category, "group": f"fp:{category}:{line}",
-                       **sample}
+                       "session": f"fp:{category}:{line}", **sample}
 
 
 def cases(root):
@@ -120,7 +127,8 @@ def cases(root):
         for item in doc["requests"]:
             sample = norm(item)
             yield {"label": int(doc["label"]), "source": "cases", "category": doc.get("category", path.stem),
-                   "group": f"case:{path.stem}:{payload_of(sample)}", **sample}
+                   "group": f"case:{path.stem}:{payload_of(sample)}",
+                   "session": f"case:{path.stem}:{payload_of(sample)}", **sample}
 
 
 def registry_payloads(root, train_cap=0):
@@ -145,7 +153,7 @@ def registry_payloads(root, train_cap=0):
             for sample in payload_requests(line):
                 out.append({"label": 1, "source": "registry", "category": cls,
                             "group": f"registry:{cls}:{path.stem}:{hashlib.sha256(line.encode()).hexdigest()[:16]}",
-                            **sample})
+                            "session": f"registry:{path.relative_to(root).as_posix()}", **sample})
     if train_cap and len(out) > train_cap:
         # every class keeps its share: the cap is on the whole registry, not on one class
         by_class = {}
@@ -166,7 +174,7 @@ def payloads(path):
         for line in f:
             s = json.loads(line)
             yield {"label": int(s["label"]), "source": s["source"], "category": s["category"],
-                   "group": s["group"], **norm(s)}
+                   "group": s["group"], "session": s.get("session") or s["group"], **norm(s)}
 
 
 def norm(item):

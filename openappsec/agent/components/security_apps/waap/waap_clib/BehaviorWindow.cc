@@ -31,6 +31,17 @@ Window::~Window()
 // of them always)
 static const size_t pathBuckets[] = {60, 100, 200, 500, 1000};
 static const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
+// the buckets of the number of the different paths with their queries (one endpoint, many values): a browser
+// repeats the pages of the site, a fuzzer changes the value on every request. The first bucket is far above the
+// requests of a minute of a real session (a browser loads the same page and its files again and again)
+static const size_t targetBuckets[] = {60, 100, 200, 500, 1000};
+
+// the answer of the server is an error: the client asks for what is not there (or what it may not have)
+static bool
+isErrorAnswer(int status)
+{
+    return status == 404 || status == 400 || status == 403;
+}
 
 static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
 {
@@ -107,10 +118,31 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
                 state.paths.erase(pathIt);
             }
         }
+        auto targetIt = state.targets.find(old.target);
+        if (targetIt != state.targets.end()) {
+            if (--targetIt->second == 0) {
+                state.targets.erase(targetIt);
+            }
+        }
+        state.total--;
+        if (isErrorAnswer(old.responseStatus)) {
+            state.notFound--;
+        }
+        if (old.staticResource) {
+            state.statics--;
+        }
     }
 
     state.requests.push_back(request);
     state.paths[request.path]++;
+    state.targets[request.target]++;
+    state.total++;
+    if (isErrorAnswer(request.responseStatus)) {
+        state.notFound++;
+    }
+    if (request.staticResource) {
+        state.statics++;
+    }
 
     // the number of the different paths of the window: a browser asks for the same paths again and again (a
     // session of 60 requests of a real site holds ~10 different paths), a fuzzer asks for a different path every
@@ -122,27 +154,23 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
             sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]) + "_");
     }
 
-    // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
-    size_t notFound = 0;
-    size_t total = 0;
-    size_t statics = 0;
-    for (const Request &r : state.requests) {
-        total++;
-        if (r.responseStatus == 404 || r.responseStatus == 400 || r.responseStatus == 403) {
-            notFound++;
-        }
-        if (r.staticResource) {
-            statics++;
-        }
+    // the values of one path: a browser asks the same page again and again (with the same or with a few different
+    // queries), a fuzzer of one endpoint sends a new value every time ("/?p=admin", "/?p=backup", ...). The paths
+    // of the window count once, the values count on every request
+    size_t targets = state.targets.size();
+    if (targets >= targetBuckets[0]) {
+        result.names.push_back("bhw_values_" + to_string(targetBuckets[bucketOf(targetBuckets,
+            sizeof(targetBuckets) / sizeof(targetBuckets[0]), targets)]) + "_");
     }
 
-    if (total >= 5 && notFound * 2 >= total) {
+    // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
+    if (state.total >= 5 && state.notFound * 2 >= state.total) {
         result.names.push_back("bhw_notfound_" + to_string(notFoundBuckets[bucketOf(notFoundBuckets,
-            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound)]) + "_");
+            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), state.notFound)]) + "_");
     }
 
     // the client does not load the files of the site: a browser does, a fuzzer does not
-    if (total >= 10 && statics == 0) {
+    if (state.total >= 10 && state.statics == 0) {
         result.names.push_back("bhw_nostatic");
     }
 

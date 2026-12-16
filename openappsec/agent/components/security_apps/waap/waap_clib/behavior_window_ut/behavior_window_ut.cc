@@ -15,8 +15,20 @@ Waap::Behavior::Request req(uint64_t ts, const string &path, int status, bool st
     Waap::Behavior::Request r;
     r.timestamp = ts;
     r.path = path;
+    r.target = path;
     r.responseStatus = status;
     r.staticResource = stat;
+    return r;
+}
+
+Waap::Behavior::Request reqTarget(uint64_t ts, const string &path, const string &target, int status)
+{
+    Waap::Behavior::Request r;
+    r.timestamp = ts;
+    r.path = path;
+    r.target = target;
+    r.responseStatus = status;
+    r.staticResource = false;
     return r;
 }
 
@@ -44,6 +56,33 @@ TEST(BehaviorWindow, a_fuzzer_is_seen)
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_paths_")));
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_notfound_")));
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_nostatic")));
+}
+
+TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_by_the_values)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 60; i++) {
+        ind = window.record("client-7",
+            reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+    }
+    // one path, a new value every time: the values of the window, not its paths
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_values_")));
+    for (const string &name : ind.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_paths_")));
+    }
+}
+
+TEST(BehaviorWindow, a_browser_repeats_the_values_of_its_pages)
+{
+    Waap::Behavior::Window window(60, 128);
+    for (uint64_t i = 0; i < 200; i++) {
+        Waap::Behavior::Indicators ind = window.record("client-8",
+            reqTarget(1000 + i, "/search", "/search?q=cats", 200));
+        for (const string &name : ind.names) {
+            EXPECT_THAT(name, Not(HasSubstr("bhw_values_")));
+        }
+    }
 }
 
 TEST(BehaviorWindow, the_indicators_are_read_without_changing_the_window)

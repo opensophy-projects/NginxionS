@@ -211,6 +211,18 @@ class PayloadRegistryTest(unittest.TestCase):
         self.assertFalse(usable_payload(normalize("ASIA" + "QNZGKIQY56JQ7WML")))
         self.assertFalse(usable_payload(normalize("AKIA" + "IOSFODNN7EXAMPLE")))
 
+    def test_the_file_of_the_list_is_the_session(self):
+        """a list of a fuzzer is one session: model/replay.py sends it from one source over one connection, and
+        the agent sees the behavior of that client (docs/MODEL.md)"""
+        from payload_registry import build
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "repo", "FuzzLists")
+            folder.mkdir(parents=True)
+            (folder / "dirs.txt").write_text("../../etc/passwd\n' or 1=1 --\n", "utf-8")
+            samples = list(build(Path(d), None, "get"))
+            self.assertEqual({s["session"] for s in samples}, {"payloads:repo/FuzzLists/dirs.txt"})
+            self.assertEqual(len(samples), 2)
+
 
 class NumericFeatureTest(unittest.TestCase):
     """the numerical features of a value (the agent adds them, the model learns their weight)"""

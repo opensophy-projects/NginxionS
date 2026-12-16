@@ -33,6 +33,7 @@ struct Indicators {
 struct Request {
     uint64_t timestamp;    // the seconds since the epoch
     std::string path;      // the path of the request, without the query
+    std::string target;    // the path with its query: what the fuzzer changes on every request of one path
     bool staticResource;   // the request is for a file of the site (css, js, image)
     int responseStatus;    // the answer of the server
 };
@@ -61,6 +62,13 @@ private:
         std::deque<Request> requests;
         // the paths of the window and how many times each of them was asked for
         std::map<std::string, size_t> paths;
+        // the paths with their queries: a fuzzer of one endpoint changes the value on every request
+        std::map<std::string, size_t> targets;
+        // the counters of the window: a session of a fuzzer holds thousands of requests, and every request must
+        // not walk the whole window again (the counters are kept as the requests enter and leave)
+        size_t total = 0;
+        size_t notFound = 0;
+        size_t statics = 0;
         // the indicators of the window as they were at the last request of the client
         std::vector<std::string> indicators;
         uint64_t lastSeen = 0;

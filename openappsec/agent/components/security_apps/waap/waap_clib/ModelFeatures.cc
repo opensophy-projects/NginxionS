@@ -23,7 +23,7 @@ isDigit(const char c)
 bool
 isAddedByAgent(const std::string &name)
 {
-    // the indicators of the window of the behavior: bhw_paths_*, bhw_notfound_*, bhw_nostatic
+    // the indicators of the window of the behavior: bhw_paths_*, bhw_values_*, bhw_notfound_*, bhw_nostatic
     if (startsWith(name, "bhw_")) return true;
 
     // the numerical features of a value: the kind of the feature, the bucket and the separator at the end

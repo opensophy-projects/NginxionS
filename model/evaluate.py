@@ -62,6 +62,55 @@ def summarize(c):
             "accuracy": accuracy, "balanced_accuracy": ba}
 
 
+# NginxionS: the requests of one session are sent from one source over one connection (model/replay.py), so the
+# agent sees the behavior of a client. The first requests of a session meet a client the agent knows nothing
+# about (cold); the rest are judged with the window of the session (warm). A list of a fuzzer is blocked when
+# almost every request of it is (the model weighs the behavior of the client, not one payload at a time).
+COLD_REQUESTS = 20
+LIST_BLOCKED_SHARE = 0.90
+LIST_MIN_REQUESTS = 20
+
+
+def session_metrics(samples, verdicts, ids):
+    """the requests of each session in the order they were sent, and the lists of the fuzzers that are blocked"""
+    sessions = {}
+    for sid in ids:
+        s = samples[sid]
+        v = verdicts.get(sid)
+        d = sessions.setdefault(s["session"], {"label": s["label"], "source": s["source"],
+                                               "category": s["category"], "blocked": []})
+        d["blocked"].append(bool(v["blocked"]) if usable(v) else None)
+
+    cold = {"tp": 0, "fn": 0, "tn": 0, "fp": 0}
+    warm = {"tp": 0, "fn": 0, "tn": 0, "fp": 0}
+    fuzz = {"tp": 0, "fn": 0}
+    lists = []
+    for name, d in sessions.items():
+        blocked = [b for b in d["blocked"] if b is not None]
+        if not blocked:
+            continue
+        for i, b in enumerate(blocked):
+            key = ("tp" if b else "fn") if d["label"] == 1 else ("fp" if b else "tn")
+            (cold if i < COLD_REQUESTS else warm)[key] += 1
+        is_fuzz_list = d["label"] == 1 and "/FuzzLists/" in name
+        if is_fuzz_list:
+            fuzz["tp"] += sum(blocked)
+            fuzz["fn"] += len(blocked) - sum(blocked)
+        if d["label"] == 1 and len(blocked) >= LIST_MIN_REQUESTS and (is_fuzz_list or name.startswith("malicious:")):
+            lists.append({"session": name, "requests": len(blocked), "blocked": sum(blocked),
+                          "tpr": sum(blocked) / len(blocked), "fuzz": is_fuzz_list})
+    lists.sort(key=lambda item: -item["requests"])
+    fuzz_lists = [item for item in lists if item["fuzz"]]
+    malicious = [item for item in lists if not item["fuzz"]]
+    return {"cold": summarize(cold), "warm": summarize(warm),
+            "fuzz": summarize({**fuzz, "tn": 0, "fp": 0}),
+            "fuzz_lists": len(fuzz_lists),
+            "fuzz_lists_blocked": sum(1 for item in fuzz_lists if item["tpr"] >= LIST_BLOCKED_SHARE),
+            "malicious_lists": len(malicious),
+            "malicious_lists_blocked": sum(1 for item in malicious if item["tpr"] >= LIST_BLOCKED_SHARE),
+            "largest_lists": lists[:10]}
+
+
 def parity(model, rows):
     checked = matched = 0
     worst = []
@@ -125,7 +174,7 @@ def main(argv=None):
             s = json.loads(line)
             samples[s["id"]] = {"label": s["label"], "split": s["split"], "source": s["source"],
                                 "category": s["category"], "url": s.get("url", ""),
-                                "method": s.get("method", "")}
+                                "method": s.get("method", ""), "session": s.get("session") or s["group"]}
     test = [sid for sid, s in samples.items() if s["split"] == "test"]
 
     def load_verdicts(path):
@@ -144,6 +193,8 @@ def main(argv=None):
     unpaired = len(test) - len(paired)
     stock, stock_cat = metrics(samples, stock_v, paired)
     new, new_cat = metrics(samples, new_v, paired)
+    stock_sessions = session_metrics(samples, stock_v, test)
+    new_sessions = session_metrics(samples, new_v, test)
     for summary, verdicts in ((stock, stock_v), (new, new_v)):
         summary["no_answer"] = sum(not usable(verdicts.get(sid)) for sid in test)
     previous = None
@@ -190,6 +241,31 @@ def main(argv=None):
         check(f"attacks blocked: {label}", True,
               f'{pct(cat)}' + (f' (the model of the image: {pct(stock_cat_tpr)})' if stock_cat_tpr is not None else ''),
               blocking=False)
+    # NginxionS: the lists as sessions. The requests of a list come from one source over one connection
+    # (model/replay.py), so the agent sees a fuzzer: many paths, many values, many 404. A list is blocked when
+    # the model blocks the client, not one payload at a time; the goal is 90% of the requests of the lists,
+    # and a list of its own counts as blocked from the same 90% (docs/MODEL.md).
+    lists = new_sessions["fuzz_lists"]
+    stock_lists = stock_sessions["fuzz_lists"]
+    fuzz_tpr = (new_sessions["fuzz"] or {}).get("tpr")
+    check("fuzzing lists: the requests of a list are blocked (goal)",
+          fuzz_tpr is not None and fuzz_tpr >= LIST_BLOCKED_SHARE,
+          f'{pct(fuzz_tpr)} of the requests of the lists (the model of the image: '
+          f'{pct(stock_sessions["fuzz"]["tpr"])}); '
+          f'{new_sessions["fuzz_lists_blocked"]}/{lists} lists from {pct(LIST_BLOCKED_SHARE)} blocked '
+          f'(the model of the image: {stock_sessions["fuzz_lists_blocked"]}/{stock_lists})',
+          blocking=False)
+    if new_sessions["malicious_lists"]:
+        check("the lists of the malicious set as sessions (goal)", True,
+              f'{new_sessions["malicious_lists_blocked"]}/{new_sessions["malicious_lists"]} categories with at '
+              f'least {pct(LIST_BLOCKED_SHARE)} of their requests blocked (the model of the image: '
+              f'{stock_sessions["malicious_lists_blocked"]}/{stock_sessions["malicious_lists"]})',
+              blocking=False)
+    check("session: the first requests and the rest (goal)", True,
+          f'the first {COLD_REQUESTS} requests of a session: {pct(new_sessions["cold"]["tpr"])} of the attacks '
+          f'blocked, {pct(new_sessions["cold"]["tnr"])} of the legitimate passed; after them: '
+          f'{pct(new_sessions["warm"]["tpr"])} and {pct(new_sessions["warm"]["tnr"])}',
+          blocking=False)
     fpr = new["fp"] / (new["fp"] + new["tn"]) if new["fp"] is not None and new["fp"] + new["tn"] else None
     stock_fpr = stock["fp"] / (stock["fp"] + stock["tn"]) if stock["fp"] + stock["tn"] else None
     check("false block rate", fpr is not None and fpr <= args.max_fpr,
@@ -217,6 +293,7 @@ def main(argv=None):
 
     result = {"passed": passed, "checks": checks, "stock": stock, "previous": previous, "candidate": new,
               "parity": par, "inspected": inspected, "paired": len(paired), "unpaired": unpaired, "score_sweep": sweep,
+              "sessions": {"stock": stock_sessions, "candidate": new_sessions},
               "by_category": {k: {"stock": stock_cat.get(k), "previous": previous_cat.get(k),
                                   "candidate": v} for k, v in new_cat.items()},
               "card": card}
@@ -273,6 +350,15 @@ def main(argv=None):
         mark = "ℹ️" if not c.get("blocking", True) else ("✅" if c["ok"] else "❌")
         note = " (цель, выпуск не блокирует)" if not c.get("blocking", True) else ""
         lines.append(f"- {mark} {c['check']} — {c['detail']}{note}")
+
+    # NginxionS: the lists of the fuzzers as sessions (the requests of one list come from one source over one
+    # connection): the model of the image sees one payload at a time, the new one sees the client
+    if new_sessions["largest_lists"]:
+        lines += ["", "Списки перебора как сессии (самые большие; заявки одного списка идут из одного источника "
+                      "по одному соединению)", "",
+                  "| Список | Запросов | Заблокировано | TPR |", "|---|---|---|---|"]
+        for item in new_sessions["largest_lists"]:
+            lines.append(f"| {item['session']} | {item['requests']} | {item['blocked']} | {pct(item['tpr'])} |")
     if sweep:
         lines += ["", "Диагностика по оценкам на отложенной выборке", "",
                   "| Цель TNR | Расчётный TNR | Расчётный TPR | FP | FN |", "|---|---|---|---|---|"]

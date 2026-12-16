@@ -287,12 +287,15 @@ def build(root, mgm_root=None, forms="both"):
                 continue
             seen.add(digest)
             group = f"payload:{repo_name}:{cls}:{digest[:16]}"
+            # the file of the list is the session: a fuzzer sends the whole list from one source
+            session = f"payloads:{repo_name}/{path.relative_to(repo_dir).as_posix()}"
             for method, url, headers, data in (two_forms(payload) if forms == "both" else one_form(payload)):
                 yield {
                     "label": 1,
                     "source": f"payloads:{repo_name}",
                     "category": cls,
                     "group": group,
+                    "session": session,
                     "method": method,
                     "url": url,
                     "headers": headers,

@@ -2,9 +2,9 @@
 # Trains the WAF model of NginxionS on the real agent and decides whether it may be released (docs/MODEL.md):
 #   1. brings up the production stack with the feature dump of the agent (deploy/test/compose.training.yaml) and sets
 #      it up like an administrator: a site train.local, the default policy in prevent mode, sources identified by
-#      X-Forwarded-For (model/replay.py gives every request its own source);
+#      X-Forwarded-For (model/replay.py sends the requests of a session from one source over one connection);
 #   2. sends every request of $SAMPLES through it with the stock model: the agent writes what it found in each value,
-#      model/replay.py what it decided;
+#      model/replay.py what it decided; a session (a recorded site or one list of a fuzzer) goes whole, in order;
 #   3. trains the new model on the training part (model/train.py);
 #   4. installs it the way an administrator does (WAF -> Agent -> model upload; the agent restarts) and sends the
 #      held-out part through it;
@@ -136,6 +136,13 @@ api "$ADMIN/api/nginxions/waf/policy" > "$work/policy.json"
 docker cp "$("${compose[@]}" ps -q openappsec):/etc/cp/conf/waap/waap.data" "$work/waap-stock.data"
 grep -q '"waap_scores"' "$work/waap-stock.data" || fail "no stock model in the agent"
 
+step "the stock model: the held-out part (the baseline of the gate: the same sessions as the new model)"
+# NginxionS: the gate compares the requests the new model sees with what the model of the image does on the same
+# requests, sent the same way (whole sessions, from one source each, in order). The sources are salted: the run
+# that follows (the whole set, for training) must not meet the behavior and the reputation of this one.
+"$PYTHON" model/replay.py --samples "$samples" --split test --workers "$WORKERS" --target "$SITE" \
+  --salt baseline --out "$work/verdicts-stock-test.jsonl"
+
 step "the stock model: every request of the set"
 # NginxionS: verify volume is mounted in the container
 docker_check_mount=$(docker exec "$("${compose[@]}" ps -q openappsec)" test -d /var/log/nginxions-features && echo "mounted" || echo "NOT_MOUNTED")
@@ -200,8 +207,10 @@ wait_verdicts
 # now would take everything it writes after
 
 step "the new model: the held-out part"
+# NginxionS: a salt of its own, so the sessions start cold: the behavior and the reputation the run of the whole
+# set left on the unsalted sources must not make the first request of a session look like the middle of it
 "$PYTHON" model/replay.py --samples "$samples" --split test --workers "$WORKERS" --target "$SITE" \
-  --out "$work/verdicts-new.jsonl"
+  --salt candidate --out "$work/verdicts-new.jsonl"
 sleep 2
 mkdir -p "$work/dump-new"
 # NginxionS: check if feature dump directory is accessible
@@ -213,7 +222,7 @@ find "$NGINXIONS_FEATURES_DIR" -maxdepth 1 -name "*.jsonl" -type f -exec mv {} "
 echo "    dump-new: $(du -sh "$work/dump-new" | cut -f1) ($(cat "$work"/dump-new/*.jsonl | wc -l) rows)"
 
 step "comparison and the release gate"
-"$PYTHON" model/evaluate.py --samples "$samples" --stock "$work/verdicts-stock.jsonl" \
+"$PYTHON" model/evaluate.py --samples "$samples" --stock "$work/verdicts-stock-test.jsonl" \
   --candidate "$work/verdicts-new.jsonl" --dump "$work/dump-new" --stock-dump "$work/dump-stock" --model "$work/out/waap.data" \
   --card "$work/out/model-card.json" --summary "$work/report.md" --out "$work/metrics.json" \
   --max-tnr-drop "${MAX_TNR_DROP:-0.02}" --max-tpr-drop "${MAX_TPR_DROP:-0.005}" \
