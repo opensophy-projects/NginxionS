@@ -71,6 +71,9 @@
 	"access-list.custom.subtitle": {
 		"defaultMessage": "Use a custom access list type"
 	},
+	"access-list.dynamic-help": {
+		"defaultMessage": "Enter an IP, CIDR, domain or public HTTPS list URL (one IP or CIDR per line, # comments). Domains and lists refresh every 15 minutes. A failed refresh keeps the last successful result."
+	},
 	"access-list.global": {
 		"defaultMessage": "Global"
 	},
@@ -92,8 +95,11 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "No basic auth required"
 	},
+	"access-list.resolved": {
+		"defaultMessage": "Addresses at last refresh"
+	},
 	"access-list.rule-source.placeholder": {
-		"defaultMessage": "192.168.1.100 or 192.168.1.0/24 or 2001:0db8::/32"
+		"defaultMessage": "192.0.2.0/24, office.example.org, https://example.org/ips.txt"
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "Satisfy Any"
@@ -158,6 +164,9 @@
 	"certificate": {
 		"defaultMessage": "Certificate"
 	},
+	"certificate.chain-help": {
+		"defaultMessage": "Select one or more PEM files with intermediate and root certificates. Leave blank if the certificate already includes the full chain."
+	},
 	"certificate.custom-certificate": {
 		"defaultMessage": "Certificate"
 	},
@@ -165,7 +174,7 @@
 		"defaultMessage": "Certificate Key"
 	},
 	"certificate.custom-intermediate": {
-		"defaultMessage": "Intermediate Certificate"
+		"defaultMessage": "Certificate chain (optional)"
 	},
 	"certificate.in-use": {
 		"defaultMessage": "In Use"
@@ -7033,6 +7042,9 @@
 	},
 	"nginxions.policy.template.strict": {
 		"defaultMessage": "Strict"
+	},
+	"nginxions.policy.trustedValues.help": {
+		"defaultMessage": "Enter one value per line. For IP identification, enter client IP addresses. For a header or cookie, enter exact values. Hostnames are not resolved here."
 	},
 	"nginxions.policy.verdict.block": {
 		"defaultMessage": "blocked"

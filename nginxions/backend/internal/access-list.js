@@ -8,6 +8,7 @@ import accessListModel from "../models/access_list.js";
 import accessListAuthModel from "../models/access_list_auth.js";
 import accessListClientModel from "../models/access_list_client.js";
 import proxyHostModel from "../models/proxy_host.js";
+import { prepareClients, resolveSource } from "../nginxions/access-sources.js";
 import internalAuditLog from "./audit-log.js";
 import internalNginx from "./nginx.js";
 import internalProxyHostAccessList from "./proxy-host-access-list.js";
@@ -17,6 +18,82 @@ const omissions = () => {
 };
 
 const internalAccessList = {
+	startRefresh() {
+		const tick = async () => {
+			try {
+				await internalAccessList.refreshSources();
+			} catch (err) {
+				logger.error(`Access list refresh failed: ${err.message}`);
+			} finally {
+				setTimeout(tick, 15 * 60 * 1000).unref();
+			}
+		};
+		setTimeout(tick, 30000).unref();
+	},
+	async refreshSources(resolve = resolveSource) {
+		const clients = await accessListClientModel
+			.query()
+			.whereIn("access_list_id", accessListModel.query().select("id").where("is_deleted", 0))
+			.whereNot("address", "all")
+			.orderBy("id");
+		const pending = new Map();
+		for (const client of clients) {
+			const { id, access_list_id: listId, address, meta } = client;
+			if (!Array.isArray(meta?.resolved)) continue;
+			try {
+				const next = await resolve(address);
+				if (JSON.stringify(next.resolved) !== JSON.stringify(meta.resolved)) {
+					// A concurrent edit replaces the row. Never overwrite the replacement.
+					if (
+						!(await accessListClientModel
+							.query()
+							.where({ id, address, access_list_id: listId })
+							.patch({ meta: { ...next, pending: true } }))
+					)
+						continue;
+				} else if (!meta.pending) continue;
+			} catch {
+				logger.warn(`Cannot refresh access list ${listId}, rule ${id}; keeping previous addresses`);
+				if (!meta.pending) continue;
+			}
+			if (!pending.has(listId)) pending.set(listId, []);
+			pending.get(listId).push(id);
+		}
+		for (const [listId, ids] of pending) {
+			try {
+				const list = await accessListModel
+					.query()
+					.findById(listId)
+					.where("is_deleted", 0)
+					.withGraphFetched("proxy_hosts.[certificate,access_lists.[clients,items]]");
+				if (!list) continue;
+				const hosts = await Promise.all(
+					list.proxy_hosts
+						.filter((host) => host.enabled)
+						.map((host) =>
+							internalProxyHostAccessList.populateLocationAccessLists(
+								internalProxyHostAccessList.cleanAccessListTypes(host),
+							),
+						),
+				);
+				if (hosts.length) {
+					const results = await internalNginx.bulkGenerateConfigs(proxyHostModel, "proxy_host", hosts, {
+						skipReload: true,
+					});
+					if (results.some((result) => !result.nginx_online)) throw new Error("Invalid nginx configuration");
+					await internalNginx.reload();
+				}
+				for (const row of await accessListClientModel.query().whereIn("id", ids)) {
+					await accessListClientModel
+						.query()
+						.findById(row.id)
+						.patch({ meta: { resolved: row.meta.resolved } });
+				}
+			} catch {
+				logger.error(`Cannot apply access list ${listId}, will retry on next refresh`);
+			}
+		}
+	},
 	/**
 	 * @param   {Access}  access
 	 * @param   {Object}  data
@@ -29,6 +106,7 @@ const internalAccessList = {
 		if ((data.items ?? []).some((item) => typeof item.password !== "string" || !item.password)) {
 			throw new errs.ValidationError("A login of an access list needs a password");
 		}
+		await prepareClients(data.clients ?? []);
 		const row = await accessListModel
 			.query()
 			.insertAndFetch({
@@ -62,6 +140,7 @@ const internalAccessList = {
 				access_list_id: row.id,
 				address: client.address,
 				directive: client.directive,
+				meta: client.meta,
 			});
 		}
 
@@ -81,10 +160,12 @@ const internalAccessList = {
 		if (Number.parseInt(freshRow.proxy_host_count, 10)) {
 			// locations don't have accessList objects, only IDs, so populate it with the object itself
 			freshRow.proxy_hosts = await Promise.all(
-				(freshRow.proxy_hosts || []).map((host) => {
-					const cleanedHost = internalProxyHostAccessList.cleanAccessListTypes(host);
-					return internalProxyHostAccessList.populateLocationAccessLists(cleanedHost);
-				}),
+				(freshRow.proxy_hosts || [])
+					.filter((host) => host.enabled)
+					.map((host) => {
+						const cleanedHost = internalProxyHostAccessList.cleanAccessListTypes(host);
+						return internalProxyHostAccessList.populateLocationAccessLists(cleanedHost);
+					}),
 			);
 			await internalNginx.bulkGenerateConfigs(proxyHostModel, "proxy_host", freshRow.proxy_hosts);
 		}
@@ -120,6 +201,7 @@ const internalAccessList = {
 			);
 		}
 
+		await prepareClients(data.clients ?? []);
 		// patch name if specified
 		if (typeof data.name !== "undefined" && data.name) {
 			await accessListModel.query().where({ id: data.id }).patch({
@@ -165,20 +247,14 @@ const internalAccessList = {
 
 		// Check for clients and add/update/remove them
 		if (typeof data.clients !== "undefined" && data.clients) {
-			const query = accessListClientModel.query().delete().where("access_list_id", data.id);
-			await query;
-
-			for (const client of data.clients) {
-				if (client.address) {
-					await accessListClientModel.query().insert({
-						access_list_id: data.id,
-						address: client.address,
-						directive: client.directive,
-					});
-				}
-			}
+			await accessListClientModel.transaction(async (trx) => {
+				await accessListClientModel.query(trx).delete().where("access_list_id", data.id);
+				for (const { address, directive, meta } of data.clients)
+					await accessListClientModel
+						.query(trx)
+						.insert({ access_list_id: data.id, address, directive, meta });
+			});
 		}
-
 		// Add to audit log
 		await internalAuditLog.add(access, {
 			action: "updated",
@@ -201,10 +277,12 @@ const internalAccessList = {
 		if (Number.parseInt(freshRow.proxy_host_count, 10)) {
 			// locations don't have accessList objects, only IDs, so populate it with the object itself
 			freshRow.proxy_hosts = await Promise.all(
-				(freshRow.proxy_hosts || []).map((host) => {
-					const cleanedHost = internalProxyHostAccessList.cleanAccessListTypes(host);
-					return internalProxyHostAccessList.populateLocationAccessLists(cleanedHost);
-				}),
+				(freshRow.proxy_hosts || [])
+					.filter((host) => host.enabled)
+					.map((host) => {
+						const cleanedHost = internalProxyHostAccessList.cleanAccessListTypes(host);
+						return internalProxyHostAccessList.populateLocationAccessLists(cleanedHost);
+					}),
 			);
 			await internalNginx.bulkGenerateConfigs(proxyHostModel, "proxy_host", freshRow.proxy_hosts);
 		}

@@ -5,6 +5,7 @@ import { rmSync } from "node:fs";
 // NginxionS: the coverage of the tests of the stack (see SIGUSR2 below)
 import { takeCoverage } from "node:v8";
 import app from "./app.js";
+import internalAccessList from "./internal/access-list.js";
 import internalNginx from "./internal/nginx.js";
 import internalCertificate from "./internal/certificate.js";
 import internalIpRanges from "./internal/ip_ranges.js";
@@ -76,6 +77,7 @@ async function appStart() {
 			})
 			.then(() => {
 				internalCertificate.initTimer();
+				internalAccessList.startRefresh();
 				internalNginx.reload();
 
 				// NginxionS: a backend killed (out of memory, kill -9) leaves its socket behind: the next one, started by

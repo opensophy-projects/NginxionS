@@ -75,6 +75,9 @@ class AccessList extends Model {
 			clients: {
 				relation: Model.HasManyRelation,
 				modelClass: AccessListClient,
+				modify: (qb) => {
+					qb.orderBy("access_list_client.id");
+				},
 				join: {
 					from: "access_list.id",
 					to: "access_list_client.access_list_id",

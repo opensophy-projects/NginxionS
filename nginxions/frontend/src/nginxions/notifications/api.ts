@@ -12,7 +12,8 @@ export type RuleType =
 	| "host_problem"
 	| "learning_queue"
 	| "waf_trial"
-	| "learning_shift";
+	| "learning_shift"
+	| "pki_reissued";
 export type Language = "ru" | "en";
 
 export interface EmailConfig {

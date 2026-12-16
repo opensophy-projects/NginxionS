@@ -161,9 +161,14 @@ router
 	.post(async (req, res, next) => {
 		if (
 			!req.files?.certificate ||
-			Object.keys(req.files).some((name) => name !== "certificate" && name !== "certificate_key")
+			Object.entries(req.files).some(
+				([name, file]) =>
+					!internalCertificate.allowedSslFiles.includes(name) || Array.isArray(file) || file.truncated,
+			)
 		) {
-			res.status(400).send({ error: "only certificate and certificate_key files are allowed" });
+			res.status(400).send({
+				error: "Expected one certificate, optional certificate_key, intermediate_certificate and root_certificate (up to 1 MiB each)",
+			});
 			return;
 		}
 
@@ -263,9 +268,14 @@ router
 	.post(async (req, res, next) => {
 		if (
 			!req.files?.certificate ||
-			Object.keys(req.files).some((name) => name !== "certificate" && name !== "certificate_key")
+			Object.entries(req.files).some(
+				([name, file]) =>
+					!internalCertificate.allowedSslFiles.includes(name) || Array.isArray(file) || file.truncated,
+			)
 		) {
-			res.status(400).send({ error: "only certificate and certificate_key files are allowed" });
+			res.status(400).send({
+				error: "Expected one certificate, optional certificate_key, intermediate_certificate and root_certificate (up to 1 MiB each)",
+			});
 			return;
 		}
 

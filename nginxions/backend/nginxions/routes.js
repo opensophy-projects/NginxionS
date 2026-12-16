@@ -34,6 +34,7 @@ import internalNodes, { NODE_COMMANDS } from "./nodes/index.js";
 import { MAX_LEARNING_BODY } from "./nodes/learning-model.js";
 import internalMember from "./nodes/member.js";
 import { MANAGER_FINGERPRINT } from "./nodes/model.js";
+import { RULE_TYPES } from "./notifications/rules.js";
 import internalNotifications from "./notifications/index.js";
 import internalPki from "./pki/index.js";
 import internalMtls, { detachCas, usage as mtlsUsage, usedBy as mtlsUsedBy, protectedHosts } from "./pki/mtls.js";
@@ -817,24 +818,14 @@ const channelBody = async (body, create, type) => {
 	return data;
 };
 
-const ruleSchema = (create) => ({
+export const ruleSchema = (create) => ({
 	type: "object",
 	additionalProperties: false,
 	required: create ? ["name", "type", "channel_ids"] : [],
 	properties: {
 		name: { type: "string", minLength: 1, maxLength: 100 },
 		type: {
-			enum: [
-				"attack_spike",
-				"agent_down",
-				"policy_error",
-				"service_down",
-				"cert_expiry",
-				"host_problem",
-				"learning_queue",
-				"waf_trial",
-				"learning_shift",
-			],
+			enum: Object.keys(RULE_TYPES),
 		},
 		enabled: { type: "boolean" },
 		params: { type: "object", maxProperties: 10 },

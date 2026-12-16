@@ -19,6 +19,16 @@ describe("rules of notifications on PostgreSQL", { skip: !postgres && "no Postgr
 		await knex?.destroy();
 	});
 
+	test("both rule endpoints accept renewal and every advertised type", async () => {
+		const { ruleSchema } = await import("../routes.js");
+		const { RULE_TYPES } = await import("./rules.js");
+		const { default: validate } = await import("../../lib/validator/api.js");
+		for (const create of [true, false]) {
+			for (const type of Object.keys(RULE_TYPES))
+				await validate(ruleSchema(create), { type, name: "Renewal", channel_ids: [1] });
+			await assert.rejects(validate(ruleSchema(create), { type: "unknown", name: "bad", channel_ids: [1] }));
+		}
+	});
 	test("attack spike: fires from the threshold on, per host, with the top source", async () => {
 		const { classify } = await import("../events/normalize.js");
 		const { store } = await import("../events/store.js");

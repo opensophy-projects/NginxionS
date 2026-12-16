@@ -163,22 +163,28 @@ function FieldInput({
 			);
 		case "trustedValues":
 			return (
-				<textarea
-					id={id}
-					className="form-control font-monospace"
-					rows={3}
-					placeholder={"192.0.2.10\n192.0.2.11"}
-					defaultValue={(value || []).join("\n")}
-					onChange={(e) =>
-						set(
-							field.path,
-							e.target.value
-								.split("\n")
-								.map((line) => line.trim())
-								.filter(Boolean),
-						)
-					}
-				/>
+				<>
+					<textarea
+						id={id}
+						className="form-control font-monospace"
+						rows={3}
+						placeholder={"192.0.2.10\n192.0.2.11"}
+						aria-describedby={`${id}-help`}
+						defaultValue={(value || []).join("\n")}
+						onChange={(e) =>
+							set(
+								field.path,
+								e.target.value
+									.split("\n")
+									.map((line) => line.trim())
+									.filter(Boolean),
+							)
+						}
+					/>
+					<div className="form-hint" id={`${id}-help`}>
+						<T id="nginxions.policy.trustedValues.help" />
+					</div>
+				</>
 			);
 		case "strings":
 			return (

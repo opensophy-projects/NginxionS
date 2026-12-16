@@ -41,8 +41,11 @@ const CustomCertificateModal = EasyModal.create(
 				if (!isMtls) {
 					formData.append("certificate_key", certificateKey);
 				}
-				if (intermediateCertificate !== null) {
-					formData.append("intermediate_certificate", intermediateCertificate);
+				if (!isMtls && intermediateCertificate?.length) {
+					const parts = await Promise.all(
+						Array.from(intermediateCertificate as FileList, (file) => file.text()),
+					);
+					formData.append("intermediate_certificate", new File([parts.join("\n")], "chain.pem"));
 				}
 
 				// Validate
@@ -199,37 +202,32 @@ const CustomCertificateModal = EasyModal.create(
 												)}
 											</Field>
 										)}
-										<Field name="intermediateCertificate">
-											{({ field, form }: any) => (
-												<div className="mb-3" style={{ display: "none" }}>
-													<label htmlFor="intermediateCertificate" className="form-label">
-														<T id="certificate.custom-intermediate" />
-													</label>
-													<input
-														id="intermediateCertificate"
-														type="file"
-														autoComplete="off"
-														className="form-control"
-														onChange={(event) => {
-															form.setFieldValue(
-																field.name,
-																event.currentTarget.files?.length
-																	? event.currentTarget.files[0]
-																	: null,
-															);
-														}}
-													/>
-													{form.errors.intermediateCertificate ? (
-														<div className="invalid-feedback">
-															{form.errors.intermediateCertificate &&
-															form.touched.intermediateCertificate
-																? form.errors.intermediateCertificate
-																: null}
+										{!isMtls && (
+											<Field name="intermediateCertificate">
+												{({ field, form }: any) => (
+													<div className="mb-3">
+														<label htmlFor={field.name} className="form-label">
+															<T id="certificate.custom-intermediate" />
+														</label>
+														<input
+															id={field.name}
+															type="file"
+															multiple
+															className="form-control"
+															onChange={(event) =>
+																form.setFieldValue(
+																	field.name,
+																	event.currentTarget.files,
+																)
+															}
+														/>
+														<div className="form-hint">
+															<T id="certificate.chain-help" />
 														</div>
-													) : null}
-												</div>
-											)}
-										</Field>
+													</div>
+												)}
+											</Field>
+										)}
 									</div>
 								</div>
 							</Modal.Body>

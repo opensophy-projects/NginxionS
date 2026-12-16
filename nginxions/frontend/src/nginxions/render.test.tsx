@@ -641,3 +641,27 @@ describe("Phase 3 permissions", () => {
 		expect(requests.mock.calls.some(([url]) => /learning\/(snapshots|profiles)/.test(String(url)))).toBe(false);
 	});
 });
+
+it("accepts literal trusted source addresses without pre-existing identifier objects", async () => {
+	changeLocale("en");
+	const { showObjectModal } = await import("./policy/ObjectModal");
+	await renderApp(<div />);
+	await act(async () => {
+		void showObjectModal({ kind: "trusted_sources" });
+	});
+	await settle();
+	const field = screen.getByPlaceholderText("192.0.2.10\n192.0.2.11", { normalizer: (value) => value });
+	fireEvent.change(field, { target: { value: "192.0.2.4\n2001:db8::4" } });
+	expect((field as HTMLTextAreaElement).value).toBe("192.0.2.4\n2001:db8::4");
+	expect(field.getAttribute("aria-describedby")).toBe("policy-sourcesIdentifiers-help");
+});
+
+it("offers multiple CA files for custom certificates", async () => {
+	const { showCustomCertificateModal } = await import("src/modals/CustomCertificateModal");
+	await renderApp(<div />);
+	await act(async () => {
+		showCustomCertificateModal();
+	});
+	await settle();
+	expect(document.querySelector('input#intermediateCertificate[type="file"][multiple]')).not.toBeNull();
+});

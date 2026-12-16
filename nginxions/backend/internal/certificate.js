@@ -20,7 +20,7 @@ import {
 import internalAcmeCsr from "../nginxions/acme-csr.js"; // NginxionS: ACME with your own CSR
 import legoCerts, { clientOf, withServer } from "../nginxions/acme/certs.js"; // NginxionS: lego, the second ACME client
 import acmeServers from "../nginxions/acme/servers.js"; // NginxionS: the ACME server of each certificate
-import { assertCertificateFiles, assertKeyMatches } from "../nginxions/cert-pair.js"; // NginxionS: the key must belong to the certificate
+import { assertCertificateFiles, assertKeyMatches, assembleChain } from "../nginxions/cert-pair.js"; // NginxionS: the key must belong to the certificate
 import { assertNotInterfaceCert } from "../nginxions/certificates.js"; // NginxionS: the interface certificate is not deleted
 import error from "../lib/error.js";
 import utils from "../lib/utils.js";
@@ -45,7 +45,7 @@ const internalCertificate = {
 		await assertCertificateFiles(directory);
 	},
 
-	allowedSslFiles: ["certificate", "certificate_key"],
+	allowedSslFiles: ["certificate", "certificate_key", "intermediate_certificate", "root_certificate"],
 	intervalTimeout: 1000 * 60 * 60 * Number.parseInt(process.env.CERTBOT_RUN_INTERVAL, 10),
 	interval: null,
 	intervalProcessing: false,
@@ -540,6 +540,17 @@ const internalCertificate = {
 	validate: async (access, data) => {
 		await access.can("certificates:create");
 		const finalData = {};
+		const { certificate, intermediate_certificate, root_certificate } = data.files;
+		if (intermediate_certificate || root_certificate || data.files.certificate_key) {
+			const chain = assembleChain(
+				[certificate, intermediate_certificate, root_certificate]
+					.filter(Boolean)
+					.map((file) => file.data.toString()),
+			);
+			data.files = { ...data.files, certificate: { ...certificate, data: Buffer.from(chain) } };
+			delete data.files.intermediate_certificate;
+			delete data.files.root_certificate;
+		}
 		for (const [name, file] of Object.entries(data.files)) {
 			if (internalCertificate.allowedSslFiles.includes(name)) {
 				const content = file.data.toString();

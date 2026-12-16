@@ -71,6 +71,9 @@
 	"access-list.custom.subtitle": {
 		"defaultMessage": "Использовать собственный тип списка доступа"
 	},
+	"access-list.dynamic-help": {
+		"defaultMessage": "Введите IP, подсеть, домен или публичный HTTPS-адрес списка (один IP или CIDR в строке, комментарии после #). Домены и списки обновляются каждые 15 минут. При ошибке сохраняется последняя успешная версия."
+	},
 	"access-list.global": {
 		"defaultMessage": "Глобальный"
 	},
@@ -92,8 +95,11 @@
 	"access-list.public.subtitle": {
 		"defaultMessage": "Без аутентификации"
 	},
+	"access-list.resolved": {
+		"defaultMessage": "Адреса при последнем обновлении"
+	},
 	"access-list.rule-source.placeholder": {
-		"defaultMessage": "192.168.1.100 или 192.168.1.0/24 или 2001:0db8::/32"
+		"defaultMessage": "192.0.2.0/24, office.example.org, https://example.org/ips.txt"
 	},
 	"access-list.satisfy-any": {
 		"defaultMessage": "Любое совпадение"
@@ -158,6 +164,9 @@
 	"certificate": {
 		"defaultMessage": "Сертификат"
 	},
+	"certificate.chain-help": {
+		"defaultMessage": "Выберите один или несколько PEM-файлов с промежуточными и корневым сертификатами. Если основной файл уже содержит полную цепочку, оставьте поле пустым."
+	},
 	"certificate.custom-certificate": {
 		"defaultMessage": "Сертификат"
 	},
@@ -165,7 +174,7 @@
 		"defaultMessage": "Ключ сертификата"
 	},
 	"certificate.custom-intermediate": {
-		"defaultMessage": "Промежуточный сертификат"
+		"defaultMessage": "Цепочка сертификатов (необязательно)"
 	},
 	"certificate.in-use": {
 		"defaultMessage": "Используется"
@@ -7033,6 +7042,9 @@
 	},
 	"nginxions.policy.template.strict": {
 		"defaultMessage": "Строгий"
+	},
+	"nginxions.policy.trustedValues.help": {
+		"defaultMessage": "По одному значению в строке. Для идентификации по IP укажите адреса клиентов. Для заголовка или cookie укажите их точные значения. Доменные имена здесь не преобразуются в IP."
 	},
 	"nginxions.policy.verdict.block": {
 		"defaultMessage": "блокировка"

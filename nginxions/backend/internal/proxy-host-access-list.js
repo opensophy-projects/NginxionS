@@ -2,6 +2,7 @@ import { rm, readdir } from "node:fs/promises";
 import { access as logger } from "../logger.js";
 import errs from "../lib/error.js";
 import accessListModel from "../models/access_list.js";
+import { expandClient } from "../nginxions/access-sources.js";
 import internalAccessList from "./access-list.js";
 import internalNginx from "./nginx.js";
 
@@ -124,7 +125,8 @@ const internalProxyHostAccessList = {
 
 		const specificRules = lists
 			.flatMap((l) => l.clients || [])
-			.filter((c) => c.address?.trim().toLowerCase() !== "all");
+			.filter((c) => c.address?.trim().toLowerCase() !== "all")
+			.flatMap(expandClient);
 		const clients = specificRules.length === 0 ? [] : [...specificRules, catchAll];
 		return {
 			items: getMergedItems(lists),

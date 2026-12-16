@@ -39,7 +39,11 @@ export function AccessClientFields({ initialValues, name = "clients" }: Props) {
 	};
 
 	const handleChange = (idx: number, field: string, fieldValue: string) => {
-		const newValues = values.with(idx, { ...values[idx], [field]: fieldValue });
+		const newValues = values.with(idx, {
+			...values[idx],
+			[field]: fieldValue,
+			meta: field === "address" ? undefined : values[idx].meta,
+		});
 		setValues(newValues);
 		setFormField(newValues);
 	};
@@ -52,7 +56,7 @@ export function AccessClientFields({ initialValues, name = "clients" }: Props) {
 	return (
 		<>
 			<p className="text-muted">
-				<T id="access-list.help.rules-order" />
+				<T id="access-list.help.rules-order" /> <T id="access-list.dynamic-help" />
 			</p>
 			{values.slice(0, -1).map((client: AccessListClient, idx: number) => (
 				<div className="row mb-1" key={idx}>
@@ -78,12 +82,26 @@ export function AccessClientFields({ initialValues, name = "clients" }: Props) {
 								type="text"
 								className="form-control"
 								autoComplete="off"
-								pattern="[^lL]+"
+								maxLength={255}
 								value={client.address}
 								onChange={(e) => handleChange(idx, "address", e.target.value)}
 								placeholder={intl.formatMessage({ id: "access-list.rule-source.placeholder" })}
 							/>
 						</div>
+						{Array.isArray(client.meta?.resolved) && (
+							<details className="mb-2 text-muted">
+								<summary>
+									<T id="access-list.resolved" /> ({client.meta.resolved.length})
+								</summary>
+								<textarea
+									className="form-control font-monospace"
+									readOnly
+									aria-label={intl.formatMessage({ id: "access-list.resolved" })}
+									rows={Math.min(client.meta.resolved.length, 5)}
+									value={client.meta.resolved.join("\n")}
+								/>
+							</details>
+						)}
 					</div>
 					<div className="col-1">
 						<button
