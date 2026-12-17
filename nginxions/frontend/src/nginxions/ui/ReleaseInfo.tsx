@@ -1,9 +1,9 @@
+import { IconDownload, IconRefresh } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { IconRefresh } from "@tabler/icons-react";
 import { useState } from "react";
 import { useHealth } from "src/hooks";
 import { intl, T } from "src/locale";
-import { type ReleaseCheck, checkRelease, getReleaseSettings, setAutoUpdate } from "../api";
+import { checkRelease, getReleaseSettings, installRelease, type ReleaseCheck, setAutoUpdate } from "../api";
 import { useCan, useRbacMe } from "../rbac/hooks";
 import { Dropdown } from "./Dropdown";
 import styles from "./Shell.module.css";
@@ -48,6 +48,12 @@ export function ReleaseInfo() {
 		queryFn: getReleaseSettings,
 		enabled: open && !!canCheck,
 		retry: false,
+		refetchInterval: (query) => {
+			const data = query.state.data;
+			if (!data) return false;
+			if (data.update?.phase === "queued" || data.update?.phase === "installing") return 3000;
+			return data.canAutoUpdate && !data.canInstall ? 15000 : false;
+		},
 	});
 	const check = useMutation({ mutationFn: checkRelease });
 	const save = useMutation({
@@ -56,7 +62,20 @@ export function ReleaseInfo() {
 			client.setQueryData(releaseSettingsKey, value);
 		},
 	});
+	const install = useMutation({
+		mutationFn: installRelease,
+		onSuccess: (value) => {
+			client.setQueryData(releaseSettingsKey, value);
+			check.reset();
+		},
+	});
 	const tag = check.data?.tag;
+	const update = settings.data?.update;
+	const busy = install.isPending || update?.phase === "queued" || update?.phase === "installing";
+	const available = check.data?.status === "available" && tag && tag !== settings.data?.current;
+	const compatible = available && tag?.split(".")[0] === current?.split(".")[0] && /^V\d+\.\d+\.\d+$/.test(tag);
+	const blocked =
+		available && update?.tag === tag && (update?.phase === "incompatible" || update?.phase === "restored");
 
 	if (!current) return null;
 
@@ -68,7 +87,7 @@ export function ReleaseInfo() {
 			<div aria-live="polite">
 				{check.isError ? <T id="nginxions.release.unavailable" /> : null}
 				{check.data ? <T id={releaseStatus[check.data.status]} data={{ version: tag ?? "" }} /> : null}
-				{check.data?.status === "available" && tag && (
+				{available && tag && (
 					<a
 						href={`https://github.com/opensophy-projects/NginxionS/releases/tag/${encodeURIComponent(tag)}`}
 						target="_blank"
@@ -78,6 +97,60 @@ export function ReleaseInfo() {
 					</a>
 				)}
 			</div>
+			{update && (!check.data || busy || blocked) && (
+				<div role="status">
+					{busy && <span className="spinner-border spinner-border-sm me-2" />}
+					<T id={`nginxions.release.${update.phase}`} data={{ version: update.tag }} />
+					{update.phase === "updated" && current !== update.tag && (
+						<button
+							className="btn btn-sm w-100 mt-2"
+							type="button"
+							onClick={() => window.location.reload()}
+						>
+							<T id="nginxions.release.reload" />
+						</button>
+					)}
+				</div>
+			)}
+			{install.isError && (
+				<div role="alert" className="text-danger">
+					<T id="nginxions.release.install-error" />
+				</div>
+			)}
+			{canManage && compatible && tag && settings.data?.canInstall && !blocked && !busy && (
+				<>
+					<button className="btn btn-primary btn-sm w-100" type="button" onClick={() => install.mutate(tag)}>
+						<IconDownload width={16} />
+						<T id="nginxions.release.install" data={{ version: tag }} />
+					</button>
+					<small>
+						<T id="nginxions.release.restart" />
+					</small>
+				</>
+			)}
+			{canManage &&
+				settings.data &&
+				!busy &&
+				(!settings.data.canInstall || (available && !compatible) || blocked) && (
+					<div>
+						{!blocked && (
+							<T
+								id={
+									available && !compatible
+										? "nginxions.release.incompatible"
+										: "nginxions.release.host-required"
+								}
+							/>
+						)}
+						<a
+							href="https://github.com/opensophy-projects/NginxionS/blob/work/docs/RELEASES.md"
+							target="_blank"
+							rel="noreferrer"
+						>
+							<T id="nginxions.release.guide" />
+						</a>
+					</div>
+				)}
 			{settings.data?.canAutoUpdate && canManage && (
 				<label className={styles.releaseToggle}>
 					<input
@@ -92,7 +165,6 @@ export function ReleaseInfo() {
 			{settings.data?.canAutoUpdate && !canManage && (
 				<T id={settings.data.autoUpdate ? "nginxions.release.auto-on" : "nginxions.release.auto-off"} />
 			)}
-			{settings.data && !settings.data.canAutoUpdate && <T id="nginxions.release.host-required" />}
 			{settings.isError || save.isError ? <T id="nginxions.release.settings-error" /> : null}
 		</div>
 	);
@@ -116,10 +188,13 @@ export function ReleaseInfo() {
 						key: "check",
 						label: <T id="nginxions.release.check" />,
 						icon: <IconRefresh width={16} />,
-						disabled: check.isPending,
+						disabled: check.isPending || busy,
 						// the menu stays open: the answer of the check is in it
 						keepOpen: true,
-						onSelect: () => check.mutate(),
+						onSelect: () => {
+							install.reset();
+							check.mutate();
+						},
 					},
 				]}
 				header={result}

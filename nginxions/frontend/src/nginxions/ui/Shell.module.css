@@ -365,12 +365,19 @@
 	font-size: 0.8rem;
 	color: var(--muted-foreground);
 	overflow-wrap: anywhere;
-}.releaseMenu {
+}
+.releaseMenu {
+	padding: 0.6rem;
+	line-height: 1.45;
 	display: grid;
 	gap: 0.5rem;
 	flex-basis: 100%;
 	font-size: 0.8rem;
 	color: var(--muted-foreground);
+}
+.releaseMenu a {
+	display: block;
+	margin-top: 0.25rem;
 }
 .releaseMenu > div:empty {
 	display: none;
@@ -505,8 +512,9 @@
 	max-width: 11rem;
 	max-height: min(14rem, var(--menu-max, 14rem));
 }
-/* the check of the updates: one item, the result of it stays under the button */
+/* Keep the release and its installation controls readable on narrow screens. */
 .menuRelease {
+	width: min(20rem, calc(100vw - 3rem));
 	border: 1px solid var(--border-strong);
 	box-shadow: none;
 	min-width: 11rem;

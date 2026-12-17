@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -68,7 +68,12 @@ test("automatic updates are opt-in, persisted and limited to stable installation
 	const directory = await mkdtemp(join(tmpdir(), "nginxions-release-"));
 	t.after(() => rm(directory, { recursive: true }));
 	const service = createReleaseService({ current: "V1.0.0", hostUpdater: true, directory });
-	assert.deepEqual(await service.status(), { current: "V1.0.0", canAutoUpdate: true, autoUpdate: false });
+	assert.deepEqual(await service.status(), {
+		current: "V1.0.0",
+		canAutoUpdate: true,
+		autoUpdate: false,
+		canInstall: false,
+	});
 	assert.ok((await service.setAutoUpdate(true)).autoUpdate);
 	assert.equal(await readFile(join(directory, "auto-update"), "utf8"), "true\n");
 	assert.equal((await service.setAutoUpdate(false)).autoUpdate, false);
@@ -81,4 +86,32 @@ test("automatic updates are opt-in, persisted and limited to stable installation
 		createReleaseService({ current: "V1.0.0", hostUpdater: false, directory }).setAutoUpdate(true),
 		/unavailable/,
 	);
+});
+
+test("one-time updates require a live updater and the latest stable same-major tag", async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), "release-"));
+	t.after(() => rm(directory, { recursive: true }));
+	let time = Date.now();
+	const options = {
+		directory,
+		current: "V1.0.0",
+		hostUpdater: true,
+		now: () => time,
+		request: async () => Response.json({ tag_name: "V1.1.0" }),
+	};
+	const service = createReleaseService(options);
+	assert.equal(await service.install("V1.1.0"), null);
+	await writeFile(join(directory, "updater-ready"), "");
+	for (const tag of ["V1.0.0", "V1.0.1", "V2.0.0", "latest", "V1.1.0-beta"])
+		assert.equal(await service.install(tag), null);
+	for (const extra of [{ hostUpdater: false }, { current: "develop" }])
+		assert.equal(await createReleaseService({ ...options, ...extra }).install("V1.1.0"), null);
+	const results = await Promise.all([service.install("V1.1.0"), service.install("V1.1.0")]);
+	assert.equal(results.filter(Boolean).length, 1);
+	assert.equal(await service.install("V1.1.0"), null);
+	assert.equal((await service.status()).autoUpdate, false);
+	assert.equal(await readFile(join(directory, "update-now"), "utf8"), `queued V1.1.0 ${Math.floor(time / 1000)}\n`);
+	time += 130000;
+	assert.equal((await service.status()).update.phase, "failed");
+	assert.equal((await service.status()).canInstall, false);
 });

@@ -229,7 +229,7 @@ flowchart LR
   - `nginxions-openappsec.sh` — запуск агента, shared storage, tuning и SmartSync на управляющем сервере
   - `sources.env` — коммиты upstream open-appsec, от которых взяты исходники в `openappsec/` (для их обновления)
   - `agent/nginxions-entry.sh` — настройки агента из GUI (WAF → Агент) при каждом его старте
-- **`update/`** — `nginxions-update.service` запускает хостовый обновлятор, `nginxions-update.timer` планирует ежедневную проверку
+- **`update/`** — `nginxions-manual.timer` и `nginxions-manual.service` принимают разовые запросы панели на обновление. `nginxions-update.service` запускает хостовый обновлятор, `nginxions-update.timer` планирует ежедневную проверку
 - **`test/`** — закрытый контур, DAST, стенд обучения модели
   - `compose.airgap.yaml` — стек без выхода в интернет
   - `airgap-network.sh` — проверка TCP-изоляции внутренних сервисов из внешней сети стека

@@ -7547,11 +7547,41 @@
 	"nginxions.release.current": {
 		"defaultMessage": "This installation is up to date."
 	},
+	"nginxions.release.failed": {
+		"defaultMessage": "Could not confirm installation of {version}. Check the nginxions-manual.service log on the host."
+	},
+	"nginxions.release.guide": {
+		"defaultMessage": "Update instructions"
+	},
 	"nginxions.release.host-required": {
-		"defaultMessage": "Automatic updates require a stable version and the updater on the Docker host."
+		"defaultMessage": "Panel updates require a stable version and an active host updater."
+	},
+	"nginxions.release.incompatible": {
+		"defaultMessage": "This release requires a manual update of deployment files."
+	},
+	"nginxions.release.install": {
+		"defaultMessage": "Update to {version}"
+	},
+	"nginxions.release.install-error": {
+		"defaultMessage": "Could not request the update. Check for updates again."
+	},
+	"nginxions.release.installing": {
+		"defaultMessage": "Installing {version}. The panel may temporarily lose its connection."
 	},
 	"nginxions.release.notes": {
 		"defaultMessage": "Release notes"
+	},
+	"nginxions.release.queued": {
+		"defaultMessage": "Update to {version} requested. Waiting for the host."
+	},
+	"nginxions.release.reload": {
+		"defaultMessage": "Reload panel"
+	},
+	"nginxions.release.restart": {
+		"defaultMessage": "The panel and proxy may be briefly unavailable during the update."
+	},
+	"nginxions.release.restored": {
+		"defaultMessage": "Could not start {version}. The host restored the previous images."
 	},
 	"nginxions.release.settings-error": {
 		"defaultMessage": "Could not load or save update settings."
@@ -7561,6 +7591,9 @@
 	},
 	"nginxions.release.unpublished": {
 		"defaultMessage": "No stable release has been published yet."
+	},
+	"nginxions.release.updated": {
+		"defaultMessage": "Installed {version}."
 	},
 	"nginxions.release.version": {
 		"defaultMessage": "Version {version}"

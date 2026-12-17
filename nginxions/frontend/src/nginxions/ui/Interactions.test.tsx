@@ -63,6 +63,32 @@ it("shows the running version, checks GitHub on demand and saves the automatic u
 	expect(actions).toEqual(["check", '{"enabled":true}']);
 });
 
+it("queues the displayed stable release in one click without enabling daily updates", async () => {
+	changeLocale("en");
+	mockApi();
+	const actions: string[] = [];
+	const state = { current: "V1.0.0", canAutoUpdate: true, canInstall: true, autoUpdate: false };
+	vi.mocked(fetch).mockImplementation(async (input, init) => {
+		const path = new URL(String(input), "http://localhost").pathname;
+		if (path === "/api/") return Response.json({ status: "OK", version: state.current });
+		if (path.endsWith("/release/check")) return Response.json({ status: "available", tag: "V1.0.1" });
+		if (path.endsWith("/release/install")) {
+			actions.push(String(init?.body));
+			return Response.json({ ...state, update: { phase: "queued", tag: "V1.0.1" } });
+		}
+		if (path.endsWith("/system/release")) return Response.json(state);
+		return Response.json(answer(path));
+	});
+	await renderApp(<ReleaseInfo />);
+	fireEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+	fireEvent.click(await screen.findByRole("menuitem", { name: "Check for updates" }));
+	fireEvent.click(await screen.findByRole("button", { name: "Update to V1.0.1" }));
+	expect(await screen.findByRole("status")).toHaveTextContent("Waiting for the host");
+	expect(actions).toEqual(['{"tag":"V1.0.1"}']);
+	expect(screen.getByRole("checkbox")).not.toBeChecked();
+	expect(screen.queryByRole("button", { name: "Update to V1.0.1" })).toBeNull();
+});
+
 it("groups open-appsec log counters on the chart and preserves exact paths in the table", async () => {
 	changeLocale("en");
 	mockApi();

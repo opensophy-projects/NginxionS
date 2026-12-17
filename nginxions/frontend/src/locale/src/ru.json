@@ -7547,11 +7547,41 @@
 	"nginxions.release.current": {
 		"defaultMessage": "Установлена актуальная версия."
 	},
+	"nginxions.release.failed": {
+		"defaultMessage": "Не удалось подтвердить установку {version}. Проверьте журнал nginxions-manual.service на сервере."
+	},
+	"nginxions.release.guide": {
+		"defaultMessage": "Инструкция по обновлению"
+	},
 	"nginxions.release.host-required": {
-		"defaultMessage": "Для автообновления нужна стабильная версия и обновлятор на сервере Docker."
+		"defaultMessage": "Для установки из панели нужна стабильная версия и активная служба обновления на сервере."
+	},
+	"nginxions.release.incompatible": {
+		"defaultMessage": "Для этого релиза нужно обновить файлы развёртывания вручную."
+	},
+	"nginxions.release.install": {
+		"defaultMessage": "Обновить до {version}"
+	},
+	"nginxions.release.install-error": {
+		"defaultMessage": "Не удалось отправить запрос. Проверьте обновления ещё раз."
+	},
+	"nginxions.release.installing": {
+		"defaultMessage": "Устанавливается {version}. Панель может временно потерять связь с сервером."
 	},
 	"nginxions.release.notes": {
 		"defaultMessage": "Описание релиза"
+	},
+	"nginxions.release.queued": {
+		"defaultMessage": "Запрошено обновление до {version}. Ожидаем ответа сервера."
+	},
+	"nginxions.release.reload": {
+		"defaultMessage": "Перезагрузить панель"
+	},
+	"nginxions.release.restart": {
+		"defaultMessage": "Во время обновления панель и прокси могут быть кратковременно недоступны."
+	},
+	"nginxions.release.restored": {
+		"defaultMessage": "Не удалось запустить {version}. Сервер вернул предыдущие образы."
 	},
 	"nginxions.release.settings-error": {
 		"defaultMessage": "Не удалось прочитать или сохранить настройки обновлений."
@@ -7561,6 +7591,9 @@
 	},
 	"nginxions.release.unpublished": {
 		"defaultMessage": "Стабильный релиз ещё не опубликован."
+	},
+	"nginxions.release.updated": {
+		"defaultMessage": "Версия {version} установлена."
 	},
 	"nginxions.release.version": {
 		"defaultMessage": "Версия {version}"

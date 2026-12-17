@@ -1,5 +1,5 @@
-// Version metadata and user consent for the host updater. The backend has no access to the host updater or Docker.
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+// Version metadata and user consent for the host updater. One-time requests use the shared data volume. No Docker access.
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const RELEASE_API = "https://api.github.com/repos/opensophy-projects/NginxionS/releases/latest";
@@ -30,6 +30,26 @@ export function createReleaseService({
 	let cached;
 	let pending;
 
+	const manual = join(directory, "update-now");
+	const manualStatus = async () => {
+		if (!canAutoUpdate) return {};
+		const heartbeat = await stat(join(directory, "updater-ready")).catch(() => null);
+		const canInstall = !!heartbeat && now() - heartbeat.mtimeMs < 120000;
+		const record = await readFile(manual, "utf8").catch((e) => {
+			if (e.code !== "ENOENT") throw e;
+			return "";
+		});
+		const [phase, tag, time] = record.trim().split(" ");
+		if (
+			!parts(tag) ||
+			!/^\d+$/.test(time) ||
+			!["queued", "installing", "failed", "incompatible", "restored", "updated"].includes(phase)
+		)
+			return { canInstall };
+		const age = now() - Number(time) * 1000;
+		const expired = (phase === "queued" && age >= 120000) || (phase === "installing" && age >= 2100000);
+		return { canInstall, update: { tag, phase: expired ? "failed" : phase } };
+	};
 	const status = async () => {
 		let autoUpdate = false;
 		if (canAutoUpdate) {
@@ -39,7 +59,7 @@ export function createReleaseService({
 				if (error.code !== "ENOENT") throw error;
 			}
 		}
-		return { current, canAutoUpdate, autoUpdate };
+		return { current, canAutoUpdate, autoUpdate, ...(await manualStatus()) };
 	};
 
 	const check = async () => {
@@ -75,20 +95,46 @@ export function createReleaseService({
 		return pending;
 	};
 
-	const setAutoUpdate = async (enabled) => {
-		if (!canAutoUpdate || typeof enabled !== "boolean") throw new Error("Host updater unavailable");
+	const persist = async (target, content) => {
 		await mkdir(directory, { recursive: true });
 		const temporary = await mkdtemp(join(directory, ".update-"));
 		try {
-			const file = join(temporary, "auto-update");
-			await writeFile(file, enabled ? "true\n" : "false\n", { mode: 0o600 });
-			await rename(file, marker);
+			const file = join(temporary, "state");
+			await writeFile(file, content, { mode: 0o600 });
+			await rename(file, target);
 		} finally {
 			await rm(temporary, { recursive: true });
 		}
+	};
+	const setAutoUpdate = async (enabled) => {
+		if (!canAutoUpdate || typeof enabled !== "boolean") throw new Error("Host updater unavailable");
+		await persist(marker, enabled ? "true\n" : "false\n");
 		return status();
 	};
-	return { status, check, setAutoUpdate };
+	let submitting = false;
+	const install = async (tag) => {
+		if (
+			submitting ||
+			!canAutoUpdate ||
+			!parts(tag) ||
+			!tag.startsWith("V") ||
+			!newerRelease(current, tag) ||
+			parts(current)[0] !== parts(tag)[0]
+		)
+			return null;
+		submitting = true;
+		try {
+			const { canInstall, update } = await manualStatus();
+			if (!canInstall || ["queued", "installing"].includes(update?.phase)) return null;
+			const latest = await check();
+			if (latest.status !== "available" || latest.tag !== tag) return null;
+			await persist(manual, `queued ${tag} ${Math.floor(now() / 1000)}\n`);
+			return status();
+		} finally {
+			submitting = false;
+		}
+	};
+	return { status, check, setAutoUpdate, install };
 }
 
 export const releaseService = createReleaseService();

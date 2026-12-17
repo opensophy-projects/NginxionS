@@ -8,6 +8,8 @@ interface ReleaseSettings {
 	current: string;
 	canAutoUpdate: boolean;
 	autoUpdate: boolean;
+	canInstall?: boolean;
+	update?: { tag: string; phase: "queued" | "installing" | "failed" | "incompatible" | "restored" | "updated" };
 }
 
 export interface ReleaseCheck {
@@ -17,6 +19,8 @@ export interface ReleaseCheck {
 
 export const getReleaseSettings = (): Promise<ReleaseSettings> => api.get({ url: "/nginxions/system/release" });
 export const checkRelease = (): Promise<ReleaseCheck> => api.post({ url: "/nginxions/system/release/check" });
+export const installRelease = (tag: string): Promise<ReleaseSettings> =>
+	api.post({ url: "/nginxions/system/release/install", data: { tag } });
 export const setAutoUpdate = (enabled: boolean): Promise<ReleaseSettings> =>
 	api.put({ url: "/nginxions/system/release", data: { enabled } });
 

@@ -952,6 +952,34 @@ router
 	);
 
 router
+	.route("/system/release/install")
+	.options((_, res) => res.sendStatus(204))
+	.all(sensitiveLimiter, jwtdecode())
+	.post(
+		handle(async (req, res) => {
+			const access = res.locals.access;
+			await assertGlobalAccess(access, "settings:manage");
+			const { tag } = await validator(
+				{
+					type: "object",
+					additionalProperties: false,
+					required: ["tag"],
+					properties: { tag: { type: "string", maxLength: 30 } },
+				},
+				req.body,
+			);
+			const result = await releaseService.install(tag);
+			if (!result) throw new errs.ValidationError("Update unavailable or already pending");
+			await internalAuditLog.add(access, {
+				action: "updated",
+				object_type: "setting",
+				meta: { name: "release.install", tag },
+			});
+			return result;
+		}),
+	);
+
+router
 	.route("/system/release/check")
 	.options((_, res) => res.sendStatus(204))
 	.all(sensitiveLimiter, jwtdecode())

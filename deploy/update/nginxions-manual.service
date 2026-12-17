@@ -1,0 +1,11 @@
+[Unit]
+Description=Process a one-time NginxionS update request
+After=docker.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/nginxions/.nginxions-install
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/nginxions/update.sh --manual
+TimeoutStartSec=30min

@@ -112,7 +112,7 @@ smartsync (общее обучение нескольких агентов) ра
 - общие тома: `appsec-localconfig` (политика), `appsec-logs` (события, только чтение для NginxionS и CrowdSec), логи nginx для CrowdSec, `crowdsec-conf` и `crowdsec-data` в `nginxions` (настройки CrowdSec из GUI, список машин и баунсеров);
 - метки `nginxions.managed=true`, по которым `nginxions-control` решает, чем можно управлять; сокет Docker смонтирован только в `control` — отдельном контейнере `nginxions-control` со своим белым списком операций;
 - образы и версии (`deploy/.env`): `NGINXIONS_REGISTRY`, `NGINXIONS_VERSION`, `CROWDSEC_VERSION`, `POSTGRES_VERSION`, `CLAMAV_VERSION`.
-- `NGINXIONS_HOST_UPDATER` — установщик ставит `true` для установки с таймером. Согласие на автообновление хранится отдельно и по умолчанию выключено. [Руководство по релизам](RELEASES.md)
+- `NGINXIONS_HOST_UPDATER` — установщик ставит `true` для установки со службами обновления. Кнопка разовой установки доступна при работающей службе `nginxions-manual.timer`. Согласие на автообновление хранится отдельно и по умолчанию выключено. [Руководство по релизам](RELEASES.md)
 
 ## Обращения наружу только по действию администратора
 

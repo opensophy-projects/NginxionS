@@ -32,6 +32,11 @@ if ! "$yes" && ! confirm "Permanently remove NginxionS from $install_dir, includ
 fi
 
 if [[ -f "$install_dir/.host-updater" ]]; then
+  if [[ -f "$install_dir/.manual-updater" ]]; then
+    systemctl disable --now nginxions-manual.timer
+    systemctl stop nginxions-manual.service
+    rm -f -- /etc/systemd/system/nginxions-manual.{timer,service} "$install_dir/.manual-updater"
+  fi
   systemctl disable --now nginxions-update.timer
   systemctl stop nginxions-update.service
   for unit in nginxions-update.service nginxions-update.timer; do

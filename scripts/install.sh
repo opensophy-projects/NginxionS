@@ -10,14 +10,17 @@ scripts_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 install_dir=/opt/nginxions
 yes=false
 version=
-with_updater=false
+with_updater=default
+update_now=false
 while (($#)); do
   case "$1" in
-    -h|--help) echo "Usage: $0 [--dir /opt/nginxions] [--version V1.0.0] [--with-updater] [--yes]"; exit 0 ;;
+    -h|--help) echo "Usage: $0 [--dir /opt/nginxions] [--version V1.0.0] [--with-updater|--without-updater] [--update-now] [--yes]"; exit 0 ;;
     --dir) (($# >= 2)) || fail "--dir requires a path."; install_dir=$2; shift ;;
     --version) (($# >= 2)) || fail "--version requires a stable release tag."; version=$2; shift
       stable_release_tag "$version" || fail "Use a stable release tag such as V1.0.0." ;;
     --with-updater) with_updater=true ;;
+    --without-updater) with_updater=false ;;
+    --update-now) update_now=true ;;
     --yes) yes=true ;;
     *) fail "Unknown argument: $1" ;;
   esac
@@ -26,16 +29,30 @@ done
 
 [[ "$(uname -s)" = Linux && "$(uname -m)" = x86_64 ]] || fail "This installer supports Linux x86_64."
 lock_install_dir
+if $update_now; then
+  [[ -f "$install_dir/.nginxions-install" && "$with_updater" != false ]] || fail "--update-now requires an existing managed installation with updater support."
+  stable_release_tag "$(sed -n 's/^NGINXIONS_VERSION=//p' "$install_dir/deploy/.env")" || fail "--update-now requires a stable installation."
+  with_updater=true
+fi
+if [[ $with_updater = default ]]; then
+  with_updater=false
+  if [[ -f "$install_dir/.host-updater" ]] || {
+    [[ -n $version && $EUID = 0 && "$install_dir" = /opt/nginxions && -d /run/systemd/system ]] && command -v curl >/dev/null
+  }; then with_updater=true; fi
+fi
 if $with_updater; then
   [[ $EUID = 0 && "$install_dir" = /opt/nginxions && -d /run/systemd/system ]] \
     || fail "The host updater requires a root installation at /opt/nginxions on systemd."
   command -v curl >/dev/null || fail "Install curl before enabling the host updater."
-  if [[ ! -f "$install_dir/.host-updater" ]]; then
-    for unit in nginxions-update.service nginxions-update.timer; do
-      [[ ! -e "/etc/systemd/system/$unit" && ! -L "/etc/systemd/system/$unit" ]] \
-        || fail "The systemd unit $unit already exists."
-    done
-  fi
+  for unit in nginxions-update.service nginxions-update.timer nginxions-manual.service nginxions-manual.timer; do
+    if [[ $unit = nginxions-manual.* ]]; then
+      [[ ! -f "$install_dir/.manual-updater" ]] || continue
+    else
+      [[ ! -f "$install_dir/.host-updater" ]] || continue
+    fi
+    [[ ! -e "/etc/systemd/system/$unit" && ! -L "/etc/systemd/system/$unit" ]] \
+      || fail "The systemd unit $unit already exists."
+  done
 fi
 [[ -z "$version" || ! -e "$install_dir" ]] || fail "--version is for a new installation. See the release notes to upgrade an existing deployment."
 if [[ ! -e "$install_dir" ]]; then
@@ -162,12 +179,16 @@ if $with_updater; then
   install -m 0700 -- "$scripts_dir/update.sh" "$install_dir/update.sh"
   install -m 0700 -- "$scripts_dir/uninstall.sh" "$install_dir/uninstall.sh"
   install -m 0600 -- "$scripts_dir/install-lib.sh" "$install_dir/install-lib.sh"
-  touch "$install_dir/.host-updater"
-  for unit in nginxions-update.service nginxions-update.timer; do
+  touch "$install_dir/.host-updater" "$install_dir/.manual-updater"
+  for unit in nginxions-update.service nginxions-update.timer nginxions-manual.service nginxions-manual.timer; do
     install -m 0644 -- "$scripts_dir/../deploy/update/$unit" "/etc/systemd/system/$unit"
   done
   systemctl daemon-reload
-  systemctl enable --now nginxions-update.timer
+  systemctl enable --now nginxions-update.timer nginxions-manual.timer
 fi
 printf 'NginxionS installed in %s\n' "$install_dir"
 printf 'Panel on this server: https://127.0.0.1:81 (default address)\n'
+if $update_now; then
+  flock -u 9
+  exec "$install_dir/update.sh" --now
+fi

@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for local NginxionS update requests
+
+[Timer]
+OnActiveSec=1s
+OnUnitInactiveSec=20s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target
