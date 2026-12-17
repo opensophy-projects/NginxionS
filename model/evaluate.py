@@ -398,6 +398,36 @@ def main(argv=None):
                   f"- обучающих атак без записанных признаков: {count(tr.get('attacks_without_keywords'))}",
                   ""]
 
+    # NginxionS: who stands behind the totals — the sessions with the most legitimate requests the model blocked
+    # and with the most attacks it passed. The report shows totals, and a share of 99.78% does not say which site
+    # paid for it; the whole list, request by request, is in requests.jsonl of the artifact.
+    def grouped(label, want_blocked):
+        by = {}
+        for sid in test:
+            v = new_v.get(sid)
+            if samples[sid]["label"] != label or not usable(v) or bool(v["blocked"]) != want_blocked:
+                continue
+            d = by.setdefault(samples[sid]["session"], {"n": 0, "url": samples[sid]["url"]})
+            d["n"] += 1
+        return sorted(by.items(), key=lambda kv: -kv[1]["n"])
+
+    false_blocks = grouped(0, True)
+    missed = grouped(1, False)
+    if false_blocks or missed:
+        lines += ["", "Кого это касается (новая модель; каждый запрос — в `requests.jsonl`)", ""]
+    if false_blocks:
+        lines += ["| Легитимный сеанс | Заблокировано | Пример запроса |", "|---|---|---|"]
+        for name, d in false_blocks[:5]:
+            url = d["url"].replace("|", "\\|").replace("\n", " ")[:120]
+            lines.append(f"| {name} | {count(d['n'])} | {url} |")
+        lines.append("")
+    if missed:
+        lines += ["| Сеанс атак | Пропущено | Пример запроса |", "|---|---|---|"]
+        for name, d in missed[:5]:
+            url = d["url"].replace("|", "\\|").replace("\n", " ")[:120]
+            lines.append(f"| {name} | {count(d['n'])} | {url} |")
+        lines.append("")
+
     lines += ["", "Отложенная часть (сайты и полезные нагрузки, которых модель не видела), решения настоящего агента:", ""]
 
     lines += ["", "📊 **Каждый запрос отложенной части** — артефакт `waf-model`, файл `requests.jsonl`: запрос, метка "
