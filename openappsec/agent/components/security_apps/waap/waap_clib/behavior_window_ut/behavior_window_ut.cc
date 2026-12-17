@@ -74,6 +74,49 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_by_the_values)
     }
 }
 
+TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 20; i++) {
+        ind = window.record("client-11",
+            reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+    }
+    // the scanner of one endpoint: 20 requests, one path, a new value of it every time, no file of the site
+    EXPECT_THAT(ind.names, Contains("bhw_one_endpoint"));
+}
+
+TEST(BehaviorWindow, a_browser_with_an_autocomplete_endpoint_is_not_a_scanner)
+{
+    Waap::Behavior::Window window(60, 128);
+    // the page of the site loads its files first
+    window.record("client-12", req(1000, "/style.css", 200, true));
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 40; i++) {
+        ind = window.record("client-12",
+            reqTarget(1001 + i, "/suggest", "/suggest?prefix=" + to_string(i), 200));
+    }
+    // the same new value of one path on every request, but the client loads the files of the site
+    for (const string &name : ind.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_values_")));
+        EXPECT_THAT(name, Not(HasSubstr("bhw_one_endpoint")));
+    }
+}
+
+TEST(BehaviorWindow, a_client_walking_pages_with_a_query_each_is_not_a_scanner)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 40; i++) {
+        ind = window.record("client-13",
+            reqTarget(1000 + i, "/item/" + to_string(i), "/item/" + to_string(i) + "?id=" + to_string(i), 200));
+    }
+    // many paths of its own with a value each: not one endpoint, however fast the client asks
+    for (const string &name : ind.names) {
+        EXPECT_THAT(name, Not(HasSubstr("bhw_one_endpoint")));
+    }
+}
+
 TEST(BehaviorWindow, a_browser_repeats_the_values_of_its_pages)
 {
     Waap::Behavior::Window window(60, 128);

@@ -36,6 +36,14 @@ static const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
 // there ("bhw_values_1000_") would say nothing about a fuzzer of the same list at the speed of a real network
 // ("bhw_values_60_"). One word covers every speed, and the model learns it from any of them.
 static const size_t valuesOfPathMin = 30;
+// the run of training sends a list of the payloads of a fuzzer of one endpoint ("/?p=admin", "/?p=backup", ...)
+// as fast as it can, and the window of it holds the values of the first tens of requests: the values of one path
+// alone say little (a site with an autocomplete endpoint asks for a new value too), so the model weighs them low.
+// The indicator of the scanner below joins the evidence a browser never gives together: one or two paths, a new
+// value of the same path on every request, no file of the site. Its threshold is lower, because it is the only
+// signal of the first seconds of a fuzzer of one endpoint.
+static const size_t oneEndpointValuesMin = 10;
+static const size_t oneEndpointPathsMax = 2;
 
 // the answer of the server is an error: the client asks for what is not there (or what it may not have)
 static bool
@@ -174,9 +182,20 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     // queries), a fuzzer of one endpoint sends a new value on every request of that path ("/?p=admin",
     // "/?p=backup", ...). The path of a scanner without a query is not a value: its paths are counted above.
     // The longest path of the window is weighed, so a client that walks many pages with a query each is not a
-    // fuzzer of one endpoint
-    if (state.maxValues >= valuesOfPathMin) {
+    // fuzzer of one endpoint. The client that loads the files of the site is a browser: a site with an autocomplete
+    // endpoint asks for a new value too, and the values alone were the cause of the false blocks of the sites
+    // (gardenoflife, pureformulas, delta); the fuzzer loads no files.
+    if (state.maxValues >= valuesOfPathMin && state.statics == 0) {
         result.names.push_back("bhw_values_");
+    }
+
+    // the scanner of one endpoint: one or two paths of the window, a new value of the same path on every request,
+    // and no file of the site. The three pieces of evidence are counted by the model as one word: it needs no pair
+    // of them (the features the agent adds itself are not paired, WaapScanner.cc) and a site with the same pieces
+    // (an autocomplete endpoint, a single-page application that loads no file) is rare in the traffic of the sites.
+    if (state.statics == 0 && state.paths.size() <= oneEndpointPathsMax &&
+        state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.total) {
+        result.names.push_back("bhw_one_endpoint");
     }
 
     // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
