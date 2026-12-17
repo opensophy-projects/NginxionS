@@ -72,6 +72,10 @@ private:
         // the counters of the window: a session of a fuzzer holds thousands of requests, and every request must
         // not walk the whole window again (the counters are kept as the requests enter and leave)
         size_t total = 0;
+        // the requests of the window that carry a target (a query): the share of the new values is measured
+        // against them, not against all the requests — a scanner of one endpoint sends values in most of its
+        // requests, but a session of attacks has requests without a query too
+        size_t withTarget = 0;
         size_t notFound = 0;
         size_t statics = 0;
         // the indicators of the window as they were at the last request of the client

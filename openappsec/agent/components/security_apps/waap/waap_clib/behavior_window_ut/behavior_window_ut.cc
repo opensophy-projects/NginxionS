@@ -117,6 +117,20 @@ TEST(BehaviorWindow, a_client_walking_pages_with_a_query_each_is_not_a_scanner)
     }
 }
 
+TEST(BehaviorWindow, a_scanner_is_not_diluted_by_its_requests_without_a_query)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 40; i++) {
+        ind = window.record("client-14", reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+        if (i > 0) {
+            // the session of attacks has requests without a query too: they must not hide the values
+            ind = window.record("client-14", req(1000 + i, "/", 200));
+        }
+    }
+    EXPECT_THAT(ind.names, Contains("bhw_one_endpoint"));
+}
+
 TEST(BehaviorWindow, a_browser_repeats_the_values_of_its_pages)
 {
     Waap::Behavior::Window window(60, 128);

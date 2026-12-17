@@ -144,6 +144,9 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
             }
         }
         state.total--;
+        if (!old.target.empty()) {
+            state.withTarget--;
+        }
         if (isErrorAnswer(old.responseStatus)) {
             state.notFound--;
         }
@@ -159,6 +162,7 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
         if (values[request.target]++ == 0 && values.size() > state.maxValues) {
             state.maxValues = values.size();
         }
+        state.withTarget++;
     }
     state.total++;
     if (isErrorAnswer(request.responseStatus)) {
@@ -194,7 +198,7 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     // of them (the features the agent adds itself are not paired, WaapScanner.cc) and a site with the same pieces
     // (an autocomplete endpoint, a single-page application that loads no file) is rare in the traffic of the sites.
     if (state.statics == 0 && state.paths.size() <= oneEndpointPathsMax &&
-        state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.total) {
+        state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.withTarget) {
         result.names.push_back("bhw_one_endpoint");
     }
 
