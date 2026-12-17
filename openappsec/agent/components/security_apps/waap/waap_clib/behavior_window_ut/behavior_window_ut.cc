@@ -82,8 +82,10 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold
         ind = window.record("client-11",
             reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
     }
-    // the scanner of one endpoint: 20 requests, one path, a new value of it every time, no file of the site
+    // the scanner of one endpoint: 20 requests, one path, a new value of it every time, no file of the site; the
+    // values of its path are weighed from the tenth request, with the scanner word
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_values_")));
     // its condition already says that it loads no file: the weak word of the absence of files is not doubled
     EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_nostatic"))));
 }

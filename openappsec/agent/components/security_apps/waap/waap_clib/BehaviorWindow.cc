@@ -182,23 +182,27 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
             sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]) + "_");
     }
 
-    // the values of one path: a browser asks the same page again and again (with the same or with a few different
-    // queries), a fuzzer of one endpoint sends a new value on every request of that path ("/?p=admin",
-    // "/?p=backup", ...). The path of a scanner without a query is not a value: its paths are counted above.
-    // The longest path of the window is weighed, so a client that walks many pages with a query each is not a
-    // fuzzer of one endpoint. The client that loads the files of the site is a browser: a site with an autocomplete
-    // endpoint asks for a new value too, and the values alone were the cause of the false blocks of the sites
-    // (gardenoflife, pureformulas, delta); the fuzzer loads no files.
-    if (state.maxValues >= valuesOfPathMin && state.statics == 0) {
-        result.names.push_back("bhw_values_");
-    }
-
     // the scanner of one endpoint: one or two paths of the window, a new value of the same path on every request,
     // and no file of the site. The three pieces of evidence are counted by the model as one word: it needs no pair
     // of them (the features the agent adds itself are not paired, WaapScanner.cc) and a site with the same pieces
     // (an autocomplete endpoint, a single-page application that loads no file) is rare in the traffic of the sites.
     const bool oneEndpoint = state.statics == 0 && state.paths.size() <= oneEndpointPathsMax &&
         state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.withTarget;
+
+    // the values of one path: a browser asks the same page again and again (with the same or with a few different
+    // queries), a fuzzer of one endpoint sends a new value on every request of that path ("/?p=admin",
+    // "/?p=backup", ...). The path of a scanner without a query is not a value: its paths are counted above.
+    // The longest path of the window is weighed, so a client that walks many pages with a query each is not a
+    // fuzzer of one endpoint. The client that loads the files of the site is a browser: a site with an autocomplete
+    // endpoint asks for a new value too, and the values alone were the cause of the false blocks of the sites
+    // (gardenoflife, pureformulas, delta); the fuzzer loads no files. The scanner of one endpoint has the strongest
+    // form of the evidence (one path, no files, a new value every time), so its values are weighed from the tenth,
+    // not from the thirtieth: the first seconds of a list are where the model used to miss every payload.
+    if (state.statics == 0 &&
+        state.maxValues >= (oneEndpoint ? oneEndpointValuesMin : valuesOfPathMin)) {
+        result.names.push_back("bhw_values_");
+    }
+
     if (oneEndpoint) {
         result.names.push_back("bhw_one_endpoint");
     }
