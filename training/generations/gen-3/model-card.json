@@ -1,0 +1,25 @@
+{
+  "generation": 3,
+  "model_version": "NginxionS training/fuzzing-673",
+  "license": "Opensophy License",
+  "sha256": "eca3aa9c6b64685d45fa97a92e3e77af3946d2dd42a49a17596713d389354a96",
+  "source": "CI Training, прогон 49986593714, ветка training/fuzzing, коммит a10662bd",
+  "notes": "третье поколение: линейная модель (логистическая регрессия) по словам сигнатур, числовым признакам значения и признакам поведения клиента (окно 60 с: разные пути, разные значения одного пути, ответы 404/400/403, файлы сайта); обучена на данных WAF Comparison Project и реестра полезных нагрузок, где каждый список фазера и каждый сеанс сайта отправлен одним клиентом по одному соединению",
+  "gate": {
+    "passed": true,
+    "stock": {"tpr": 0.4806, "tnr": 0.9805, "accuracy": 0.6566, "balanced_accuracy": 0.7306},
+    "model": {"tpr": 0.9542, "tnr": 0.9974, "accuracy": 0.9694, "balanced_accuracy": 0.9758},
+    "false_block_rate": 0.0026,
+    "requests": {"attacks": 81634, "legitimate": 44363},
+    "fuzzing_lists": {"requests_blocked": 0.9735, "lists_from_90": "6/14", "stock_requests_blocked": 0.043},
+    "sessions": {"cold_tpr": 0.3299, "cold_tnr": 0.9944, "warm_tpr": 0.9766, "warm_tnr": 0.9977}
+  },
+  "stats": {
+    "threshold": {"max_score": 2.078081, "explains_stock_verdicts": 0.999806753458096},
+    "params": {"intercept": -15.96262891927655, "log_nnz_coef": 3.8262421884671687},
+    "training": {"values": 5652741, "features": 8180, "attacks": 184029, "legitimate": 5468712,
+                 "attacks_without_keywords": 4135, "l2": 0.2},
+    "signatures": 1289,
+    "pools": {"base_scores": 14629, "headers_scores": 14629}
+  }
+}
