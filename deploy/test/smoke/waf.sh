@@ -656,7 +656,7 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   [ -n "$limit_practice" ] || fail "the practice with the limiting of the errors was not created"
   # the practice has to be in force before the wave: the agent counts the errors in the policy it applies, and a
   # policy that changes nothing visible is applied a few seconds later
-  host_policy "{\"threatPreventionPractices\": [$limit_practice]}" "the limiting of the errors"
+  host_policy "{\"threatPreventionPractices\": [$limit_practice]}" prevent-learn "the limiting of the errors"
   # 20 answers 404 in 60 s -> the quarantine of the source for a quarter of a minute. The answers are real: the
   # health endpoint of the test upstream answers with the code it was given (POST /health 404: its own test)
   $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '404' "$HTTP/health" > /dev/null
@@ -682,7 +682,7 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
     || fail "no event of the quarantine of the source in the events: $($CURL "$ADMIN/api/nginxions/events?kind=all&limit=5")"
   # the groups that follow need the source free and the upstream healthy again: the quarantine ends by itself
   # (blockingTime), and every request of the source is refused until then, the reset of the health included
-  host_policy null "the policy without the limiting of the errors"
+  host_policy null prevent-learn "the policy without the limiting of the errors"
   for i in $(seq 1 30); do
     [ "$(status '/?q=hello')" = 200 ] && break
     [ "$i" = 30 ] && fail "the source stayed in the quarantine: $(status '/?q=hello')"

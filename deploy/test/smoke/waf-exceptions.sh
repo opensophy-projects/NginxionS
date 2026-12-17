@@ -13,16 +13,17 @@ exception_status() (
   [ "$actual" = "$expected" ] || fail "$description: expected $expected, got ${actual:-no response}"
 )
 
-# Saves the objects of the host and waits until the agent applies exactly that policy: the agent reports the
-# YAML's SHA-256 as its policy version only after its services acknowledge reconfiguration, and a successful
-# request can reach an updated worker earlier. A practice that changes nothing visible (the limiting of the
-# errors, a rate limit) has no other sign that it is in force than the version of the policy.
+# Saves the objects of the host in the given mode and waits until the agent applies exactly that policy: the
+# agent reports the YAML's SHA-256 as its policy version only after its services acknowledge reconfiguration,
+# and a successful request can reach an updated worker earlier. A practice that changes nothing visible (the
+# limiting of the errors, a rate limit) has no other sign that it is in force than the version of the policy.
+# The mode is the second argument (prevent-learn by default), so a step that needs detect passes it.
 host_policy() (
-  objects=$1
-  host_objects "$objects" || fail "could not save the test policy"
+  objects=$1 mode=${2:-prevent-learn} label=${3:-$2}
+  host_objects "$objects" "$mode" || fail "could not save the ${label:-$mode} policy"
   # Flush the queued generation.
-  post_json POST /apply '{}' > /dev/null || fail "could not generate the test policy"
-  checksum=$(sha256sum /waf-policy/local_policy.yaml) || fail "could not read the generated test policy"
+  post_json POST /apply '{}' > /dev/null || fail "could not generate the ${label:-$mode} policy"
+  checksum=$(sha256sum /waf-policy/local_policy.yaml) || fail "could not read the generated policy"
   expected_version=${checksum%% *}
   for attempt in $(seq 1 60); do
     agent_status=$($CURL "$ADMIN/api/nginxions/waf" 2>/dev/null || true)
@@ -30,7 +31,7 @@ host_policy() (
     [ "$applied_version" = "$expected_version" ] && return 0
     [ "$attempt" = 60 ] || sleep 2
   done
-  fail "${2:-prevent-learn} policy $expected_version was not applied (agent version: ${applied_version:-unavailable})"
+  fail "${label:-$mode} policy $expected_version was not applied (agent version: ${applied_version:-unavailable})"
 )
 
 method_header=$(drop_exception method-header '
