@@ -340,13 +340,18 @@ class TrainingCycleTest(unittest.TestCase):
             write(d / "new.jsonl", verdicts2)
             args = ["--samples", str(d / "samples.jsonl"), "--stock", str(d / "stock.jsonl"), "--candidate",
                     str(d / "new.jsonl"), "--dump", str(d / "dump2"), "--stock-dump", str(d / "dump"), "--model", str(d / "out" / "waap.data"),
-                    "--card", str(d / "out" / "model-card.json"), "--out", str(d / "metrics.json")]
+                    "--card", str(d / "out" / "model-card.json"), "--out", str(d / "metrics.json"),
+                    "--requests", str(d / "requests.jsonl")]
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as ok:
                 evaluate.main(args)
             result = json.loads((d / "metrics.json").read_text("utf-8"))
             self.assertEqual(ok.exception.code, 0, result["checks"])
             self.assertEqual(result["parity"]["share"], 1.0)
             self.assertGreater(result["candidate"]["balanced_accuracy"], result["stock"]["balanced_accuracy"])
+            rows = [json.loads(line) for line in (d / "requests.jsonl").read_text("utf-8").splitlines()]
+            self.assertEqual(len(rows), sum(1 for s in samples if s["split"] == "test"))
+            self.assertEqual({row["label"] for row in rows}, {0, 1})
+            self.assertTrue(all("stock" in row and "new" in row for row in rows))
 
             # an agent that reads the model differently fails the gate, whatever the numbers
             write(d / "dump2" / "1.jsonl", [{**r, "score": r["score"] / 2} for r in dump2])

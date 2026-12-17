@@ -161,6 +161,7 @@ def main(argv=None):
     ap.add_argument("--max-fpr", type=float, default=0.03,
                     help="the share of legitimate requests the model may block to gain detection")
     ap.add_argument("--summary", help="Markdown report (append)")
+    ap.add_argument("--requests", help="JSONL of every held-out request: its label, its session, the verdicts of both models")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     for name in ("max_tnr_drop", "max_tpr_drop", "target_tnr", "target_tpr", "max_fpr"):
@@ -299,6 +300,21 @@ def main(argv=None):
               "card": card}
     Path(args.out).write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
+    # NginxionS: every request of the held-out part with its label and the decisions of both models. The report
+    # shows totals; this file shows which legitimate request was blocked and which attack was missed. It holds the
+    # list of a fuzzer in the order of the session, so a row also shows where in the session it was passed.
+    if args.requests:
+        with open(args.requests, "w", encoding="utf-8") as f:
+            for sid in test:
+                s = samples[sid]
+                row = {"sample": sid, "label": s["label"], "session": s["session"], "source": s["source"],
+                       "category": s["category"], "method": s["method"], "url": s["url"][:500]}
+                for name, verdicts in (("stock", stock_v), ("new", new_v)):
+                    v = verdicts.get(sid)
+                    row[name] = ({"status": v["status"], "blocked": bool(v["blocked"])}
+                                 if usable(v) else None)
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
     lines = [f'## Модель WAF: {"✅ можно выпускать" if passed else "❌ не выпускается"}', ""]
     if card:
         lines += [f'`{card["model_version"]}`, sha256 `{card["sha256"][:16]}…`; порог — макс. оценка '
@@ -376,6 +392,10 @@ def main(argv=None):
                   ""]
 
     lines += ["", "Отложенная часть (сайты и полезные нагрузки, которых модель не видела), решения настоящего агента:", ""]
+
+    lines += ["", "📊 **Каждый запрос отложенной части** — артефакт `waf-model`, файл `requests.jsonl`: запрос, метка "
+              "(атака или легитимный), сессия и решение обеих моделей (код и блокировка); строки идут в порядке "
+              "сессии, поэтому видно, какие запросы списка прошли до того, как окно клиента наполнилось.", ""]
 
     # NginxionS: GitHub summary has 1MB size limit; detailed report with 610k rows is 18MB
     # Link to full logs instead

@@ -225,5 +225,6 @@ step "comparison and the release gate"
 "$PYTHON" model/evaluate.py --samples "$samples" --stock "$work/verdicts-stock-test.jsonl" \
   --candidate "$work/verdicts-new.jsonl" --dump "$work/dump-new" --stock-dump "$work/dump-stock" --model "$work/out/waap.data" \
   --card "$work/out/model-card.json" --summary "$work/report.md" --out "$work/metrics.json" \
+  --requests "$work/requests.jsonl" \
   --max-tnr-drop "${MAX_TNR_DROP:-0.02}" --max-tpr-drop "${MAX_TPR_DROP:-0.005}" \
   --target-tnr "${TARGET_TNR:-0.97}" --target-tpr "${TARGET_TPR:-0.70}" --max-fpr "${MAX_FPR:-0.03}"
