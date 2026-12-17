@@ -84,6 +84,8 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold
     }
     // the scanner of one endpoint: 20 requests, one path, a new value of it every time, no file of the site
     EXPECT_THAT(ind.names, Contains("bhw_one_endpoint"));
+    // its condition already says that it loads no file: the weak word of the absence of files is not doubled
+    EXPECT_THAT(ind.names, Not(HasSubstr("bhw_nostatic")));
 }
 
 TEST(BehaviorWindow, a_browser_with_an_autocomplete_endpoint_is_not_a_scanner)

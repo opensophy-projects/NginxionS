@@ -197,8 +197,9 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
     // and no file of the site. The three pieces of evidence are counted by the model as one word: it needs no pair
     // of them (the features the agent adds itself are not paired, WaapScanner.cc) and a site with the same pieces
     // (an autocomplete endpoint, a single-page application that loads no file) is rare in the traffic of the sites.
-    if (state.statics == 0 && state.paths.size() <= oneEndpointPathsMax &&
-        state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.withTarget) {
+    const bool oneEndpoint = state.statics == 0 && state.paths.size() <= oneEndpointPathsMax &&
+        state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.withTarget;
+    if (oneEndpoint) {
         result.names.push_back("bhw_one_endpoint");
     }
 
@@ -208,8 +209,11 @@ Indicators Window::record(const std::string &clientKey, const Request &request)
             sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), state.notFound)]) + "_");
     }
 
-    // the client does not load the files of the site: a browser does, a fuzzer does not
-    if (state.total >= 10 && state.statics == 0) {
+    // the client does not load the files of the site: a browser does, a fuzzer does not. The scanner of one
+    // endpoint already says that (its condition holds only without a file), and the model weighed the two words
+    // against each other: the scanner took its weight, the absence of files became a sign of a site. One fact is
+    // named once.
+    if (!oneEndpoint && state.total >= 10 && state.statics == 0) {
         result.names.push_back("bhw_nostatic");
     }
 
