@@ -118,9 +118,14 @@ void Waf2Transaction::start_response(int response_status, int http_version)
                     "Waf2Transaction::start_response: response code: 404 :: Error Limiting Block : " <<
                         blockDueToErrorLimiting;
 
+                // NginxionS: the answer itself goes out as it is, the source is refused by isBlocked() on its
+                // following requests (end_request_hdrs). A scanner gains nothing from a 403 instead of a 404, and
+                // the refusal of the answer cannot be delivered: the attachment replaces the response of an
+                // upstream with its own page in the response filter and the worker crashed on signal 11. The
+                // refusal also closed the connection, so a wave of answers landed on the other workers and no
+                // worker could count it.
                 auto decision = m_waapDecision.getDecision(ERROR_LIMITING_DECISION);
                 decision->setLog(errorLimitingLog);
-                decision->setBlock(blockDueToErrorLimiting);
             }
         }
     }
