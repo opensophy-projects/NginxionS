@@ -648,7 +648,12 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
 
   step "WAF: too many answers 404 put the source in a quarantine (the limiting of the errors)"
   # the limiting of the errors is off by default (it puts the whole source in a quarantine, and that would
-  # break the groups that follow): a practice of its own for the test, with a short quarantine
+  # break the groups that follow): a practice of its own for the test, with a short quarantine.
+  # The answers are real: the health endpoint of the test upstream answers with the code it was given (POST
+  # /health 404 is its own test). It is set before the practice is in force, so these two answers are not
+  # counted by the limiter.
+  $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '404' "$HTTP/health" > /dev/null
+  [ "$(status /health)" = 404 ] || fail "the test upstream does not answer 404"
   limit_practice=$(post_json POST /objects '{"kind": "threat_prevention", "name": "smoke-error-limit",
     "spec": {"practiceMode": "inherited", "webAttacks": {"overrideMode": "inherited", "minimumConfidence": "high"},
       "errorLimiting": {"overrideMode": "prevent", "interval": 60, "events": 20, "type": "quarantine",
@@ -657,17 +662,17 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   # the practice has to be in force before the wave: the agent counts the errors in the policy it applies, and a
   # policy that changes nothing visible is applied a few seconds later
   host_policy "{\"threatPreventionPractices\": [$limit_practice]}" prevent-learn "the limiting of the errors"
-  # 20 answers 404 in 60 s -> the quarantine of the source for a quarter of a minute. The answers are real: the
-  # health endpoint of the test upstream answers with the code it was given (POST /health 404: its own test)
-  $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '404' "$HTTP/health" > /dev/null
-  [ "$(status /health)" = 404 ] || fail "the test upstream does not answer 404"
-  # one keep-alive connection: one worker of nginx (one handler of the agent) sees the whole wave and then the
-  # request of the check. Separate connections land on different workers, and the agent keeps the quarantine of a
-  # source in its own process: no process would see the 20 answers of the wave.
-  # The wave is repeated: the agent restarts its services after a new policy and lets the requests through while
-  # they start (fail-open), and a wave that passed leaves a part of its answers uncounted
+  # 20 answers 404 in 60 s -> the quarantine of the source for a quarter of a minute.
+  # One keep-alive connection: one worker of nginx (one handler of the agent) sees the whole wave and the
+  # request of the check. Separate connections land on different workers, and every handler keeps the quarantine
+  # of a source in its own state.
+  # The wave is one answer longer than the limit allows: its twenty-first answer saturates the limiter and starts
+  # the quarantine, and the request of the check that follows on the same connection is the first one refused by
+  # it. The answers themselves pass (a scanner gains nothing from a 403 instead of a 404), and a refused answer
+  # closes the connection: a longer wave would send the rest of it to the other workers, and the check would not
+  # see the quarantine.
   wave=""
-  for i in $(seq 1 25); do wave="$wave -o /dev/null $HTTP/health"; done
+  for i in $(seq 1 21); do wave="$wave -o /dev/null $HTTP/health"; done
   last=""
   for attempt in $(seq 1 5); do
     # shellcheck disable=SC2086  # the wave: the output of every request of it is dropped
@@ -675,7 +680,11 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
     last=$(printf '%s\n' "$codes" | tail -n 1)
     [ "$last" = 403 ] && break
     [ "$attempt" = 5 ] && fail "the source was not quarantined after the wave of the answers 404 (last $last, answers: $(printf '%s ' $codes))"
-    sleep 2
+    # the agent restarts its services after a new policy and lets the requests through while they start
+    # (fail-open), so an attempt can leave a part of its answers uncounted. The next one waits until the window
+    # of the counter (the interval of a minute) of the failed attempt has passed: a worker that already counted
+    # the wave would refuse the first answers of the retry and close the connection before the check.
+    sleep 65
   done
   # the quarantine of the source: the event of it is in the log of the agent
   $CURL "$ADMIN/api/nginxions/events?kind=all&limit=50" | grep -q -i "error.limit\|quarantine" \
