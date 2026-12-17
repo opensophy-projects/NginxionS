@@ -174,7 +174,7 @@ step "training"
 "${compose[@]}" stop nginxions openappsec test-upstream > /dev/null 2>&1 || true
 "$PYTHON" model/train.py --samples "$samples" --dump "$work/dump-stock" --verdicts "$work/verdicts-stock.jsonl" \
   --base "$work/waap-stock.data" --name "$MODEL_NAME" --out "$work/out" --l2 "${L2:-0.2}" \
-  --max-fpr "${MAX_FPR:-0.03}" --fp-cost "${FP_COST:-3.0}"
+  --max-fpr "${MAX_FPR:-0.03}" --fp-cost "${FP_COST:-6.0}"
 "${compose[@]}" start nginxions openappsec test-upstream > /dev/null 2>&1 || true
 # the containers were stopped for the training: the upload below needs the admin API of nginxions again
 for i in $(seq 1 60); do

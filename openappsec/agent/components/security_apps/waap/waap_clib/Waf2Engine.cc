@@ -77,6 +77,18 @@ void Waf2Transaction::learnScore(ScoreBuilderData& data, const std::string &pool
         data.m_userAgent);
 }
 
+// NginxionS: a browser names the kind of the file it loads (Sec-Fetch-Dest of every current browser: image,
+// script, style, font, ...). A fuzzer asks for "license.txt" or "app.conf" with the headers of a script, and the
+// window of the behavior must not read that as "the client loads the files of the site": the static files of the
+// browser are what tell it from the fuzzer, and the suffix of the path alone says nothing (model/, docs/MODEL.md).
+static bool
+isBrowserAssetLoad(IWaf2Transaction *transaction)
+{
+    const std::string dest = transaction->getHdrContent("Sec-Fetch-Dest");
+    return dest == "image" || dest == "script" || dest == "style" || dest == "font" ||
+        dest == "audio" || dest == "video" || dest == "track";
+}
+
 void Waf2Transaction::start_response(int response_status, int http_version)
 {
     dbgTrace(D_WAAP) << "[transaction:" << this << "] start_response(response_status=" << response_status
@@ -93,7 +105,7 @@ void Waf2Transaction::start_response(int response_status, int http_version)
         record.path = m_uriPath;
         record.target = m_uriQuery.empty() ? std::string() : m_uriPath + "?" + m_uriQuery;
         record.responseStatus = m_responseStatus;
-        record.staticResource = Waap::Behavior::Window::isStaticPath(m_uriPath);
+        record.staticResource = Waap::Behavior::Window::isStaticPath(m_uriPath) && isBrowserAssetLoad(this);
         window.record(m_source_identifier, record);
     }
 

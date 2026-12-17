@@ -23,9 +23,9 @@ on:
         default: "0.2"
       fp_cost:
         description: >-
-          The cost of one false block in the training, in attacks (3.0: the default; a larger value blocks fewer
-          legitimate requests and misses more attacks)
-        default: "3.0"
+          The cost of one false block in the training, in attacks (6.0: the release of V4.0 and the default; a
+          larger value blocks fewer legitimate requests and misses more attacks)
+        default: "6.0"
 
 permissions:
   contents: read
@@ -43,7 +43,7 @@ env:
   # what one false block costs in the training, in attacks: the model trades a share of the attacks it blocks for
   # the legitimate traffic it passes. The default of the script is 3; a run of tuning raises it to find the point
   # where the false blocks are few and the attacks are still blocked (docs/MODEL.md).
-  FP_COST: ${{ inputs.fp_cost || '3.0' }}
+  FP_COST: ${{ inputs.fp_cost || '6.0' }}
   WCP_DATA: https://downloads.openappsec.io/waf-comparison-project
 
 jobs:
