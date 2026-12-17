@@ -333,18 +333,25 @@ def main(argv=None):
     lines += [header, sep]
 
     rows_def = [
-        ("атаки заблокированы (TPR)", "tpr", True),
-        ("легитимные пропущены (TNR)", "tnr", True),
-        ("точность (accuracy)", "accuracy", True),
-        ("сбалансированная точность", "balanced_accuracy", True),
-        ("ложные блокировки", "fp", False),
-        ("пропущенные атаки", "fn", False),
+        ("атаки заблокированы (TPR)", "tpr", True, ("tp", "attacks")),
+        ("легитимные пропущены (TNR)", "tnr", True, ("tn", "legitimate")),
+        ("точность (accuracy)", "accuracy", True, None),
+        ("сбалансированная точность", "balanced_accuracy", True, None),
+        ("ложные блокировки", "fp", False, None),
+        ("пропущенные атаки", "fn", False, None),
     ]
-    for name, key, is_pct in rows_def:
+    for name, key, is_pct, pair in rows_def:
         cells = []
         for _, m in cols:
             v = m[key]
-            cells.append(pct(v) if is_pct and v is not None else (count(v) if v is not None else "—"))
+            if v is None:
+                cells.append("—")
+            elif is_pct:
+                # NginxionS: the share alone hides how many requests it is: 99.74% of 44 363, not of 4 000
+                detail = f" ({count(m[pair[0]])} из {count(m[pair[1]])})" if pair else ""
+                cells.append(pct(v) + detail)
+            else:
+                cells.append(count(v))
         lines.append(f"| {name} | " + " | ".join(cells) + " |")
 
     # ---------- по классам атак ----------
