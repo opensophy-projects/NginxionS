@@ -76,8 +76,8 @@ commits = ["737c44257afb69f03601f03635cbf715b65feaa3"]
 paths = ['''^model/test_model\.py$''']
 
 [[allowlists]]
-description = "the model of the agent (the advanced model): attack keywords and regular expressions of the signatures, not secrets; model/waap.data is where it was first uploaded"
-paths = ['''^openappsec/agent/components/security_apps/waap/resources/[^/]+\.data$''', '''^model/waap\.data$''', '''^training/generations/[^/]+/waap\.data$''']
+description = "the models of the agent (the advanced model) and their cards: attack keywords and regular expressions of the signatures, not secrets; the generic rule matches the binary content of a model. model/waap.data was the first upload, training/generations/gen-N/ the released ones"
+paths = ['''^openappsec/agent/components/security_apps/waap/resources/[^/]+\.data$''', '''^model/waap\.data$''', '''^training/generations/''']
 
 [[allowlists]]
 description = "the registry of the payloads (training/payload-registry): the examples of the credentials of a cloud are taken from the documents of the public repositories they come from, and the scanner of secrets of the platform takes them for the real ones"
