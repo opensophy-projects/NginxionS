@@ -83,9 +83,9 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold
             reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
     }
     // the scanner of one endpoint: 20 requests, one path, a new value of it every time, no file of the site
-    EXPECT_THAT(ind.names, Contains("bhw_one_endpoint"));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
     // its condition already says that it loads no file: the weak word of the absence of files is not doubled
-    EXPECT_THAT(ind.names, Not(HasSubstr("bhw_nostatic")));
+    EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_nostatic"))));
 }
 
 TEST(BehaviorWindow, a_browser_with_an_autocomplete_endpoint_is_not_a_scanner)
@@ -130,7 +130,7 @@ TEST(BehaviorWindow, a_scanner_is_not_diluted_by_its_requests_without_a_query)
             ind = window.record("client-14", req(1000 + i, "/", 200));
         }
     }
-    EXPECT_THAT(ind.names, Contains("bhw_one_endpoint"));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
 }
 
 TEST(BehaviorWindow, a_browser_repeats_the_values_of_its_pages)
