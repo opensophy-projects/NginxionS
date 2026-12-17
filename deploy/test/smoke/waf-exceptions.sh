@@ -19,7 +19,7 @@ exception_status() (
 # limiting of the errors, a rate limit) has no other sign that it is in force than the version of the policy.
 # The mode is the second argument (prevent-learn by default), so a step that needs detect passes it.
 host_policy() (
-  objects=$1 mode=${2:-prevent-learn} label=${3:-$2}
+  objects=$1 mode=${2:-prevent-learn} label=${3:-$mode}
   host_objects "$objects" "$mode" || fail "could not save the ${label:-$mode} policy"
   # Flush the queued generation.
   post_json POST /apply '{}' > /dev/null || fail "could not generate the ${label:-$mode} policy"
