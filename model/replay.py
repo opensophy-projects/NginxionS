@@ -128,6 +128,8 @@ def main(argv=None):
                          "sources of its own (the behavior and the reputation of the first run do not reach it)")
     ap.add_argument("--timeout", type=float, default=30)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--timings",
+                    help="JSONL of the time of every request (model/perf.py): what the run of the load measures")
     args = ap.parse_args(argv)
 
     # the requests of a session in the order of the set: the same order on every run (the split keeps it)
@@ -151,6 +153,7 @@ def main(argv=None):
     done = [0]
     started = time.monotonic()
     out = open(args.out, "w", encoding="utf-8")
+    timings = open(args.timings, "w", encoding="utf-8") if args.timings else None
 
     def worker():
         client = Client(args.target, args.timeout)
@@ -161,10 +164,17 @@ def main(argv=None):
                 return
             source = source_ip(session, args.salt)
             for s in samples:
+                began = time.perf_counter()
                 status = client.send(s, args.host, source)
+                elapsed = time.perf_counter() - began
                 line = json.dumps({"id": s["id"], "status": status, "blocked": status == 403}) + "\n"
+                timing = json.dumps({"ms": round(elapsed * 1000, 3),
+                                     "t": round(time.monotonic() - started, 3),
+                                     "status": status}) + "\n" if timings else None
                 with lock:
                     out.write(line)
+                    if timings:
+                        timings.write(timing)
                     done[0] += 1
                     if done[0] % 10000 == 0:
                         rate = done[0] / (time.monotonic() - started)
@@ -178,6 +188,8 @@ def main(argv=None):
     for t in threads:
         t.join()
     out.close()
+    if timings:
+        timings.close()
     failed = 0
     with open(args.out, encoding="utf-8") as f:
         failed = sum(1 for line in f if json.loads(line)["status"] == 0)

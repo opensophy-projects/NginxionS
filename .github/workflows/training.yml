@@ -151,6 +151,9 @@ jobs:
             model-work/out/
             model-work/metrics.json
             model-work/report.md
+            model-work/perf.json
+            model-work/perf.md
+            model-work/docker-stats.tsv
             model-work/policy.json
             model-work/requests.jsonl
             model-work/verdicts-*.jsonl

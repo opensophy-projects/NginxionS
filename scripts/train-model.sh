@@ -228,3 +228,30 @@ step "comparison and the release gate"
   --requests "$work/requests.jsonl" \
   --max-tnr-drop "${MAX_TNR_DROP:-0.02}" --max-tpr-drop "${MAX_TPR_DROP:-0.005}" \
   --target-tnr "${TARGET_TNR:-0.97}" --target-tpr "${TARGET_TPR:-0.70}" --max-fpr "${MAX_FPR:-0.03}"
+
+# NginxionS: the load of the stack with the model that is being released (model/perf.py, docs/MODEL.md). The
+# held-out part goes through the stack once more, from sources of its own (the salt gives the run cold clients),
+# while docker stats samples the containers: the report of the run says what one request costs and how much the
+# stack does in a second on the hardware of the runner. The phase comes after the gate on purpose: a failure of
+# it must not hide the decision about the model, and a missing load must not cancel a run that passed.
+step "the load of the stack with the new model"
+openappsec_id=$("${compose[@]}" ps -q openappsec)
+nginxions_id=$("${compose[@]}" ps -q nginxions)
+: > "$work/docker-stats.tsv"
+"$PYTHON" model/replay.py --samples "$samples" --split test --workers "$WORKERS" --target "$SITE" \
+  --salt perf --timings "$work/timings-perf.jsonl" --out "$work/verdicts-perf.jsonl" &
+replay_pid=$!
+while kill -0 "$replay_pid" 2> /dev/null; do
+  # the CPU and the memory of the containers of the stack, the same second of the run: the peak of the load
+  docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' \
+    "$openappsec_id" "$nginxions_id" >> "$work/docker-stats.tsv" 2> /dev/null || true
+  sleep 1
+done
+wait "$replay_pid" || echo "    the replay of the load failed (the report of the load is missing)"
+if "$PYTHON" model/perf.py --timings "$work/timings-perf.jsonl" --stats "$work/docker-stats.tsv" \
+  --workers "$WORKERS" --hardware "${RUNNER_OS:-Linux} ${RUNNER_ARCH:-X64}, 4 vCPU, 16 GB" \
+  --out "$work/perf.json" --markdown "$work/perf.md"; then
+  cat "$work/perf.md" >> "$work/report.md"
+else
+  echo "    model/perf.py failed (the report of the load is missing)"
+fi
