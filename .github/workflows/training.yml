@@ -21,6 +21,11 @@ on:
           L2 regularization of the logistic regression (0.2: the regularization is a ridge toward the model of the
           image, so too large a value keeps the new model at the decisions of the image model)
         default: "0.2"
+      fp_cost:
+        description: >-
+          The cost of one false block in the training, in attacks (3.0: the default; a larger value blocks fewer
+          legitimate requests and misses more attacks)
+        default: "3.0"
 
 permissions:
   contents: read
@@ -35,6 +40,10 @@ env:
   # 1.3 million requests and the dump of it does not fit on the runner).
   LEGIT_FRACTION: ${{ inputs.legit_fraction || '0.15' }}
   L2: ${{ inputs.l2 || '0.2' }}
+  # what one false block costs in the training, in attacks: the model trades a share of the attacks it blocks for
+  # the legitimate traffic it passes. The default of the script is 3; a run of tuning raises it to find the point
+  # where the false blocks are few and the attacks are still blocked (docs/MODEL.md).
+  FP_COST: ${{ inputs.fp_cost || '3.0' }}
   WCP_DATA: https://downloads.openappsec.io/waf-comparison-project
 
 jobs:
