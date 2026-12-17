@@ -362,6 +362,7 @@ flowchart LR
 - `MIGRATION.md` — перенос с Nginx Proxy Manager, NPMplus и open-appsec-npm
 - `OFFLINE.md` — скачивание, проверка и установка офлайн-бандла
 - `RELEASES.md` — выпуск стабильных версий, проверка обновлений и хостовый обновлятор
+- `releases/V1.0.2.md` — заметки для GitHub Release V1.0.2 и инструкция по переходу с предыдущих версий
 - `RELEASE-NOTES-V1.1.0.md` — заметки релиза V1.1.0: вся работа, попавшая в `work` после V1.0.0 (rootless-стенд, уязвимости и зависимости, судьба каждой находки сканеров, тесты и порядок обновления)
 - `TROUBLESHOOTING.md` — решение проблем
 - `UNINSTALL.md` — полное удаление NginxionS

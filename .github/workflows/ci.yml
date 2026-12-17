@@ -815,8 +815,14 @@ jobs:
             "nginxions=$NGINXIONS_DIGEST" "nginxions_openappsec=$APPSEC_DIGEST" \
             "deployment=$(deployment_fingerprint deploy)" > nginxions-release.env
           if ! gh release view "$GITHUB_REF_NAME" --json url > /dev/null 2>&1; then
+            notes="docs/releases/$GITHUB_REF_NAME.md"
+            : > release-notes.md
+            if [[ -f "$notes" ]]; then
+              cat "$notes" >> release-notes.md
+              printf '\n' >> release-notes.md
+            fi
             printf '## Docker images\n\n- %s/nginxions:%s\n- %s/nginxions-openappsec:%s\n' \
-              "docker.io/$NAMESPACE" "$RELEASE_VERSION" "docker.io/$NAMESPACE" "$RELEASE_VERSION" > release-notes.md
+              "docker.io/$NAMESPACE" "$RELEASE_VERSION" "docker.io/$NAMESPACE" "$RELEASE_VERSION" >> release-notes.md
             gh release create "$GITHUB_REF_NAME" --verify-tag --title "$RELEASE_VERSION" --generate-notes --notes-file release-notes.md \
               nginxions-linux-amd64.tar nginxions-linux-amd64.tar.sha256 nginxions-release.env
           fi
