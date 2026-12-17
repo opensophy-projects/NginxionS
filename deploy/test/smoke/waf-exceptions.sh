@@ -13,12 +13,16 @@ exception_status() (
   [ "$actual" = "$expected" ] || fail "$description: expected $expected, got ${actual:-no response}"
 )
 
-exception_policy() (
-  host_objects "$@" || fail "could not save the exception test policy"
-  # Flush the queued generation. The agent reports the YAML's SHA-256 as its policy version only
-  # after its services acknowledge reconfiguration. A successful request can reach an updated worker earlier.
-  post_json POST /apply '{}' > /dev/null || fail "could not generate the exception test policy"
-  checksum=$(sha256sum /waf-policy/local_policy.yaml) || fail "could not read the generated exception test policy"
+# Saves the objects of the host and waits until the agent applies exactly that policy: the agent reports the
+# YAML's SHA-256 as its policy version only after its services acknowledge reconfiguration, and a successful
+# request can reach an updated worker earlier. A practice that changes nothing visible (the limiting of the
+# errors, a rate limit) has no other sign that it is in force than the version of the policy.
+host_policy() (
+  objects=$1
+  host_objects "$objects" || fail "could not save the test policy"
+  # Flush the queued generation.
+  post_json POST /apply '{}' > /dev/null || fail "could not generate the test policy"
+  checksum=$(sha256sum /waf-policy/local_policy.yaml) || fail "could not read the generated test policy"
   expected_version=${checksum%% *}
   for attempt in $(seq 1 60); do
     agent_status=$($CURL "$ADMIN/api/nginxions/waf" 2>/dev/null || true)
@@ -51,14 +55,14 @@ for exception_id in "$method_header" "$method_in" "$method_not_equals" "$method_
 done
 
 step "WAF -> Policy: detect mode lets the fixture through before the x-nginxions drop exceptions"
-exception_policy null detect-learn
+host_policy null detect-learn
 exception_status 200 "$XSS" "the fixture should pass in detect mode before the drop exceptions"
 sample="${XSS#/\?}"
 other_sample="${SQLI#/\?}"
 exception_status 200 "/smoke-exception-query?$sample" "query fixture in detect mode" -X POST
 exception_status 200 /smoke-exception-body "body fixture in detect mode" --data "$sample"
 
-exception_policy "{\"exceptions\": [$method_header, $method_in, $method_not_equals, $method_not_in,
+host_policy "{\"exceptions\": [$method_header, $method_in, $method_not_equals, $method_not_in,
   $in_query, $in_body, $with_indicator, $any_indicator]}" detect-learn
 
 step "WAF -> Policy: method, header name and header value must all match"
@@ -94,5 +98,5 @@ exception_status 200 "/smoke-exception-indicator?$other_sample" "different indic
 exception_status 403 "/smoke-exception-exist?$sample" "exist matches a request with indicators"
 exception_status 200 '/smoke-exception-exist?q=hello' "exist does not match a request without indicators"
 
-exception_policy null
+host_policy null
 exception_status 403 "$XSS" "the original blocking policy should be restored after the exception tests"
