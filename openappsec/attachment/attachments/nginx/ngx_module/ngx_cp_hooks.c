@@ -1132,6 +1132,18 @@ ngx_http_cp_res_header_filter_core(ngx_http_request_t *request, int filter_mode)
 
     if (final_res == NGX_HTTP_FORBIDDEN) {
         handle_inspection_success(session_data_p);
+        // NginxionS: an answer that already belongs to an upstream cannot be replaced with the page of the
+        // attachment here: nginx still holds the body of the upstream, finalizes the request a second time and the
+        // worker crashed on signal 11 ("http request count is zero while sending to client"). The refusal keeps its
+        // status and drops the answer, which is how nginx sends a request of headers only; a response nginx
+        // generated itself gets the block page as before.
+        if (request->upstream != NULL) {
+            request->headers_out.status = NGX_HTTP_FORBIDDEN;
+            request->headers_out.status_line.len = 0;
+            request->headers_out.content_length_n = 0;
+            request->header_only = 1;
+            return ngx_http_next_response_header_filter(request);
+        }
         return ngx_http_cp_finalize_rejected_request(request, 0);
     }
 
