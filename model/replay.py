@@ -10,9 +10,10 @@ Every request carries:
                    requests.
 Blocked = 403 (the block page of open-appsec), as in the WAF Comparison Project.
 
-Sessions are sent whole: a thread takes a session and sends all of its requests before the next one, so the
-requests of one session stay on one nginx worker (one handler of the attachment, one window of behavior, one
-ban list). A connection that the server closes (keepalive_requests) is reopened with the same source.
+Sessions are sent whole: a thread takes a session and sends all of its requests before the next one, so the agent
+sees the behavior of a client (the window of the behavior is shared by the workers of nginx, so the session is
+one client even when the block page closes the connection and the next request lands on another worker). A
+connection that the server closes (keepalive_requests) is reopened with the same source.
 
   python3 model/replay.py --samples samples.jsonl --target http://127.0.0.1:80 --host train.local --out verdicts.jsonl
 """

@@ -22,7 +22,7 @@
 | `swisskyrepo/PayloadsAllTheThings` | нагрузки по классам атаки |
 | `swisskyrepo/InternalAllTheThings` | нагрузки из блоков кода документов красной команды |
 | `1N3/IntruderPayloads` | нагрузки Burp Suite, списки фаззинга |
-| `hak5/usbrubberducky-payloads` | команды HID-скриптов |
+| `hak5/usbrubberducky-payloads` | не HTTP: команды HID-скриптов (обычный текст в значении), в набор не входят |
 | `openappsec/mgm-web-attack-payloads` | нагрузки шаблонов nuclei и их ложные срабатывания |
 
 Сборка:

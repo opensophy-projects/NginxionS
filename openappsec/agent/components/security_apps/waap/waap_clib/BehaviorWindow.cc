@@ -1,62 +1,51 @@
 #include "BehaviorWindow.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <cstring>
 #include <ctime>
+#include <fcntl.h>
+#include <map>
+#include <pthread.h>
+#include <set>
+#include <string>
+#include <sys/file.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 using namespace std;
 
 namespace Waap {
 namespace Behavior {
 
-Window::Window(uint64_t windowSeconds, size_t maxClients)
-    :
-    m_windowSeconds(windowSeconds),
-    m_maxClients(maxClients)
-{}
-
-Window &
-Window::instance()
-{
-    static Window window(60, 10000);
-    return window;
-}
-
-Window::~Window()
-{}
+namespace {
 
 // the boundaries of the buckets: the coarse ones, the same way as the numerical features of a value
 // the buckets of the number of the different paths of the window: the first one that is not a guess but the
 // measured traffic of the real sites (3% of the windows of a browser hold 60 different paths, a fuzzer holds 60
 // of them always)
-static const size_t pathBuckets[] = {60, 100, 200, 500, 1000};
-static const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
+const size_t pathBuckets[] = {60, 100, 200, 500, 1000};
+const size_t notFoundBuckets[] = {3, 5, 10, 20, 50, 100};
 // the values of one path: the word is not bucketed on purpose. The run of training sends the sessions of the
 // lists much faster than a client of a site, and its windows hold thousands of values: a bucketed word learned
 // there ("bhw_values_1000_") would say nothing about a fuzzer of the same list at the speed of a real network
 // ("bhw_values_60_"). One word covers every speed, and the model learns it from any of them.
-static const size_t valuesOfPathMin = 30;
-// the run of training sends a list of the payloads of a fuzzer of one endpoint ("/?p=admin", "/?p=backup", ...)
-// as fast as it can, and the window of it holds the values of the first tens of requests: the values of one path
-// alone say little (a site with an autocomplete endpoint asks for a new value too), so the model weighs them low.
-// The indicator of the scanner below joins the evidence a browser never gives together: one or two paths, a new
-// value of the same path on every request, no file of the site. Its threshold is lower, because it is the only
-// signal of the first seconds of a fuzzer of one endpoint.
+const size_t valuesOfPathMin = 30;
 // the list of the values of one endpoint is often short (the held-out part of command_exec has 55 requests, url_payloads
 // 37): the first ten values were lost before the scanner word appeared, 10 of 37 is already a quarter of the list. From
 // the third value the scanner is named after three requests, while a browser still loads the files of the site in its
 // first requests and the condition of the scanner requires no file of the site at all.
-static const size_t oneEndpointValuesMin = 3;
-static const size_t oneEndpointPathsMax = 2;
+const size_t oneEndpointValuesMin = 3;
+const size_t oneEndpointPathsMax = 2;
 
 // the answer of the server is an error: the client asks for what is not there (or what it may not have)
-static bool
-isErrorAnswer(int status)
+bool isErrorAnswer(int status)
 {
     return status == 404 || status == 400 || status == 403;
 }
 
-static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
+size_t bucketOf(const size_t *buckets, size_t count, size_t value)
 {
     size_t i = 0;
     while (i + 1 < count && value >= buckets[i]) {
@@ -65,7 +54,267 @@ static size_t bucketOf(const size_t *buckets, size_t count, size_t value)
     return i;
 }
 
-bool Window::isStaticPath(const string &path)
+// the indicators of one client in the shared region: a bit per word of the model. The names are built from the
+// bits, so a worker that reads the window of another worker needs the region only (the mas is written when the
+// request is recorded).
+const uint32_t IND_VALUES = 1u << 5;
+const uint32_t IND_ONE_ENDPOINT = 1u << 6;
+const uint32_t IND_NOSTATIC = 1u << 7;
+const uint32_t IND_NOTFOUND_SHIFT = 8;
+
+// NginxionS: the records of the window are kept as hashes in a region of shared memory: no address and no path
+// is written there in plain text, and every worker of nginx sees the same client. The records of the last minute
+// (the window) are enough for the indicators; the hash of the path and of the target is what the counters need.
+const size_t kRecords = 128;
+const uint64_t kMagic = 0x4e47424857303131ULL;  // "NGBHW011"
+
+struct SharedRecord {
+    uint64_t path;
+    uint64_t target;
+    uint64_t timestamp;
+    int16_t status;
+    uint8_t flags;  // bit 0: a file of the site, bit 1: the request carries a target (a query)
+    uint8_t reserved[5];
+};
+
+struct alignas(64) SharedSlot {
+    pthread_mutex_t lock;
+    uint64_t key;        // the hash of the client key: the slot belongs to the client while it is in the window
+    uint64_t lastSeen;
+    uint32_t head;       // the oldest record of the ring
+    uint32_t count;      // the records of the ring (at most kRecords)
+    uint32_t indicators; // the mask of the last record of the client
+    uint32_t reserved;
+    SharedRecord records[kRecords];
+};
+
+struct SharedHeader {
+    uint64_t magic;
+    uint64_t windowSeconds;
+    uint64_t maxClients;
+    uint64_t records;
+};
+
+}  // namespace
+
+struct Window::State {
+    void *base = nullptr;
+    size_t size = 0;
+    int fd = -1;
+    SharedHeader *header = nullptr;
+    SharedSlot *slots = nullptr;
+};
+
+namespace {
+
+size_t slotOffset()
+{
+    return (sizeof(SharedHeader) + 63) & ~size_t(63);
+}
+
+uint64_t hash64(const string &value)
+{
+    uint64_t hash = 1469598103934665603ULL;  // FNV-1a
+    for (unsigned char c : value) {
+        hash ^= c;
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+// the region of the workers: a file in /dev/shm, mapped by every process. Without the file (a unit test, a stack
+// without /dev/shm) the region is anonymous and belongs to the process, but the code is the same.
+bool mapRegion(Window::State *state, uint64_t windowSeconds, size_t maxClients, bool shared)
+{
+    const size_t size = slotOffset() + maxClients * sizeof(SharedSlot);
+    void *base = nullptr;
+    int fd = -1;
+
+    if (shared) {
+        const string name = "/dev/shm/nginxions-behavior-v1-" + to_string(windowSeconds) + "-" +
+            to_string(maxClients) + "-" + to_string(kRecords);
+        fd = open(name.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+        if (fd >= 0 && ftruncate(fd, (off_t)size) == 0) {
+            base = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+            if (base == MAP_FAILED) base = nullptr;
+        }
+        if (base == nullptr && fd >= 0) {
+            close(fd);
+            fd = -1;
+        }
+    }
+    if (base == nullptr) {
+        base = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+        if (base == MAP_FAILED) return false;
+        fd = -1;
+    }
+
+    state->base = base;
+    state->size = size;
+    state->fd = fd;
+    state->header = static_cast<SharedHeader *>(base);
+    state->slots = reinterpret_cast<SharedSlot *>(static_cast<char *>(base) + slotOffset());
+
+    // one process initializes the region while the others wait on the file lock: the process-shared mutexes are
+    // made once. A file left by a stopped stack is initialized again (its magic is not this version).
+    if (fd >= 0) flock(fd, LOCK_EX);
+    const bool fresh = state->header->magic != kMagic || state->header->windowSeconds != windowSeconds ||
+        state->header->maxClients != maxClients || state->header->records != kRecords;
+    if (fresh) {
+        memset(state->slots, 0, maxClients * sizeof(SharedSlot));
+        pthread_mutexattr_t attr;
+        pthread_mutexattr_init(&attr);
+        pthread_mutexattr_setpshared(&attr, PTHREAD_PROCESS_SHARED);
+        // a worker that is killed while it holds the lock of a client: the next worker takes the lock and clears
+        // the half-written window of that client instead of waiting for a process that is gone
+        pthread_mutexattr_setrobust(&attr, PTHREAD_MUTEX_ROBUST);
+        for (size_t i = 0; i < maxClients; i++) {
+            pthread_mutex_init(&state->slots[i].lock, &attr);
+        }
+        pthread_mutexattr_destroy(&attr);
+        state->header->windowSeconds = windowSeconds;
+        state->header->maxClients = maxClients;
+        state->header->records = kRecords;
+        __sync_synchronize();
+        state->header->magic = kMagic;
+    }
+    if (fd >= 0) flock(fd, LOCK_UN);
+    return true;
+}
+
+bool lockSlot(SharedSlot &slot)
+{
+    const int rc = pthread_mutex_lock(&slot.lock);
+    if (rc == EOWNERDEAD) {
+        // the worker that held the lock was killed: its records are half written, the client starts again
+        slot.key = 0;
+        slot.head = 0;
+        slot.count = 0;
+        slot.indicators = 0;
+        pthread_mutex_consistent(&slot.lock);
+        return true;
+    }
+    return rc == 0;
+}
+
+void forgetOlder(SharedSlot &slot, uint64_t now, uint64_t windowSeconds)
+{
+    while (slot.count > 0) {
+        const SharedRecord &oldest = slot.records[slot.head];
+        if (oldest.timestamp + windowSeconds >= now) break;
+        slot.head = (slot.head + 1) % kRecords;
+        slot.count--;
+    }
+}
+
+void append(SharedSlot &slot, const SharedRecord &record)
+{
+    if (slot.count < kRecords) {
+        slot.records[(slot.head + slot.count) % kRecords] = record;
+        slot.count++;
+    } else {
+        slot.records[slot.head] = record;
+        slot.head = (slot.head + 1) % kRecords;
+    }
+}
+
+uint32_t indicatorsOf(SharedSlot &slot)
+{
+    std::map<uint64_t, std::set<uint64_t>> paths;
+    size_t total = slot.count;
+    size_t statics = 0;
+    size_t withTarget = 0;
+    size_t notFound = 0;
+
+    for (size_t i = 0; i < slot.count; i++) {
+        const SharedRecord &record = slot.records[(slot.head + i) % kRecords];
+        paths[record.path];
+        if ((record.flags & 2) != 0) {
+            paths[record.path].insert(record.target);
+            withTarget++;
+        }
+        if ((record.flags & 1) != 0) statics++;
+        if (isErrorAnswer(record.status)) notFound++;
+    }
+
+    size_t maxValues = 0;
+    for (const auto &path : paths) {
+        maxValues = std::max(maxValues, path.second.size());
+    }
+    const size_t distinct = paths.size();
+
+    uint32_t mask = 0;
+    if (distinct >= pathBuckets[0]) {
+        mask |= 1u << bucketOf(pathBuckets, sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct);
+    }
+
+    const bool oneEndpoint = statics == 0 && distinct <= oneEndpointPathsMax &&
+        maxValues >= oneEndpointValuesMin && maxValues * 2 >= withTarget;
+    if (statics == 0 && maxValues >= (oneEndpoint ? oneEndpointValuesMin : valuesOfPathMin)) {
+        mask |= IND_VALUES;
+    }
+    if (oneEndpoint) {
+        mask |= IND_ONE_ENDPOINT;
+    }
+    if (total >= 5 && notFound * 2 >= total) {
+        mask |= 1u << (IND_NOTFOUND_SHIFT +
+            bucketOf(notFoundBuckets, sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound));
+    }
+    if (!oneEndpoint && total >= 10 && statics == 0) {
+        mask |= IND_NOSTATIC;
+    }
+    return mask;
+}
+
+vector<string> namesOf(uint32_t mask)
+{
+    vector<string> names;
+    for (size_t i = 0; i < sizeof(pathBuckets) / sizeof(pathBuckets[0]); i++) {
+        if ((mask & (1u << i)) != 0) {
+            names.push_back("bhw_paths_" + to_string(pathBuckets[i]) + "_");
+        }
+    }
+    if ((mask & IND_VALUES) != 0) names.push_back("bhw_values_");
+    if ((mask & IND_ONE_ENDPOINT) != 0) names.push_back("bhw_one_endpoint");
+    if ((mask & IND_NOSTATIC) != 0) names.push_back("bhw_nostatic");
+    for (size_t i = 0; i < sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]); i++) {
+        if ((mask & (1u << (IND_NOTFOUND_SHIFT + i))) != 0) {
+            names.push_back("bhw_notfound_" + to_string(notFoundBuckets[i]) + "_");
+        }
+    }
+    return names;
+}
+
+}  // namespace
+
+Window::Window(uint64_t windowSeconds, size_t maxClients, bool shared)
+    :
+    m_state(new State()),
+    m_windowSeconds(windowSeconds),
+    m_maxClients(maxClients == 0 ? 1 : maxClients)
+{
+    if (!mapRegion(m_state, m_windowSeconds, m_maxClients, shared)) {
+        m_state->slots = nullptr;
+    }
+}
+
+Window::~Window()
+{
+    if (m_state == nullptr) return;
+    if (m_state->base != nullptr) munmap(m_state->base, m_state->size);
+    if (m_state->fd >= 0) close(m_state->fd);
+    delete m_state;
+}
+
+Window &
+Window::instance()
+{
+    static Window window(60, 4096, true);
+    return window;
+}
+
+bool
+Window::isStaticPath(const string &path)
 {
     static const char *suffixes[] = {
         ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
@@ -80,152 +329,51 @@ bool Window::isStaticPath(const string &path)
     return false;
 }
 
-// the indicators of the window of the client: the names of the buckets. The computation is the same for every
-// request of the window, so it is done once, when the request is recorded, and read afterwards.
-std::vector<std::string>
-Window::indicatorsOf(const std::string &clientKey)
+vector<string>
+Window::indicatorsOf(const string &clientKey)
 {
-    lock_guard<mutex> guard(m_mutex);
-    auto it = m_clients.find(clientKey);
-    if (it == m_clients.end()) {
-        return {};
-    }
-    return it->second.indicators;
+    if (m_state == nullptr || m_state->slots == nullptr) return {};
+    SharedSlot &slot = m_state->slots[hash64(clientKey) % m_maxClients];
+    const uint64_t key = hash64(clientKey);
+    if (!lockSlot(slot)) return {};
+    uint32_t mask = 0;
+    if (slot.key == key) mask = slot.indicators;
+    pthread_mutex_unlock(&slot.lock);
+    return namesOf(mask);
 }
 
-// the request is recorded in the window of the client, and the indicators of the window are computed
-Indicators Window::record(const std::string &clientKey, const Request &request)
+Indicators
+Window::record(const string &clientKey, const Request &request)
 {
     Indicators result;
+    if (m_state == nullptr || m_state->slots == nullptr) return result;
 
-    lock_guard<mutex> guard(m_mutex);
+    const uint64_t key = hash64(clientKey);
+    SharedSlot &slot = m_state->slots[key % m_maxClients];
+    if (!lockSlot(slot)) return result;
 
-    auto it = m_clients.find(clientKey);
-    if (it == m_clients.end()) {
-        if (m_clients.size() >= m_maxClients) {
-            // the client that was not seen the longest time is forgotten
-            auto oldest = m_clients.begin();
-            for (auto i = m_clients.begin(); i != m_clients.end(); ++i) {
-                if (i->second.lastSeen < oldest->second.lastSeen) {
-                    oldest = i;
-                }
-            }
-            if (oldest != m_clients.end()) {
-                m_clients.erase(oldest);
-            }
-        }
-        it = m_clients.emplace(clientKey, ClientState()).first;
+    if (slot.key != key) {
+        slot.key = key;
+        slot.head = 0;
+        slot.count = 0;
+        slot.indicators = 0;
     }
+    forgetOlder(slot, request.timestamp, m_windowSeconds);
 
-    ClientState &state = it->second;
-    state.lastSeen = request.timestamp;
+    SharedRecord record = {};
+    record.path = hash64(request.path);
+    record.target = request.target.empty() ? 0 : hash64(request.target);
+    record.timestamp = request.timestamp;
+    record.status = (int16_t)request.responseStatus;
+    record.flags = (request.staticResource ? 1 : 0) | (request.target.empty() ? 0 : 2);
+    append(slot, record);
 
-    // the requests that left the window
-    while (!state.requests.empty() && state.requests.front().timestamp + m_windowSeconds < request.timestamp) {
-        const Request &old = state.requests.front();
-        state.requests.pop_front();
-        // the path is counted once: the fuzzer asks for many different paths, the browser repeats the same one
-        auto pathIt = state.paths.find(old.path);
-        if (pathIt != state.paths.end()) {
-            if (--pathIt->second == 0) {
-                state.paths.erase(pathIt);
-            }
-        }
-        auto targetIt = state.pathValues.find(old.path);
-        if (targetIt != state.pathValues.end() && !old.target.empty()) {
-            const bool wasLongest = targetIt->second.size() == state.maxValues;
-            auto valueIt = targetIt->second.find(old.target);
-            if (valueIt != targetIt->second.end() && --valueIt->second == 0) {
-                targetIt->second.erase(valueIt);
-            }
-            if (targetIt->second.empty()) {
-                state.pathValues.erase(targetIt);
-            }
-            // the path that had the most values lost one: the longest path is found again (the walk is over the
-            // paths with queries, a few of them for a browser and one for a fuzzer of one endpoint)
-            if (wasLongest) {
-                state.maxValues = state.valuesOfLongestPath();
-            }
-        }
-        state.total--;
-        if (!old.target.empty()) {
-            state.withTarget--;
-        }
-        if (isErrorAnswer(old.responseStatus)) {
-            state.notFound--;
-        }
-        if (old.staticResource) {
-            state.statics--;
-        }
-    }
+    slot.lastSeen = request.timestamp;
+    slot.indicators = indicatorsOf(slot);
+    const uint32_t mask = slot.indicators;
+    pthread_mutex_unlock(&slot.lock);
 
-    state.requests.push_back(request);
-    state.paths[request.path]++;
-    if (!request.target.empty()) {
-        std::map<std::string, size_t> &values = state.pathValues[request.path];
-        if (values[request.target]++ == 0 && values.size() > state.maxValues) {
-            state.maxValues = values.size();
-        }
-        state.withTarget++;
-    }
-    state.total++;
-    if (isErrorAnswer(request.responseStatus)) {
-        state.notFound++;
-    }
-    if (request.staticResource) {
-        state.statics++;
-    }
-
-    // the number of the different paths of the window: a browser asks for the same paths again and again (a
-    // session of 60 requests of a real site holds ~10 different paths), a fuzzer asks for a different path every
-    // time. The measured traffic of the real sites: 3% of the windows of a browser hold 60 different paths, and a
-    // fuzzer holds 60 of them always. The buckets below are that measurement, not a guess.
-    size_t distinct = state.paths.size();
-    if (distinct >= pathBuckets[0]) {
-        result.names.push_back("bhw_paths_" + to_string(pathBuckets[bucketOf(pathBuckets,
-            sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct)]) + "_");
-    }
-
-    // the scanner of one endpoint: one or two paths of the window, a new value of the same path on every request,
-    // and no file of the site. The three pieces of evidence are counted by the model as one word: it needs no pair
-    // of them (the features the agent adds itself are not paired, WaapScanner.cc) and a site with the same pieces
-    // (an autocomplete endpoint, a single-page application that loads no file) is rare in the traffic of the sites.
-    const bool oneEndpoint = state.statics == 0 && state.paths.size() <= oneEndpointPathsMax &&
-        state.maxValues >= oneEndpointValuesMin && state.maxValues * 2 >= state.withTarget;
-
-    // the values of one path: a browser asks the same page again and again (with the same or with a few different
-    // queries), a fuzzer of one endpoint sends a new value on every request of that path ("/?p=admin",
-    // "/?p=backup", ...). The path of a scanner without a query is not a value: its paths are counted above.
-    // The longest path of the window is weighed, so a client that walks many pages with a query each is not a
-    // fuzzer of one endpoint. The client that loads the files of the site is a browser: a site with an autocomplete
-    // endpoint asks for a new value too, and the values alone were the cause of the false blocks of the sites
-    // (gardenoflife, pureformulas, delta); the fuzzer loads no files. The scanner of one endpoint has the strongest
-    // form of the evidence (one path, no files, a new value every time), so its values are weighed from the tenth,
-    // not from the thirtieth: the first seconds of a list are where the model used to miss every payload.
-    if (state.statics == 0 &&
-        state.maxValues >= (oneEndpoint ? oneEndpointValuesMin : valuesOfPathMin)) {
-        result.names.push_back("bhw_values_");
-    }
-
-    if (oneEndpoint) {
-        result.names.push_back("bhw_one_endpoint");
-    }
-
-    // the answers of the server: many 404 (or 400, or 403) mean that the client asks for what is not there
-    if (state.total >= 5 && state.notFound * 2 >= state.total) {
-        result.names.push_back("bhw_notfound_" + to_string(notFoundBuckets[bucketOf(notFoundBuckets,
-            sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), state.notFound)]) + "_");
-    }
-
-    // the client does not load the files of the site: a browser does, a fuzzer does not. The scanner of one
-    // endpoint already says that (its condition holds only without a file), and the model weighed the two words
-    // against each other: the scanner took its weight, the absence of files became a sign of a site. One fact is
-    // named once.
-    if (!oneEndpoint && state.total >= 10 && state.statics == 0) {
-        result.names.push_back("bhw_nostatic");
-    }
-
-    state.indicators = result.names;
+    result.names = namesOf(mask);
     return result;
 }
 
