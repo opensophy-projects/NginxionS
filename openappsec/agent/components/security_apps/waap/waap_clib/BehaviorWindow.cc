@@ -218,7 +218,7 @@ void append(SharedSlot &slot, const SharedRecord &record)
     }
 }
 
-uint32_t indicatorsOf(SharedSlot &slot)
+uint32_t maskOf(SharedSlot &slot)
 {
     std::map<uint64_t, std::set<uint64_t>> paths;
     size_t total = slot.count;
@@ -369,7 +369,7 @@ Window::record(const string &clientKey, const Request &request)
     append(slot, record);
 
     slot.lastSeen = request.timestamp;
-    slot.indicators = indicatorsOf(slot);
+    slot.indicators = maskOf(slot);
     const uint32_t mask = slot.indicators;
     pthread_mutex_unlock(&slot.lock);
 
