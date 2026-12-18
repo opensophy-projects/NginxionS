@@ -40,3 +40,14 @@ services:
       test: ["CMD", "nc", "-z", "-w", "4", "127.0.0.1", "7777"]
     volumes:
       - ${NGINXIONS_FEATURES_DIR:?the directory of the feature dump}:/var/log/nginxions-features
+
+  nginxions:
+    # The window of the behavior, the reputation and the ban of a source live in the handler process, one per
+    # nginx worker. The block page closes the keep-alive connection (ngx_cp_custom_response.c), so the next
+    # request of a session opens a new connection and lands on another worker, where the client is unknown: a
+    # session of a fuzzer is seen as four cold clients and every worker warms up again. One worker makes the
+    # stand see one client as model/replay.py sends it: the behavior of the session is learned and measured as
+    # a whole. Production runs worker_processes auto; sharing the state between the workers is the next step
+    # (docs/MODEL.md).
+    environment:
+      NGINX_WORKER_PROCESSES: "1"
