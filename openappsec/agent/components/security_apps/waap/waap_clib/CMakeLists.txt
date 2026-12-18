@@ -86,6 +86,10 @@ add_library(waap_clib
     ParserGql.cc
     ParserPercentEncode.cc
     ParserPairs.cc
+    NumericFeatures.cc
+    ModelFeatures.cc
+    BehaviorWindow.cc
+    SourceBan.cc
     Waf2Util2.cc
     ParserPDF.cc
     ParserKnownBenignSkipper.cc
@@ -106,6 +110,13 @@ add_library(
 add_definitions("-Wno-unused-function")
 add_definitions("-Wno-unused-parameter")
 add_definitions("-Wno-deprecated-declarations")
+
+# NginxionS: the unit tests of the numerical features of a value, of the behavior of a client and of the
+# features the agent adds itself (model/, docs/MODEL.md)
+add_subdirectory(numeric_features_ut)
+add_subdirectory(model_features_ut)
+add_subdirectory(behavior_window_ut)
+add_subdirectory(source_ban_ut)
 
 #target_link_libraries(waap_clib pm buffers generic_rulebase ip_utilities connkey report_messaging compression_utils -lz)
 

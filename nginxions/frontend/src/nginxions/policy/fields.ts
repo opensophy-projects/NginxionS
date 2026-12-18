@@ -91,6 +91,13 @@ export const FIELDS: Record<Kind, Field[]> = {
 		{ path: "intrusionPrevention.mediumConfidenceEventAction", type: "select", options: ACTIONS, modes: true },
 		{ path: "intrusionPrevention.lowConfidenceEventAction", type: "select", options: ACTIONS, modes: true },
 		// AppSec of CrowdSec runs them for the agent (waf/engines.js of the backend)
+		// NginxionS: the limiting of the errors of the server (the agent, waap_clib/ErrorLimiting.h): too many
+		// answers 404 in a short time mean that the client asks for what is not there (the scanners, the fuzzers)
+		{ path: "errorLimiting", type: "heading" },
+		{ path: "errorLimiting.overrideMode", type: "select", options: MODES, modes: true },
+		{ path: "errorLimiting.interval", type: "number", min: 0, max: 3600 },
+		{ path: "errorLimiting.events", type: "number", min: 0, max: 100000 },
+		{ path: "errorLimiting.blockingTime", type: "number", min: 0, max: 86400 },
 		{ path: "antiBot", type: "heading" },
 		{ path: "antiBot.overrideMode", type: "select", options: MODES, modes: true },
 		{ path: "antiBot.injectedUris", type: "uris" },

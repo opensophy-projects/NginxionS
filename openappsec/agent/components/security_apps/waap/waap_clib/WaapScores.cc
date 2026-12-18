@@ -9,6 +9,7 @@
 
 #include "ScoreBuilder.h"
 #include "WaapDefines.h"
+#include "ModelFeatures.h"
 #include "debug.h"
 
 USE_DEBUG_FLAG(D_WAAP_SCORE_BUILDER);
@@ -57,6 +58,16 @@ ModelLoggingSettings getModelLoggingSettings()
     return settings;
 }
 
+// NginxionS: does the model know the feature? The coefficient and the score of ScoreBuilder fall back to the base
+// pool, the type does not, so both pools are asked (ModelFeatures.h).
+static bool
+modelKnows(const ScoreBuilder &scoreBuilder, const std::string &keyword, const std::string &poolName)
+{
+    return
+        scoreBuilder.getSnapshotKeywordType(keyword, poolName) != KEYWORD_TYPE_UNKNOWN ||
+        scoreBuilder.getSnapshotKeywordType(keyword, KEYWORDS_SCORE_POOL_BASE) != KEYWORD_TYPE_UNKNOWN;
+}
+
 void
 addKeywordScore(
     const ScoreBuilder& scoreBuilder,
@@ -69,6 +80,12 @@ addKeywordScore(
 {
     double score = scoreBuilder.getSnapshotKeywordScore(keyword, defaultScore, poolName);
     double coef = scoreBuilder.getSnapshotKeywordCoef(keyword, defaultCoef, poolName);
+    // NginxionS: a feature the agent adds itself (numerical features of a value, indicators of the behavior) is
+    // neutral for a model that does not know it (ModelFeatures.h). The default coefficient of an unknown word is
+    // not: the model of the image, trained before these features, would see them as words of an attack.
+    if (Waap::ModelFeatures::isAddedByAgent(keyword) && !modelKnows(scoreBuilder, keyword, poolName)) {
+        coef = 0.0;
+    }
     dbgDebug(D_WAAP_SCORE_BUILDER)
         << "Adding score: "
         << score
@@ -189,6 +206,12 @@ calcCombinations(
 
     static std::set<std::string> processedCombinations;
     processedCombinations.clear();
+
+    // NginxionS: a value may hold no words of the signatures at all (a short payload of a fuzzing list: only the
+    // numerical features of the value), and then the pairs are built from an empty list
+    if (keyword_matches.size() < 2) {
+        return;
+    }
 
     // Process adjacent pairs AND special links for each keyword
     for (size_t i = 0; i < keyword_matches.size() - 1; ++i)

@@ -68,7 +68,9 @@ export const defaults = () => ({
 		},
 	],
 	allowlist: { ips: [], expressions: [], private: true },
-	openappsec_ban: { enabled: true, events: 5, minutes: 10 },
+	// the ban of a source by the agent itself (the agent bans it, see the WAF policy): the ban of
+	// CrowdSec is off by default, so that the source is not banned twice and in two places
+	openappsec_ban: { enabled: false, events: 5, minutes: 10 },
 	// simulation.yaml: all = simulate every scenario except the listed ones; otherwise only the listed ones
 	simulation: { all: false, scenarios: [] },
 	log_level: "info",

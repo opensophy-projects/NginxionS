@@ -29,12 +29,25 @@ const DEFINITIONS = {
 	"waf.agent": {
 		default: () => ({
 			failOpen: { enabled: true, timeoutMs: 50 },
+			// the ban of a source by the agent itself (waap_clib/SourceBan.h). It is off by the default:
+			// the ban of CrowdSec (the page CrowdSec) is off too, so the two do not ban the same client twice.
+			sourceBan: { enabled: false, events: 5, minutes: 10, durationMinutes: 10 },
 		}),
 		validate: (v) =>
 			typeof v?.failOpen?.enabled === "boolean" &&
 			Number.isInteger(v.failOpen.timeoutMs) &&
 			v.failOpen.timeoutMs >= 10 &&
-			v.failOpen.timeoutMs <= 10000,
+			v.failOpen.timeoutMs <= 10000 &&
+			typeof v?.sourceBan?.enabled === "boolean" &&
+			Number.isInteger(v.sourceBan.events) &&
+			v.sourceBan.events >= 1 &&
+			v.sourceBan.events <= 1000 &&
+			Number.isInteger(v.sourceBan.minutes) &&
+			v.sourceBan.minutes >= 1 &&
+			v.sourceBan.minutes <= 1440 &&
+			Number.isInteger(v.sourceBan.durationMinutes) &&
+			v.sourceBan.durationMinutes >= 1 &&
+			v.sourceBan.durationMinutes <= 10080,
 	},
 	// thresholds of the learning of the nodes put together by smartsync on a manager (Agents → Nodes), see
 	// nodes/cluster-settings.js: written to a file smartsync reads before each sync

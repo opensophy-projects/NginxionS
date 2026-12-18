@@ -4,6 +4,7 @@
 #include "WaapScores.h"
 #include "Waf2Engine.h"
 #include "i_transaction.h"
+#include <algorithm>
 #include <string>
 #include "debug.h"
 #include "reputation_features_events.h"
@@ -12,6 +13,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <cstdlib>
+#include "ModelFeatures.h"
 
 USE_DEBUG_FLAG(D_WAAP_SCANNER);
 USE_DEBUG_FLAG(D_OA_SCHEMA_UPDATER);
@@ -26,6 +29,16 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
     // Extract set of keyword_matches from keyword_matches, then from ngtags
     Waap::Keywords::KeywordsSet keywordsSet;
     Waap::Keywords::computeKeywordsSet(keywordsSet, res.keyword_matches, res.found_patterns);
+
+    // NginxionS: the behavior of the client over the last minute (the window of the paths, of the answers 404
+    // and of the files of the site). Its indicators are the words of the model, so it weighs them as any other
+    // word (model/, docs/MODEL.md). They are the same for every value of the request, so they are added here,
+    // once, before the words of the value are counted: the dump of the features (the training) reads them.
+    for (const std::string &indicator : m_transaction->getBehaviorIndicators()) {
+        if (keywordsSet.find(indicator) == keywordsSet.end()) {
+            keywordsSet.insert(indicator);
+        }
+    }
 
     if (applyLearning) {
         std::string param_name = IndicatorsFiltersManager::generateKey(res.location, res.param_name, m_transaction);
@@ -121,9 +134,20 @@ double Waap::Scanner::getScoreFromPool(
         // Collect scores of individual keywords
         Waap::Scores::calcIndividualKeywords(m_transaction->getAssetState()->scoreBuilder, poolName, newKeywords,
             res.scoreArray, res.coefArray);
+        // NginxionS: the combinations are pairs of the words of the signatures. The features the agent adds itself
+        // (numerical features of a value, indicators of the behavior) are not words: a pair of them means nothing,
+        // and the model of the image gives every pair it does not know the default coefficient 0.8, so a value with
+        // five numerical features would collect ten of them (ModelFeatures.h).
+        std::vector<std::string> words;
+        words.reserve(newKeywords.size());
+        for (const std::string &keyword : newKeywords) {
+            if (!Waap::ModelFeatures::isAddedByAgent(keyword)) {
+                words.push_back(keyword);
+            }
+        }
         // Collect keyword combinations and their scores. Append scores to scoresArray,
         // and also populate m_scanResultKeywordCombinations list
-        Waap::Scores::calcCombinations(m_transaction->getAssetState()->scoreBuilder, poolName, newKeywords,
+        Waap::Scores::calcCombinations(m_transaction->getAssetState()->scoreBuilder, poolName, words,
             res.scoreArray, res.coefArray, res.keywordCombinations);
     }
 
@@ -187,14 +211,22 @@ nginxionsJson(const std::vector<std::string> &in)
 }
 
 static void
-nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res, const Waf2ScanResult &raw,
-    const std::string &pool)
+nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res)
 {
     static const char *dir = "/var/log/nginxions-features";
     static int fd = -2;
+    // NginxionS: the dump is bounded. The training stack runs on a hosted runner that has about 14 GB of disk
+    // with the images on it: a dump that grows further fills the disk, and the runner dies ("the hosted runner
+    // lost communication with the server"). 2 GB is far more than the trainer reads; the cap is an env var so
+    // that the workflow can lower it. When it is reached the file is closed: the samples that come later have no
+    // rows, and the report of the run counts them as attacks without feature observations.
+    static long long written_total = 0;
+    static long long max_bytes = -1;
     if (fd == -2) {
         struct stat st;
         fd = -1;
+        const char *limit = getenv("NGINXIONS_FEATURES_MAX_MB");
+        max_bytes = (limit ? strtoll(limit, nullptr, 10) : 2048LL) * 1024LL * 1024LL;
         if (stat(dir, &st) == 0 && S_ISDIR(st.st_mode)) {
             std::string path = std::string(dir) + "/" + std::to_string(getpid()) + ".jsonl";
             fd = open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
@@ -202,21 +234,22 @@ nginxionsDumpFeatures(IWaf2Transaction *transaction, const Waf2ScanResult &res, 
     }
     if (fd < 0) return;
     char score[64];
-    snprintf(score, sizeof(score), "%.6f,\"score_raw\":%.6f", res.score, res.scoreNoFilter);
+    snprintf(score, sizeof(score), "%.6f", res.score);
+    // the dump holds only what the trainer reads (model/train.py): the identifiers of the sample, the words
+    // the model weighs and the score the agent gave. The whole traffic of the sites goes through the agent
+    // one by one, and the dump of it grows to gigabytes: every field that is not read is not written.
     std::string line = "{\"sample\":" + nginxionsJson(transaction->getHdrContent("X-Nginxions-Sample")) +
-        ",\"method\":" + nginxionsJson(transaction->getMethod()) +
-        ",\"uri\":" + nginxionsJson(transaction->getUriStr()) +
-        ",\"location\":" + nginxionsJson(res.location) +
-        ",\"param\":" + nginxionsJson(res.param_name) +
-        ",\"pool\":" + nginxionsJson(pool) +
         ",\"keywords\":" + nginxionsJson(res.keywordsAfterFilter) +
         ",\"combinations\":" + nginxionsJson(res.keywordCombinations) +
-        ",\"matched\":" + nginxionsJson(res.keyword_matches) +
-        ",\"keywords_raw\":" + nginxionsJson(raw.keywordsAfterFilter) +
-        ",\"combinations_raw\":" + nginxionsJson(raw.keywordCombinations) +
         ",\"score\":" + score + "}\n";
+    if (written_total + (long long)line.size() > max_bytes) {
+        close(fd);
+        fd = -1;
+        dbgWarning(D_WAAP) << "NginxionS: the feature dump reached its limit, the rest of it is not written";
+        return;
+    }
     ssize_t written = write(fd, line.data(), line.size());
-    (void)written;
+    if (written > 0) written_total += written;
 }
 
 bool Waap::Scanner::suspiciousHit(Waf2ScanResult& res, DeepParser &dp,
@@ -243,8 +276,7 @@ bool Waap::Scanner::suspiciousHit(Waf2ScanResult& res, DeepParser &dp,
     // call shouldIgnoreOverride post score calculation and filtering to evaluate ignore override effectivness
     res.score = score;
     m_transaction->shouldIgnoreOverride(res);
-    nginxionsDumpFeatures(m_transaction, res, nonFilterRes, poolName); // NginxionS: feature dump (training only)
-
+    nginxionsDumpFeatures(m_transaction, res); // NginxionS: feature dump (training only)
     dbgTrace(D_WAAP_SCANNER) << "score: " << score << " should ignore: " << ignoreOverride;
     // Add record about scores to the notes[] log (also reported in logs)
     if (score > 1.0f) {

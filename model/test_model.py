@@ -48,6 +48,25 @@ class WaapModelTest(unittest.TestCase):
         # as a keyword the stored coefficient counts, even 0
         self.assertEqual(m.coef("p q", False), 0)
 
+    def test_a_feature_the_agent_adds_is_neutral_for_a_model_that_does_not_know_it(self):
+        """the model of the image was trained before the numerical features and the behavior indicators: the agent
+        must not give them the default coefficient of an unknown word (ModelFeatures.h)"""
+        m = Model({}, {"intercept": 0, "log_nnz_coef": 0})
+        for name in ("len_16_", "words_8_", "specials_50_", "entropy_12_", "run_32_", "digits_30_",
+                     "bhw_paths_60_", "bhw_notfound_10_", "bhw_nostatic"):
+            self.assertEqual(m.coef(name, False), 0.0, name)
+        # a word of the signatures keeps the default coefficient of the agent
+        self.assertEqual(m.coef("jndi:", False), waapmodel.DEFAULT_KEYWORD_COEF)
+        # a feature the model knows weighs what the model learned
+        known = Model({"len_16_": kd(1, -0.7)}, {"intercept": 0, "log_nnz_coef": 0})
+        self.assertAlmostEqual(known.coef("len_16_", False), -0.7)
+        self.assertTrue(waapmodel.is_added_by_agent("bhw_nostatic"))
+        self.assertFalse(waapmodel.is_added_by_agent("probing"))
+        # the bucket is a number and the name ends with the separator
+        self.assertFalse(waapmodel.is_added_by_agent("len_"))
+        self.assertFalse(waapmodel.is_added_by_agent("len_16"))
+        self.assertFalse(waapmodel.is_added_by_agent("lengthy_16_"))
+
     def test_round_trip_and_bytes(self):
         utf8 = "й".encode().decode("latin-1")  # how the dump writes the bytes of "й"
         broken = "\xd0"  # a lone byte: not UTF-8, JSON cannot carry it
@@ -99,10 +118,172 @@ class DatasetsTest(unittest.TestCase):
             (s,) = datasets.cases(d)
             self.assertEqual((s["label"], s["method"], s["data"], s["headers"]), (1, "POST", '{"k": "v"}', {"A": "1"}))
 
+    def test_cases_are_split_by_payload(self):
+        """the GET and the POST of one payload are one group, so the model is checked on the payloads it did
+        not see; before, the group was the file, and every case file fell into the test part"""
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "fuzzing.json").write_text(json.dumps({"label": 1, "category": "fuzzing", "requests": [
+                {"method": "GET", "url": "/?p=a", "headers": {}, "data": ""},
+                {"method": "POST", "url": "/", "headers": {}, "data": "p=a"}]}), "utf-8")
+            samples = list(datasets.cases(d))
+            self.assertEqual(len({s["group"] for s in samples}), 1)
+
+    def test_registry_payloads(self):
+        """the registry of the payloads: every payload is an attack, in GET and in POST, and the class and the
+        file of the payload are the group"""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "SQL Injection")
+            folder.mkdir()
+            (folder / "generic.txt").write_text("' OR 1=1\n", "utf-8")
+            samples = list(datasets.registry_payloads(d))
+            self.assertEqual(len(samples), 2)
+            self.assertEqual({s["method"] for s in samples}, {"GET", "POST"})
+            self.assertTrue(all(s["label"] == 1 for s in samples))
+            self.assertTrue(all(s["category"] == "SQL Injection" for s in samples))
+            self.assertEqual(len({s["group"] for s in samples}), 1)
+
+
+class CalibrationTest(unittest.TestCase):
+    """the calibration of the threshold: the cut of the score that keeps TNR above the floor, and the choice
+    of the cut that spends the budget of the false blocks on the detection"""
+
+    def test_tnr_floor_and_ties_use_all_requests(self):
+        from sweep import operating_point
+        rows = [(0, score) for score in range(100)] + [(1, 99), (1, 100), (1, -math.inf)]
+        point = operating_point(rows, 0.99)
+        self.assertEqual((point["cut"], point["tn"], point["fp"], point["fn"]), (99, 99, 1, 1))
+        self.assertAlmostEqual(point["accuracy"], 101 / 103)
+        self.assertFalse(point["meets_targets"])
+        tied = operating_point([(0, 6)] * 100 + [(1, 6)], 0.99)
+        self.assertEqual((tied["tp"], tied["fp"]), (0, 0))
+
+    def test_best_utility_spends_false_blocks_on_detection(self):
+        from sweep import best_utility
+        # 95 legitimate at 10 and 5 at 65; 60 attacks at 60 and 40 at 90. Dropping the cut to 60 blocks
+        # all 100 attacks but also the 5 legitimate at 65; keeping it at 90 blocks 40 attacks, no legitimate.
+        rows = [(0, 10)] * 95 + [(0, 65)] * 5 + [(1, 60)] * 60 + [(1, 90)] * 40
+        greedy = best_utility(rows, 0.90, 0.0)
+        self.assertEqual((greedy["cut"], greedy["tp"], greedy["fp"]), (60, 100, 5))
+        careful = best_utility(rows, 0.90, 100.0)
+        self.assertEqual((careful["cut"], careful["tp"], careful["fp"]), (90, 40, 0))
+        floor = best_utility(rows, 0.99, 0.0)
+        self.assertGreaterEqual(floor["tnr"], 0.99)
+        self.assertEqual((floor["tp"], floor["fp"]), (40, 0))
+
+
+class RequestWeightsTest(unittest.TestCase):
+    def test_balance_only_observed_requests(self):
+        from sweep import request_weights
+        # 2 observed attacks, one invisible attack, and two legitimate requests with 1 and 3 feature rows.
+        labels = [1, 1, 0, 0, 0, 0]
+        row_counts = [1, 1, 1, 3, 3, 3]
+        weights = request_weights(labels, row_counts, 2, 2)
+        self.assertEqual(weights, [1.0, 1.0, 1.0, 1 / 3, 1 / 3, 1 / 3])
+        self.assertEqual(sum(weights[:2]), sum(weights[2:]))
+
+
+class PayloadRegistryTest(unittest.TestCase):
+    """the registry of the payloads: the noise of the lists of the scanners is dropped, the attacks stay"""
+
+    def test_attacks_stay(self):
+        from payload_registry import normalize, usable_payload
+        for payload in ("UNION/**/SELECT 1", "' or 1=1 --", "<script>alert(1)>", "../../../etc/passwd",
+                        "' AND 1=1 OR 2=2", "${jndi:ldap://x}", "eval($_POST[x])", "..;/admin"):
+            self.assertTrue(usable_payload(normalize(payload)), payload)
+
+    def test_noise_is_dropped(self):
+        from payload_registry import normalize, usable_payload, is_comment_or_noise
+        for noise in ("'", '"', "#", ";", "--", "/*", "a", "1", "()", "=="):
+            self.assertFalse(usable_payload(normalize(noise)), noise)
+        self.assertTrue(is_comment_or_noise("# a comment"))
+        self.assertTrue(is_comment_or_noise("ACTIVE - SQL Injection"))
+
+    def test_traversal_of_a_path_stays(self):
+        """the traversal of a path holds neither a letter nor a digit, but it is an attack"""
+        from payload_registry import normalize, usable_payload
+        for payload in ("../../../../", "/../", "..\\..\\..\\"):
+            self.assertTrue(usable_payload(normalize(payload)), payload)
+
+    def test_examples_of_credentials_are_dropped(self):
+        from payload_registry import normalize, usable_payload
+        # the examples of the credentials of a cloud are not payloads, and a scanner of secrets takes them for
+        # the real ones; the keys are written here apart, so the scanner of the repository does not see them
+        self.assertFalse(usable_payload(normalize("ASIA" + "QNZGKIQY56JQ7WML")))
+        self.assertFalse(usable_payload(normalize("AKIA" + "IOSFODNN7EXAMPLE")))
+
+    def test_the_file_of_the_list_is_the_session(self):
+        """a list of a fuzzer is one session: model/replay.py sends it from one source over one connection, and
+        the agent sees the behavior of that client (docs/MODEL.md)"""
+        from payload_registry import build
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "repo", "FuzzLists")
+            folder.mkdir(parents=True)
+            (folder / "dirs.txt").write_text("../../etc/passwd\n' or 1=1 --\n", "utf-8")
+            samples = list(build(Path(d), None, "get"))
+            self.assertEqual({s["session"] for s in samples}, {"payloads:repo/FuzzLists/dirs.txt"})
+            self.assertEqual(len(samples), 2)
+
+    def test_the_path_lists_are_sent_as_url_paths(self):
+        """dirbuster and the toplist ask for paths of the site, not for values of one endpoint: the window of the
+        behavior sees the paths and the 404 of the upstream; the payload lists stay query values"""
+        from payload_registry import build
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "repo", "FuzzLists")
+            folder.mkdir(parents=True)
+            (folder / "dirbuster-quick.txt").write_text("/admin\n/login\n", "utf-8")
+            (folder / "sqli.txt").write_text("' OR 1=1\n", "utf-8")
+            samples = list(build(Path(d), None, "get"))
+            paths = {s["url"] for s in samples if s["session"].endswith("dirbuster-quick.txt")}
+            self.assertEqual(paths, {"/admin", "/login"})
+            self.assertTrue(all(s["method"] == "GET" for s in samples if s["session"].endswith("dirbuster-quick.txt")))
+            self.assertTrue(all(s["url"].startswith("/?p=") for s in samples if s["session"].endswith("sqli.txt")))
+
+    def test_the_pages_of_the_training_site_are_the_paths_of_the_legit_sessions(self):
+        """the upstream of the training answers 200 to the paths of the legitimate sessions (the sent path,
+        decoded by the server) and 404 to the rest"""
+        from upstream_paths import paths_of
+        samples = [
+            {"label": 0, "url": "/a/b?x=1"},
+            {"label": 0, "url": "/x%20y"},
+            {"label": 0, "url": "//index.php?com=event"},
+            {"label": 1, "url": "/attack"},
+        ]
+        self.assertEqual(paths_of(samples), {"/", "/a/b", "/x y", "//index.php"})
+
+
+class NumericFeatureTest(unittest.TestCase):
+    """the numerical features of a value (the agent adds them, the model learns their weight)"""
+
+    def test_the_pattern_of_the_features(self):
+        from waapmodel import NUMERIC_FEATURE
+        for name in ("len_16_", "words_4_", "specials_8_", "entropy_24_", "run_32_", "digits_30_"):
+            self.assertTrue(NUMERIC_FEATURE.match(name), name)
+        for name in ("sqli_generic", "probing", "repetition", "length_16"):
+            self.assertFalse(NUMERIC_FEATURE.match(name), name)
+
 
 @unittest.skipUnless(HAVE_SCIPY, "numpy and scipy are needed (model/requirements.txt)")
 class TrainingCycleTest(unittest.TestCase):
     """The cycle on synthetic traffic: the stock agent's run, training, the new model's run, the gate."""
+
+    def test_the_numeric_features_count_towards_the_number_of_the_features(self):
+        """the agent counts every word of the model in the number of the non-zero features (WaapScores.cc:
+        coefArray holds the numerical features too), so the trainer counts them the same way"""
+        import math
+        from train import Data
+        base = Model({}, {"intercept": 0.0, "log_nnz_coef": 1.0})
+        data = Data(base)
+        indptr, indices, offset, nnz = data.build([
+            (["sqli_generic", "len_16_", "words_4_", "specials_8_"], []),
+            (["sqli_generic", "xss", "cmd"], []),
+        ])
+        self.assertEqual(len(nnz), 2)
+        # the first value has one word and three numerical features, the second three words
+        self.assertAlmostEqual(nnz[0], math.log(1 + 3 + 0 + 1))
+        self.assertAlmostEqual(nnz[1], math.log(3 + 0 + 0 + 1))
+        # the numerical features are columns of their own
+        self.assertIn("len_16_", data.index)
+        self.assertIn("specials_8_", data.index)
 
     def test_cycle(self):
         self.cycle(linear=False)
@@ -186,13 +367,18 @@ class TrainingCycleTest(unittest.TestCase):
             write(d / "new.jsonl", verdicts2)
             args = ["--samples", str(d / "samples.jsonl"), "--stock", str(d / "stock.jsonl"), "--candidate",
                     str(d / "new.jsonl"), "--dump", str(d / "dump2"), "--stock-dump", str(d / "dump"), "--model", str(d / "out" / "waap.data"),
-                    "--card", str(d / "out" / "model-card.json"), "--out", str(d / "metrics.json")]
+                    "--card", str(d / "out" / "model-card.json"), "--out", str(d / "metrics.json"),
+                    "--requests", str(d / "requests.jsonl")]
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as ok:
                 evaluate.main(args)
             result = json.loads((d / "metrics.json").read_text("utf-8"))
             self.assertEqual(ok.exception.code, 0, result["checks"])
             self.assertEqual(result["parity"]["share"], 1.0)
             self.assertGreater(result["candidate"]["balanced_accuracy"], result["stock"]["balanced_accuracy"])
+            rows = [json.loads(line) for line in (d / "requests.jsonl").read_text("utf-8").splitlines()]
+            self.assertEqual(len(rows), sum(1 for s in samples if s["split"] == "test"))
+            self.assertEqual({row["label"] for row in rows}, {0, 1})
+            self.assertTrue(all("stock" in row and "new" in row for row in rows))
 
             # an agent that reads the model differently fails the gate, whatever the numbers
             write(d / "dump2" / "1.jsonl", [{**r, "score": r["score"] / 2} for r in dump2])

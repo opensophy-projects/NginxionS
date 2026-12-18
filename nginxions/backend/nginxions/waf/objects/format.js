@@ -129,6 +129,15 @@ const practiceFromV1 = (p) => {
 		},
 		intrusionPrevention: { overrideMode: "inactive" },
 		fileSecurity: { overrideMode: "inactive" },
+		// NginxionS: the limiting of the errors of the server (the wave of 404). There is no place for it in
+		// the format v1, so the practice keeps it as it is.
+		errorLimiting: defined({
+			overrideMode: p.errorLimiting?.overrideMode ?? "inherited",
+			interval: p.errorLimiting?.interval ?? 0,
+			events: p.errorLimiting?.events ?? 0,
+			type: p.errorLimiting?.type ?? "quarantine",
+			blockingTime: p.errorLimiting?.blockingTime ?? 300,
+		}),
 	};
 };
 

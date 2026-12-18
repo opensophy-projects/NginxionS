@@ -199,7 +199,8 @@ void WaapConfigBase::loadErrorLimitingPolicy(cereal::JSONInputArchive& ar)
         policy->rules[0].rate.interval = m_errorLimiting->m_errorLimiterPolicy.interval;
         policy->rules[0].rate.events = m_errorLimiting->m_errorLimiterPolicy.events;
         policy->rules[0].uriFilter.groupBy = Waap::RateLimiting::Policy::Rule::UriFilter::GroupBy::GLOBAL;
-        policy->rules[0].sourceFilter.groupBy = Waap::RateLimiting::Policy::Rule::SourceFilter::GroupBy::GLOBAL;
+        // NginxionS: the quarantine is of the source itself, not of all the clients together
+        policy->rules[0].sourceFilter.groupBy = Waap::RateLimiting::Policy::Rule::SourceFilter::GroupBy::SOURCE;
         policy->rules[0].uriFilter.scope = Waap::RateLimiting::Policy::Rule::UriFilter::Scope::ALL;
         policy->rules[0].sourceFilter.scope = Waap::RateLimiting::Policy::Rule::SourceFilter::Scope::ALL;
         policy->m_rateLimiting.enable = m_errorLimiting->getErrorLimitingEnforcementStatus();

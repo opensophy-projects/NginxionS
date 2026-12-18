@@ -1,0 +1,17 @@
+{
+  "generation": 2,
+  "model_version": "V2.0",
+  "license": "Opensophy License",
+  "sha256": "efea58ea3b0c038a4679463ff43771e6807a90d27c4201f02414c1826f3a7a59",
+  "source": "openappsec/agent/components/security_apps/waap/resources/waap.data (the model of the image)",
+  "notes": "модель второго поколения (V2.0), та, что сейчас в образе агента: линейная модель (логистическая регрессия) по словам сигнатур, обученная на данных WAF Comparison Project. В самом файле waap.data поле model_version равно V3.0 — это версия формата расширенной модели open-appsec, а не поколение модели",
+  "stats": {
+    "signatures": 1289,
+    "pools": {
+      "base_scores_old": 8795,
+      "base_scores": 9187,
+      "init_pavel_lbfgs_reg_0_7": 9187
+    }
+  },
+  "file_model_version": "V3.0"
+}

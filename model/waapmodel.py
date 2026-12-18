@@ -16,11 +16,25 @@ string of the agent decoded as latin-1. waap.data holds UTF-8 JSON strings.
 
 import json
 import math
+import re
 
 DEFAULT_KEYWORD_COEF = 0.3
 DEFAULT_COMBI_COEF = 0.8
 TYPE_KEYWORD, TYPE_COMBINATION, TYPE_SPECIAL = 1, 2, 3
 POOLS = ("base_scores", "headers_scores")
+
+# The numerical features of a value, added by the agent (WaapAssetState.cc): they describe the value itself
+# (its length, the number of its words, the number of its special characters), not the words of the
+# signatures. The model learns their weight from the traffic of the organization.
+NUMERIC_FEATURE = re.compile(r"^(len|words|specials|entropy|run|digits)_\d+_$")
+# The indicators of the behavior of a client, added by the agent (BehaviorWindow.cc): the number of the different
+# paths of the window, the share of the answers that say "not found", the absence of the files of the site.
+BEHAVIOR_FEATURE = re.compile(r"^bhw_")
+
+
+def is_added_by_agent(feature):
+    """a feature the agent adds itself, not a word of the signatures (ModelFeatures.h of the agent)"""
+    return bool(NUMERIC_FEATURE.match(feature) or BEHAVIOR_FEATURE.match(feature))
 
 
 def from_waap(key):
@@ -73,12 +87,15 @@ class Model:
         if combination:
             if entry is not None and entry.get("type") == TYPE_SPECIAL:
                 return DEFAULT_COMBI_COEF
-            score = entry.get("new_score" if self.linear else "score", 0) if entry is not None else 0
-            if entry is None or (score == 0 and entry.get("coef", 0) == 0):
-                return DEFAULT_COMBI_COEF
+            if entry is None:
+                # a feature the agent adds itself is neutral for a model that does not know it (ModelFeatures.h)
+                return 0.0 if is_added_by_agent(feature) else DEFAULT_COMBI_COEF
+            score = entry.get("new_score" if self.linear else "score", 0)
+            if score == 0 and entry.get("coef", 0) == 0:
+                return 0.0 if is_added_by_agent(feature) else DEFAULT_COMBI_COEF
             return entry.get("coef", 0.0)
         if entry is None:
-            return DEFAULT_KEYWORD_COEF
+            return 0.0 if is_added_by_agent(feature) else DEFAULT_KEYWORD_COEF
         return entry.get("coef", 0.0)
 
     def log_odds(self, keywords, combinations):

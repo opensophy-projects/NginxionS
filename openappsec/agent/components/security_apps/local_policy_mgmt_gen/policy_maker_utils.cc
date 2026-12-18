@@ -1324,7 +1324,18 @@ PolicyMakerUtils::createWebAppSection(
         log_triggers[rule_annotations[AnnotationTypes::TRIGGER]],
         trusted_sources[rule_annotations[AnnotationTypes::TRUSTED_SOURCES]],
         apssec_practice.getWebAttacks().getProtections(),
-        rule_inner_exceptions
+        rule_inner_exceptions,
+        // NginxionS: the limiting of the errors of the server (404 in a short time): the agent counts them
+        // and puts the source in a quarantine (waap_clib/ErrorLimiting.h)
+        ErrorLimiting(
+            apssec_practice.getErrorLimiting().getInterval(),
+            apssec_practice.getErrorLimiting().getEvents(),
+            apssec_practice.getErrorLimiting().getType(),
+            apssec_practice.getErrorLimiting().getBlockingTime()
+        ),
+        // NginxionS: the agent reads the enforcement of the limiting as "Prevent" (it blocks the source) or as
+        // anything else (it only writes the event)
+        (apssec_practice.getErrorLimiting().getOverrideMode(practice_mode) == "Prevent") ? "Prevent" : ""
     );
     web_apps[rule_config.getAssetName()] = web_app;
 }

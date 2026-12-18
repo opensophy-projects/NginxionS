@@ -11,6 +11,13 @@ NGINXIONS_FAIL_OPEN=true
 NGINXIONS_FAIL_OPEN_TIMEOUT_MS=50
 NGINXIONS_SMARTSYNC=false
 NGINXIONS_LEARNING_VIA=local
+# the ban of a source by the agent itself (the client that keeps getting refused is banned); off by
+# default: it is turned on in WAF -> Agent, and CrowdSec bans the sources of the deployment already
+NGINXIONS_SOURCE_BAN_EVENTS=0
+NGINXIONS_SOURCE_BAN_MINUTES=10
+NGINXIONS_SOURCE_BAN_DURATION_MINUTES=10
+export NGINXIONS_SOURCE_BAN_EVENTS NGINXIONS_SOURCE_BAN_MINUTES NGINXIONS_SOURCE_BAN_DURATION_MINUTES
+
 if [ -f "$SETTINGS" ]; then
     while IFS='=' read -r key value; do
         case "$key=$value" in
@@ -19,6 +26,12 @@ if [ -f "$SETTINGS" ]; then
             NGINXIONS_FAIL_OPEN=true | NGINXIONS_FAIL_OPEN=false) NGINXIONS_FAIL_OPEN=$value ;;
             NGINXIONS_SMARTSYNC=true | NGINXIONS_SMARTSYNC=false) NGINXIONS_SMARTSYNC=$value ;;
             NGINXIONS_LEARNING_VIA=local | NGINXIONS_LEARNING_VIA=manager) NGINXIONS_LEARNING_VIA=$value ;;
+            NGINXIONS_SOURCE_BAN_EVENTS=*)
+                [[ "$value" =~ ^[0-9]{1,5}$ ]] && NGINXIONS_SOURCE_BAN_EVENTS=$value ;;
+            NGINXIONS_SOURCE_BAN_MINUTES=*)
+                [[ "$value" =~ ^[0-9]{1,5}$ ]] && NGINXIONS_SOURCE_BAN_MINUTES=$value ;;
+            NGINXIONS_SOURCE_BAN_DURATION_MINUTES=*)
+                [[ "$value" =~ ^[0-9]{1,5}$ ]] && NGINXIONS_SOURCE_BAN_DURATION_MINUTES=$value ;;
             NGINXIONS_FAIL_OPEN_TIMEOUT_MS=*)
                 [[ "$value" =~ ^[0-9]{1,5}$ ]] && NGINXIONS_FAIL_OPEN_TIMEOUT_MS=$value ;;
         esac

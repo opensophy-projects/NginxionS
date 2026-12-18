@@ -14,6 +14,16 @@ The split into train and test is by group, never by request: a site (all session
 POST form), a case file. The test part therefore holds sites and payloads the model has never seen: the metric is
 what the model does on new traffic, not how well it remembers.
 
+Every request also carries a session: the file of a recorded site (one browsing session), the file of a list of
+attacks (one fuzzer), one false positive or one case payload. model/replay.py sends a whole session from one source
+over one keep-alive connection, so the agent sees the behavior of that client (waap_clib/BehaviorWindow.cc) and
+can ban it (waap_clib/SourceBan.cc); the split stays by group: a session may hold both the training and the test
+payloads of a list.
+
+The registry of the payloads (training/payload-registry) can be added: every payload of it is sent as an attack
+in GET and in POST (--registry). The payloads of a class are a group, so the model is checked on the classes it
+has never seen.
+
   python3 model/datasets.py --legit legitimate.zip --malicious malicious.zip --mgm <dir> --out samples.jsonl
 """
 
@@ -81,7 +91,8 @@ def legit(path, fraction):
         for i, item in enumerate(items):
             if unit("legit", name, i) >= fraction:
                 continue
-            yield {"label": 0, "source": "wcp-legit", "category": Path(name).stem, "group": group, **norm(item)}
+            yield {"label": 0, "source": "wcp-legit", "category": Path(name).stem, "group": group,
+                   "session": f"legit:{name}", **norm(item)}
 
 
 def malicious(path):
@@ -90,7 +101,7 @@ def malicious(path):
         for item in items:
             sample = norm(item)
             yield {"label": 1, "source": "wcp-malicious", "category": category,
-                   "group": f"payload:{category}:{payload_of(sample)}", **sample}
+                   "group": f"payload:{category}:{payload_of(sample)}", "session": f"malicious:{name}", **sample}
 
 
 def mgm_false_positives(root):
@@ -101,16 +112,69 @@ def mgm_false_positives(root):
                 continue
             for sample in payload_requests(line):
                 yield {"label": 0, "source": "mgm-fp", "category": category, "group": f"fp:{category}:{line}",
-                       **sample}
+                       "session": f"fp:{category}:{line}", **sample}
 
 
 def cases(root):
-    """model/cases/*.json: {"label": 0|1, "category": "...", "requests": [{method, url, headers, data}]}"""
+    """model/cases/*.json: {"label": 0|1, "category": "...", "requests": [{method, url, headers, data}]}
+
+    The split is by payload, not by request: the GET and the POST form of one payload stay together, and the
+    payloads of one file are spread over the train and the test parts (a model that has seen every payload of
+    the file in training proves nothing on it).
+    """
     for path in sorted(Path(root).glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
         for item in doc["requests"]:
+            sample = norm(item)
             yield {"label": int(doc["label"]), "source": "cases", "category": doc.get("category", path.stem),
-                   "group": f"case:{path.stem}", **norm(item)}
+                   "group": f"case:{path.stem}:{payload_of(sample)}",
+                   "session": f"case:{path.stem}:{payload_of(sample)}", **sample}
+
+
+def registry_payloads(root, train_cap=0):
+    """the registry of the payloads (training/payload-registry): every payload is sent as an attack, in GET and
+    in POST; the class of the attack and the file of the payload are the group. The dictionaries (the words to
+    try: the paths, the passwords) are not in the registry of the attacks: they are in its own folder, and a
+    model must not learn that an ordinary path of a site is an attack.
+
+    The registry is much bigger than the other sets of attacks, and the model learns better when the classes
+    are near to each other: train_cap limits how many payloads of the registry go into the training part (the
+    rest goes into the check part, where they measure the recall on the attacks the model did not see).
+    """
+    out = []
+    for path in sorted(Path(root).glob("*/*.txt")):
+        if path.parent.name == "dictionaries":
+            # the words to try are not attacks (see the docstring)
+            continue
+        cls = path.parent.name
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            for sample in payload_requests(line):
+                out.append({"label": 1, "source": "registry", "category": cls,
+                            "group": f"registry:{cls}:{path.stem}:{hashlib.sha256(line.encode()).hexdigest()[:16]}",
+                            "session": f"registry:{path.relative_to(root).as_posix()}", **sample})
+    if train_cap and len(out) > train_cap:
+        # every class keeps its share: the cap is on the whole registry, not on one class
+        by_class = {}
+        for sample in out:
+            by_class.setdefault(sample["category"], []).append(sample)
+        keep = []
+        for cls in sorted(by_class):
+            items = by_class[cls]
+            share = max(1, round(train_cap * len(items) / len(out)))
+            keep.extend(items[:share])
+        out = keep
+    return out
+
+def payloads(path):
+    """the registry of the payloads (model/payload_registry.py): unique attack payloads, in their GET and POST
+    form; the group is the payload itself, so the two forms stay together"""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = json.loads(line)
+            yield {"label": int(s["label"]), "source": s["source"], "category": s["category"],
+                   "group": s["group"], "session": s.get("session") or s["group"], **norm(s)}
 
 
 def norm(item):
@@ -125,9 +189,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--legit", help="legitimate.zip of the WAF Comparison Project")
     ap.add_argument("--legit-fraction", type=float, default=0.15,
-                    help="share of the legitimate requests taken (default 0.15, like the --fast mode of the WCP)")
+                    help="share of the legitimate requests taken (the traffic of the real sites is the base of "
+                         "the model, but every request goes through the agent one by one and the dump of the "
+                         "features grows to gigabytes: the whole set does not fit on the runner)")
     ap.add_argument("--malicious", help="malicious.zip of the WAF Comparison Project")
     ap.add_argument("--mgm", help="nuclei/payloads of mgm-web-attack-payloads (its false-positives.txt are taken)")
+    ap.add_argument("--payloads", help="the registry of the payloads (model/payload_registry.py, label 1)")
+    ap.add_argument("--registry", help="the registry of the payloads as a tree of files (training/payload-registry)")
+    ap.add_argument("--registry-cap", type=int, default=0,
+                    help="how many requests of the registry go into the training part (0: all of them)")
     ap.add_argument("--cases", default=str(Path(__file__).parent / "cases"), help="our own cases (model/cases)")
     ap.add_argument("--test-fraction", type=float, default=0.3, help="share of the groups held out for the test")
     ap.add_argument("--out", required=True)
@@ -140,6 +210,10 @@ def main(argv=None):
         sources.append(malicious(args.malicious))
     if args.mgm:
         sources.append(mgm_false_positives(args.mgm))
+    if args.payloads and Path(args.payloads).is_file():
+        sources.append(payloads(args.payloads))
+    if args.registry and Path(args.registry).is_dir():
+        sources.append(registry_payloads(args.registry, args.registry_cap))
     if args.cases and Path(args.cases).is_dir():
         sources.append(cases(args.cases))
 

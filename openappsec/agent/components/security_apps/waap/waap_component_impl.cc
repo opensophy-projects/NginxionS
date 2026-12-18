@@ -3,6 +3,7 @@
 #define WAF2_LOGGING_ENABLE
 
 #include <unordered_set>
+#include <cstdlib>
 #include <fstream>
 #include <arpa/inet.h>
 #include <boost/tokenizer.hpp>
@@ -14,6 +15,7 @@
 
 #include "debug.h"
 #include "user_identifiers_config.h"
+#include "waap_clib/SourceBan.h"
 #include "waap_clib/WaapAssetStatesManager.h"
 #include "waap_clib/Waf2Engine.h"
 #include "waap_clib/WaapConfigApi.h"
@@ -45,6 +47,17 @@ WaapComponent::Impl::Impl() :
     transactionsCount(0),
     deepAnalyzer()
 {
+    // NginxionS: the ban of a source by the agent itself (waap_clib/SourceBan.h). The settings come from
+    // the environment of the agent: they are set by the backend from the GUI (the entrypoint reads them).
+    if (const char *events = getenv("NGINXIONS_SOURCE_BAN_EVENTS")) {
+        const unsigned long max_events = strtoul(events, NULL, 10);
+        // 0 turns the ban off (it is off by default: see deploy/openappsec/agent/nginxions-entry.sh)
+        const char *minutes = getenv("NGINXIONS_SOURCE_BAN_MINUTES");
+        const char *ban_minutes = getenv("NGINXIONS_SOURCE_BAN_DURATION_MINUTES");
+        const unsigned long window = minutes ? strtoul(minutes, NULL, 10) : 10;
+        const unsigned long duration = ban_minutes ? strtoul(ban_minutes, NULL, 10) : window;
+        Waap::SourceBan::SourceBanList::instance().configure(window * 60, max_events, duration * 60);
+    }
 }
 
 WaapComponent::Impl::~Impl()

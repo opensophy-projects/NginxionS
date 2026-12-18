@@ -745,6 +745,51 @@
 								"default": false
 							}
 						}
+					},
+					"errorLimiting": {
+						"type": "object",
+						"description": "NginxionS: the limiting of the errors of the server: too many answers 404 (or 400, or 403) in a short time mean that the client asks for what is not there, and that is what the scanners and the fuzzers do. The agent counts them and puts the source in a quarantine.",
+						"properties": {
+							"overrideMode": {
+								"type": "string",
+								"enum": [
+									"prevent-learn",
+									"detect-learn",
+									"prevent",
+									"detect",
+									"inactive",
+									"inherited"
+								],
+								"default": "inactive"
+							},
+							"interval": {
+								"type": "integer",
+								"description": "the length of the window in seconds",
+								"minimum": 0,
+								"maximum": 3600,
+								"default": 60
+							},
+							"events": {
+								"type": "integer",
+								"description": "how many answers of the kind in the window put the source in the quarantine",
+								"minimum": 0,
+								"maximum": 100000,
+								"default": 0
+							},
+							"blockingTime": {
+								"type": "integer",
+								"description": "how long the source is in the quarantine, in seconds",
+								"minimum": 0,
+								"maximum": 86400,
+								"default": 300
+							},
+							"type": {
+								"type": "string",
+								"description": "what happens to the source: quarantine (it is not served for a while) or nothing",
+								"enum": ["quarantine", "none"],
+								"default": "quarantine"
+							}
+						}
 					}
 				}
 			}

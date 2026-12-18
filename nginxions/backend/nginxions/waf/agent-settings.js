@@ -40,6 +40,16 @@ const renderEnv = (s, role = {}) =>
 		"CROWDSEC_ENABLED=false",
 		`NGINXIONS_FAIL_OPEN=${s.failOpen.enabled}`,
 		`NGINXIONS_FAIL_OPEN_TIMEOUT_MS=${s.failOpen.timeoutMs}`,
+		// ...the agent itself (waap_clib/SourceBan.h): the client that keeps getting refused is banned.
+		// It is off by the default: the ban of the sources is made by CrowdSec (the page CrowdSec),
+		// and the two together ban the same client twice.
+		...(s.sourceBan?.enabled
+			? [
+					`NGINXIONS_SOURCE_BAN_EVENTS=${s.sourceBan.events}`,
+					`NGINXIONS_SOURCE_BAN_MINUTES=${s.sourceBan.minutes}`,
+					`NGINXIONS_SOURCE_BAN_DURATION_MINUTES=${s.sourceBan.durationMinutes}`,
+				]
+			: []),
 		...(role.smartsync ? ["NGINXIONS_SMARTSYNC=true"] : []),
 		...(role.viaManager ? ["NGINXIONS_LEARNING_VIA=manager"] : []),
 		"",
@@ -160,6 +170,7 @@ const state = async (settings) => {
 	const applied = await readText(APPLIED_FILE);
 	return {
 		failOpen: settings.failOpen,
+		sourceBan: settings.sourceBan ?? { enabled: false, events: 5, minutes: 10, durationMinutes: 10 },
 		// null: the agent has not started with NginxionS settings yet (older image or never restarted)
 		restartRequired: applied === null ? null : applied !== renderEnv(settings, await learningRole()),
 		model: await getModel(),
@@ -253,6 +264,14 @@ const internalWafAgent = {
 		await assertGlobalAccess(access, "waf_policy:manage");
 		const settings = await setSetting("waf.agent", {
 			failOpen: { enabled: data.fail_open.enabled, timeoutMs: data.fail_open.timeout_ms },
+			// NginxionS: the ban of a source by the agent itself (the ban of CrowdSec is off by default:
+			// the same refusals would ban the source twice)
+			sourceBan: {
+				enabled: data.source_ban?.enabled ?? false,
+				events: data.source_ban?.events ?? 5,
+				minutes: data.source_ban?.minutes ?? 10,
+				durationMinutes: data.source_ban?.durationMinutes ?? 10,
+			},
 		});
 		await writeEnv(settings);
 		await internalAuditLog.add(access, {

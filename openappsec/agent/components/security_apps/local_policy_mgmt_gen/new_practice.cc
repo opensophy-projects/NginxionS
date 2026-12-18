@@ -1133,12 +1133,28 @@ NewAppSecPracticeSpec::load(cereal::JSONInputArchive &archive_in)
     parseMandatoryAppsecJSONKey<NewSnortSignatures>("snortSignatures", snort_signatures, archive_in);
     parseMandatoryAppsecJSONKey<NewAppSecPracticeWebAttacks>("webAttacks", web_attacks, archive_in);
     parseAppsecJSONKey<NewAppSecPracticeAntiBot>("antiBot", anti_bot, archive_in);
+    // NginxionS: the limiting of the errors (the agent, waap_clib/ErrorLimiting.h): too many answers 404 in a
+    // short time mean that the client asks for what is not there (the scanners and the fuzzers do)
+    parseAppsecJSONKey<NewErrorLimiting>("errorLimiting", error_limiting, archive_in);
     parseAppsecJSONKey<string>("name", practice_name, archive_in);
     parseAppsecJSONKey<string>("practiceMode", mode, archive_in, "inherited");
     if (valid_modes.count(mode) == 0) {
         dbgWarning(D_LOCAL_POLICY) << "AppSec Threat prevention practice mode invalid: " << mode;
         throw PolicyGenException("AppSec Threat prevention practice mode invalid: " + mode);
     }
+}
+
+// NginxionS: the limiting of the errors of the server (the agent, waap_clib/ErrorLimiting.h). Too many answers
+// 404 (or 400, or 403) in a short time mean that the client asks for what is not there: that is what the scanners
+// and the fuzzers do, and it is the one thing the words of the signatures do not see.
+void
+NewErrorLimiting::load(cereal::JSONInputArchive &archive_in)
+{
+    parseAppsecJSONKey<unsigned>("interval", interval, archive_in, 0);
+    parseAppsecJSONKey<unsigned>("events", events, archive_in, 0);
+    parseAppsecJSONKey<string>("type", type, archive_in, "quarantine");
+    parseAppsecJSONKey<int>("blockingTime", blocking_time, archive_in, 300);
+    parseAppsecJSONKey<string>("overrideMode", override_mode, archive_in, "inherited");
 }
 
 void
@@ -1163,6 +1179,13 @@ const NewAppSecPracticeWebAttacks &
 NewAppSecPracticeSpec::getWebAttacks() const
 {
     return web_attacks;
+}
+
+// NginxionS: the limiting of the errors of the server (the agent puts the source in a quarantine)
+const NewErrorLimiting &
+NewAppSecPracticeSpec::getErrorLimiting() const
+{
+    return error_limiting;
 }
 
 const NewAppSecPracticeAntiBot &

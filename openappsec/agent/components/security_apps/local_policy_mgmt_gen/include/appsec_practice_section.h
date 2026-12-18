@@ -38,6 +38,31 @@ public:
     std::vector<std::string> getValidatedUris() const;
 
     void load(cereal::JSONInputArchive &archive_in);
+    // NginxionS: the error limiting of the practice (the answers of the server that are errors: a fuzzer asks for
+    // many paths that are not there). The engine of the agent reads it (ErrorLimiting.h) and blocks the source
+    // when it asks for too many of them. The open source agent has the engine but nothing generates the section.
+    struct ErrorLimiting {
+        std::string enforcement = "detect";
+        unsigned int interval = 0;
+        unsigned int events = 0;
+        std::string type = "quarantine";
+        int blockingTime = 0;
+
+        template <typename _A>
+        void serialize(_A &ar)
+        {
+            ar(
+                cereal::make_nvp("errorLimitingEnforcement", enforcement),
+                cereal::make_nvp("interval", interval),
+                cereal::make_nvp("events", events),
+                cereal::make_nvp("type", type),
+                cereal::make_nvp("blockingTime", blockingTime)
+            );
+        }
+
+        bool enabled() const { return enforcement == "prevent" && events > 0; }
+    };
+
     void save(cereal::JSONOutputArchive &out_ar) const;
 
 private:
@@ -259,6 +284,37 @@ private:
     std::vector<std::string> validated_uris;
 };
 
+// NginxionS: the limiting of the errors of the server (the agent, waap_clib/ErrorLimiting.h): too many answers
+// 404 (or 400, or 403) in a short time mean that the client asks for what is not there, and that is what the
+// scanners and the fuzzers do. The agent counts them and puts the source in a quarantine.
+class ErrorLimiting
+{
+public:
+    ErrorLimiting() : interval(0), events(0), blocking_time(0) {}
+    ErrorLimiting(unsigned _interval, unsigned _events, const std::string &_type, int _blocking_time)
+        : interval(_interval), events(_events), type(_type), blocking_time(_blocking_time) {}
+
+    template <typename _A>
+    void serialize(_A &ar)
+    {
+        ar(
+            cereal::make_nvp("interval", interval),
+            cereal::make_nvp("events", events),
+            cereal::make_nvp("type", type)
+        );
+        if (type == "quarantine") {
+            ar(cereal::make_nvp("blockingTime", blocking_time));
+        }
+    }
+
+    bool isAnyAsset() const { return interval == 0 || events == 0; }
+
+    unsigned interval;
+    unsigned events;
+    std::string type;
+    int blocking_time;
+};
+
 class WebAppSection
 {
 public:
@@ -301,7 +357,13 @@ public:
         const LogTriggerSection &parsed_log_trigger,
         const AppSecTrustedSources &parsed_trusted_sources,
         const NewAppSecWebAttackProtections &protections,
-        const std::vector<InnerException> &exceptions);
+        const std::vector<InnerException> &exceptions,
+        // NginxionS: the limiting of the errors of the server (the 404 wave of the scanners)
+        const ErrorLimiting &_error_limiting = ErrorLimiting(),
+        const std::string &_error_limiting_enforcement = "");
+
+    ErrorLimiting error_limiting;
+    std::string error_limiting_enforcement;
 
     void save(cereal::JSONOutputArchive &out_ar) const;
 

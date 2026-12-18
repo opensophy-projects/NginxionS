@@ -13,7 +13,8 @@ import { useWafAgent } from "../../hooks";
 import { showConfirmModal } from "../../modals/ConfirmModal";
 
 const sameSettings = (a: WafAgentSettings, b: WafAgentSettings) =>
-	JSON.stringify(a.failOpen) === JSON.stringify(b.failOpen);
+	JSON.stringify(a.failOpen) === JSON.stringify(b.failOpen) &&
+	JSON.stringify(a.sourceBan) === JSON.stringify(b.sourceBan);
 
 function SettingsCard() {
 	const queryClient = useQueryClient();
@@ -22,7 +23,13 @@ function SettingsCard() {
 	const [saving, setSaving] = useState(false);
 
 	useEffect(() => {
-		if (data && !form) setForm({ failOpen: data.failOpen });
+		if (data && !form) {
+			// the settings of the ban may be missing: the agent has been started before they were added
+			setForm({
+				failOpen: data.failOpen,
+				sourceBan: data.sourceBan ?? { enabled: false, events: 5, minutes: 10, durationMinutes: 10 },
+			});
+		}
 	}, [data, form]);
 
 	if (isLoading || !form) return error ? <Alert variant="danger">{error.message}</Alert> : <Loading noLogo />;
@@ -95,6 +102,90 @@ function SettingsCard() {
 							<T id="nginxions.common.ms" />
 						</span>
 					</div>
+				</div>
+			</div>
+			<div className="row">
+				<div className="col-md-6 mb-3">
+					<label className="form-check form-switch">
+						<input
+							className="form-check-input"
+							type="checkbox"
+							checked={form.sourceBan.enabled}
+							onChange={(e) =>
+								setForm({ ...form, sourceBan: { ...form.sourceBan, enabled: e.target.checked } })
+							}
+						/>
+						<span className="form-check-label">
+							<T id="nginxions.waf.agent-settings.source-ban" />
+						</span>
+					</label>
+					<div className="form-hint mb-2">
+						<T id={`nginxions.waf.agent-settings.source-ban.${form.sourceBan.enabled ? "on" : "off"}`} />
+					</div>
+					{form.sourceBan.enabled && (
+						<>
+							<div className="input-group mb-2">
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.events" />
+								</span>
+								<input
+									type="number"
+									className="form-control"
+									min={1}
+									max={1000}
+									value={form.sourceBan.events}
+									onChange={(e) =>
+										setForm({
+											...form,
+											sourceBan: { ...form.sourceBan, events: Number(e.target.value) },
+										})
+									}
+								/>
+							</div>
+							<div className="input-group mb-2">
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.minutes" />
+								</span>
+								<input
+									type="number"
+									className="form-control"
+									min={1}
+									max={1440}
+									value={form.sourceBan.minutes}
+									onChange={(e) =>
+										setForm({
+											...form,
+											sourceBan: { ...form.sourceBan, minutes: Number(e.target.value) },
+										})
+									}
+								/>
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.minutes-unit" />
+								</span>
+							</div>
+							<div className="input-group">
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.duration" />
+								</span>
+								<input
+									type="number"
+									className="form-control"
+									min={1}
+									max={10080}
+									value={form.sourceBan.durationMinutes}
+									onChange={(e) =>
+										setForm({
+											...form,
+											sourceBan: { ...form.sourceBan, durationMinutes: Number(e.target.value) },
+										})
+									}
+								/>
+								<span className="input-group-text">
+									<T id="nginxions.waf.agent-settings.source-ban.minutes-unit" />
+								</span>
+							</div>
+						</>
+					)}
 				</div>
 			</div>
 			<HasPermission rbac="waf_policy" permission={MANAGE} hideError>

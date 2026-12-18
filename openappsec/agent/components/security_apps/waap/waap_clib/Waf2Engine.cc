@@ -1,5 +1,7 @@
  
 
+#include "BehaviorWindow.h"
+#include "SourceBan.h"
 #include "Waf2Engine.h"
 #include "waap.h"
 #include "WaapAssetState.h"
@@ -75,11 +77,37 @@ void Waf2Transaction::learnScore(ScoreBuilderData& data, const std::string &pool
         data.m_userAgent);
 }
 
+// NginxionS: a browser names the kind of the file it loads (Sec-Fetch-Dest of every current browser: image,
+// script, style, font, ...). A fuzzer asks for "license.txt" or "app.conf" with the headers of a script, and the
+// window of the behavior must not read that as "the client loads the files of the site": the static files of the
+// browser are what tell it from the fuzzer, and the suffix of the path alone says nothing (model/, docs/MODEL.md).
+static bool
+isBrowserAssetLoad(IWaf2Transaction *transaction)
+{
+    const std::string dest = transaction->getHdrContent("Sec-Fetch-Dest");
+    return dest == "image" || dest == "script" || dest == "style" || dest == "font" ||
+        dest == "audio" || dest == "video" || dest == "track";
+}
+
 void Waf2Transaction::start_response(int response_status, int http_version)
 {
     dbgTrace(D_WAAP) << "[transaction:" << this << "] start_response(response_status=" << response_status
         << "," << " http_version=" << http_version << ")";
     m_responseStatus = response_status;
+
+    // NginxionS: the request is recorded in the window of the client (the paths it asks for, the answers of the
+    // server, the files of the site it loads). The indicators of the window are the words of the model, and they
+    // are weighed by it as any other word (model/, docs/MODEL.md).
+    {
+        Waap::Behavior::Window &window = Waap::Behavior::Window::instance();
+        Waap::Behavior::Request record;
+        record.timestamp = (uint64_t)time(nullptr);
+        record.path = m_uriPath;
+        record.target = m_uriQuery.empty() ? std::string() : m_uriPath + "?" + m_uriQuery;
+        record.responseStatus = m_responseStatus;
+        record.staticResource = Waap::Behavior::Window::isStaticPath(m_uriPath) && isBrowserAssetLoad(this);
+        window.record(m_source_identifier, record);
+    }
 
     if(m_responseStatus == 404)
     {
@@ -102,9 +130,14 @@ void Waf2Transaction::start_response(int response_status, int http_version)
                     "Waf2Transaction::start_response: response code: 404 :: Error Limiting Block : " <<
                         blockDueToErrorLimiting;
 
+                // NginxionS: the answer itself goes out as it is, the source is refused by isBlocked() on its
+                // following requests (end_request_hdrs). A scanner gains nothing from a 403 instead of a 404, and
+                // the refusal of the answer cannot be delivered: the attachment replaces the response of an
+                // upstream with its own page in the response filter and the worker crashed on signal 11. The
+                // refusal also closed the connection, so a wave of answers landed on the other workers and no
+                // worker could count it.
                 auto decision = m_waapDecision.getDecision(ERROR_LIMITING_DECISION);
                 decision->setLog(errorLimitingLog);
-                decision->setBlock(blockDueToErrorLimiting);
             }
         }
     }
@@ -577,6 +610,18 @@ void Waf2Transaction::set_transaction_remote(const char* remote_addr, int remote
     m_remote_addr = remote_addr;
     m_remote_port = remote_port;
     m_source_identifier = remote_addr;
+    // NginxionS: the behavior of the client over the last minute (the window of the paths, of the answers 404
+    // and of the files of the site): the indicators of it are the words of the model, so it weighs them as any
+    // other word (model/, docs/MODEL.md). The window is read here, when the client is known: the request of the
+    // window itself is recorded later, when the answer of the server is known.
+    Waap::Behavior::Window &window = Waap::Behavior::Window::instance();
+    m_behavior_indicators = window.indicatorsOf(m_source_identifier);
+}
+
+const std::vector<std::string> &
+Waf2Transaction::getBehaviorIndicators() const
+{
+    return m_behavior_indicators;
 }
 
 void Waf2Transaction::set_transaction_local(const char* local_addr, int local_port) {
@@ -1146,6 +1191,19 @@ void Waf2Transaction::end_request_hdrs() {
         else {
             dbgTrace(D_WAAP) << "(Waf2Engine::end_request_hdrs): No rate limiting policy.";
         }
+
+        // NginxionS: the source quarantined by a wave of the answers 404 is refused every request while the
+        // quarantine lasts (the answers themselves are counted in start_response)
+        const std::shared_ptr<Waap::RateLimiting::Policy> errorLimitingPolicy =
+            m_siteConfig->get_ErrorLimitingPolicy();
+        if (errorLimitingPolicy && errorLimitingPolicy->getRateLimitingEnforcementStatus() &&
+            Waap::ErrorLimiting::isBlocked(m_source_identifier, m_uriPath, m_pWaapAssetState))
+        {
+            dbgTrace(D_WAAP) << "(Waf2Engine::end_request_hdrs): ErrorLimiting decision: Block.";
+            auto decision = m_waapDecision.getDecision(ERROR_LIMITING_DECISION);
+            decision->setBlock(true);
+            decision->setLog(true);
+        }
     }
 }
 
@@ -1561,6 +1619,19 @@ Waf2Transaction::decideFinal(
             Waap::Scores::getScorePoolNameByLocation(m_scanResult->location) :
             poolName;
 
+    // NginxionS: the ban of the source by the agent itself (waap_clib/SourceBan.h): a source that was refused
+    // too many times is not served at all, until the end of the ban.
+    {
+        I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
+        if (Waap::SourceBan::SourceBanList::instance().isBanned(
+                getSourceIdentifier(), now)) {
+            dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): the source is banned: " << getSourceIdentifier();
+            return true;
+        }
+    }
+
     // decision of (either) API or Application module
      bool shouldBlock = false;
     // TODO:: base class for both, with common inteface
@@ -1607,6 +1678,21 @@ Waf2Transaction::decideFinal(
             mode
         );
         shouldBlock = isSuspicious();
+    }
+
+    // NginxionS: the ban of the source by the agent itself (waap_clib/SourceBan.h): a client that keeps
+    // getting refused is banned for a while. The bans of the sources are the same for all the hosts of the
+    // agent, so a client that moves from one host to another does not escape the ban. Only the attacks are
+    // counted: a block of the user limits or of the CSRF protection is not an attack, and the rate limit and
+    // the limiting of the errors are decided by their own policies (decideResponse), not here.
+    if (shouldBlock && isSuspicious()) {
+        I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
+        if (Waap::SourceBan::SourceBanList::instance().recordRefusal(
+                getSourceIdentifier(), now)) {
+            dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): the source is banned: " << getSourceIdentifier();
+        }
     }
 
     dbgTrace(D_WAAP) << "Waf2Transaction::decideFinal(): returning shouldBlock: " << shouldBlock;

@@ -645,6 +645,69 @@ if $CURL "$ADMIN/api/nginxions/waf" | grep -q '"reachable": *true'; then
   wait_status_stable "$SQLI" 403 "SQLi is not blocked again in prevent-learn"
   first_after_restart false
   first_after_restart true
+
+  step "WAF: too many answers 404 put the source in a quarantine (the limiting of the errors)"
+  # the limiting of the errors is off by default (it puts the whole source in a quarantine, and that would
+  # break the groups that follow): a practice of its own for the test, with a short quarantine.
+  # The answers are real: the health endpoint of the test upstream answers with the code it was given (POST
+  # /health 404 is its own test). It is set before the practice is in force, so these two answers are not
+  # counted by the limiter.
+  $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '404' "$HTTP/health" > /dev/null
+  [ "$(status /health)" = 404 ] || fail "the test upstream does not answer 404"
+  limit_practice=$(post_json POST /objects '{"kind": "threat_prevention", "name": "smoke-error-limit",
+    "spec": {"practiceMode": "inherited", "webAttacks": {"overrideMode": "inherited", "minimumConfidence": "high"},
+      "errorLimiting": {"overrideMode": "prevent", "interval": 60, "events": 20, "type": "quarantine",
+        "blockingTime": 60}}}' | new_id)
+  [ -n "$limit_practice" ] || fail "the practice with the limiting of the errors was not created"
+  # the practice has to be in force before the wave: the agent counts the errors in the policy it applies, and a
+  # policy that changes nothing visible is applied a few seconds later
+  host_policy "{\"threatPreventionPractices\": [$limit_practice]}" prevent-learn "the limiting of the errors"
+  # 20 answers 404 in 60 s -> the quarantine of the source for a minute.
+  # One keep-alive connection: one worker of nginx (one handler of the agent) sees the whole wave and the
+  # request of the check. Separate connections land on different workers, and every handler keeps the quarantine
+  # of a source in its own state.
+  # The wave is one answer longer than the limit allows: its twenty-first answer saturates the limiter and starts
+  # the quarantine, and the request of the check that follows on the same connection is the first one refused by
+  # it. The answers themselves pass (a scanner gains nothing from a 403 instead of a 404), and a refused answer
+  # closes the connection: a longer wave would send the rest of it to the other workers, and the check would not
+  # see the quarantine.
+  wave=""
+  for i in $(seq 1 21); do wave="$wave -o /dev/null $HTTP/health"; done
+  last=""
+  for attempt in $(seq 1 5); do
+    # shellcheck disable=SC2086  # the wave: the output of every request of it is dropped
+    codes=$(curl -s --max-time 60 -H 'Host: test.local' $wave -o /dev/null -w '%{http_code}\n' "$HTTP/?q=hello")
+    last=$(printf '%s\n' "$codes" | tail -n 1)
+    [ "$last" = 403 ] && break
+    [ "$attempt" = 5 ] && fail "the source was not quarantined after the wave of the answers 404 (last $last, answers: $(printf '%s ' $codes))"
+    # the agent restarts its services after a new policy and lets the requests through while they start
+    # (fail-open), so an attempt can leave a part of its answers uncounted. The next one waits until the window
+    # of the counter (the interval of a minute) of the failed attempt has passed: a worker that already counted
+    # the wave would refuse the first answers of the retry and close the connection before the check.
+    sleep 65
+  done
+  # the quarantine of the source: the event of it is in the log of the agent. The agent reports its events a few
+  # seconds later, and a restart of its services can lose the event of a request handled just before it: a request
+  # of the source is repeated while waiting, and it is refused for as long as the quarantine lasts.
+  for i in $(seq 1 15); do
+    status '/?q=hello' > /dev/null || true
+    $CURL "$ADMIN/api/nginxions/events?kind=all&limit=50" 2>/dev/null | grep -q -i "error.limit\|quarantine" && break
+    [ "$i" = 15 ] && fail "no event of the quarantine of the source in the events: $($CURL "$ADMIN/api/nginxions/events?kind=all&limit=5")"
+    sleep 2
+  done
+  # the groups that follow need the source free and the upstream healthy again: the quarantine ends by itself
+  # (blockingTime) or with the practice (a new policy drops the state of the limiter), and every request of the
+  # source is refused until then, the reset of the health included
+  host_policy null prevent-learn "the policy without the limiting of the errors"
+  for i in $(seq 1 45); do
+    [ "$(status '/?q=hello')" = 200 ] && break
+    [ "$i" = 45 ] && fail "the source stayed in the quarantine: $(status '/?q=hello')"
+    sleep 2
+  done
+  $CURL -X POST -H 'Content-Type: application/json' -H 'Host: test.local' --data '200' "$HTTP/health" > /dev/null
+  [ "$(status /health)" = 200 ] || fail "the health of the test upstream was not restored"
+  [ "$($CURL -o /dev/null -w "%{http_code}" -X DELETE "$ADMIN/api/nginxions/waf/policy/objects/$limit_practice" 2>/dev/null || true)" = 200 ] \
+    || fail "the practice of the limiting of the errors was not deleted"
 else
   fail "the open-appsec agent became unreachable before the WAF scenarios"
 fi

@@ -305,6 +305,8 @@ struct TrackEntry {
     bool event(std::chrono::seconds now);
     void quarantineUntil(std::chrono::seconds until);
     bool isBlocked() const;
+    // NginxionS: the state of the entry at the given time, releasing an expired quarantine
+    bool isBlocked(std::chrono::seconds now);
 };
 
 // Rate limiting state maintained per asset
@@ -320,6 +322,11 @@ class State {
             const std::string& uriStr,
             std::chrono::seconds now,
             bool& log);
+        // NginxionS: whether the source is in a quarantine now, without counting a new event
+        bool isBlocked(
+            const std::string& sourceIdentifier,
+            const std::string& uriStr,
+            std::chrono::seconds now);
 };
 
 }

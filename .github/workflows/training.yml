@@ -12,11 +12,20 @@ on:
   workflow_dispatch:
     inputs:
       legit_fraction:
-        description: Share of the legitimate requests of the WAF Comparison Project (1 = all, about 6 h)
+        description: >-
+          Share of the legitimate requests of the WAF Comparison Project (0.15 = about 1.5 h; the whole set
+          does not fit on the runner, the dump of the features grows to gigabytes)
         default: "0.15"
       l2:
-        description: L2 regularization of the logistic regression
-        default: "1.0"
+        description: >-
+          L2 regularization of the logistic regression (0.2: the regularization is a ridge toward the model of the
+          image, so too large a value keeps the new model at the decisions of the image model)
+        default: "0.2"
+      fp_cost:
+        description: >-
+          The cost of one false block in the training, in attacks (6.0: the release of V4.0 and the default; a
+          larger value blocks fewer legitimate requests and misses more attacks)
+        default: "6.0"
 
 permissions:
   contents: read
@@ -26,8 +35,15 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # the traffic of the real sites is what teaches the model the normal. The share is 15% of it: the requests
+  # go through the real agent one by one and the dump of the features grows to gigabytes (the whole set is
+  # 1.3 million requests and the dump of it does not fit on the runner).
   LEGIT_FRACTION: ${{ inputs.legit_fraction || '0.15' }}
-  L2: ${{ inputs.l2 || '1.0' }}
+  L2: ${{ inputs.l2 || '0.2' }}
+  # what one false block costs in the training, in attacks: the model trades a share of the attacks it blocks for
+  # the legitimate traffic it passes. The default of the script is 3; a run of tuning raises it to find the point
+  # where the false blocks are few and the attacks are still blocked (docs/MODEL.md).
+  FP_COST: ${{ inputs.fp_cost || '6.0' }}
   WCP_DATA: https://downloads.openappsec.io/waf-comparison-project
 
 jobs:
@@ -54,24 +70,48 @@ jobs:
           .venv/bin/pip install --quiet --require-hashes -r model/requirements.txt
           .venv/bin/python -m unittest discover -s model
       - name: data
-        env:
-          GH_REPO: ${{ github.repository }}
         run: |
           mkdir -p data
           # the WAF Comparison Project sets (legitimate.zip: 1.2 GB)
           for f in legitimate malicious; do
             curl -sSfL --retry 5 --retry-all-errors -o "data/$f.zip" "$WCP_DATA/$f.zip"
           done
-          # the false positives of mgm-web-attack-payloads from the reference sources (branch main)
-          git fetch --quiet --depth 1 "https://github.com/$GH_REPO.git" main
-          git archive FETCH_HEAD mgm-web-attack-payloads-main/nuclei/payloads | tar -x -C data
+          # the sources of the payloads: five public repositories (the registry of the payloads)
+          for repo in swisskyrepo/PayloadsAllTheThings swisskyrepo/InternalAllTheThings \
+                      1N3/IntruderPayloads hak5/usbrubberducky-payloads \
+                      openappsec/mgm-web-attack-payloads; do
+            name="${repo##*/}"
+            git clone --quiet --depth 1 "https://github.com/$repo.git" "data/$name"
+          done
+          # the registry of the payloads: unique, without the noise of the lists of the scanners and without
+          # the payloads that are known to be harmless (the false positives of mgm)
+          python3 model/payload_registry.py --root data --mgm data/mgm-web-attack-payloads --forms get \
+            --out data/payloads.jsonl
           python3 model/datasets.py --legit data/legitimate.zip --legit-fraction "$LEGIT_FRACTION" \
-            --malicious data/malicious.zip --mgm data/mgm-web-attack-payloads-main/nuclei/payloads \
+            --malicious data/malicious.zip --mgm data/mgm-web-attack-payloads/nuclei/payloads \
+            --payloads data/payloads.jsonl \
             --out data/samples.jsonl
           rm data/legitimate.zip
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: env.BUILDKIT_STEP_LOG_MAX_SIZE=-1
+      - name: swap
+        # the hosted runner has 16 GB and no swap: the trainer holds the whole feature dump in memory, and the
+        # kernel kills the runner (GitHub: "the hosted runner lost communication with the server", exit 143)
+        # before Python can report anything. A swap file trades speed for a diagnosable run.
+        run: |
+          sudo fallocate -l 4G /swapfile.training || sudo dd if=/dev/zero of=/swapfile.training bs=1M count=4096
+          sudo chmod 600 /swapfile.training
+          sudo mkswap /swapfile.training
+          sudo swapon /swapfile.training || echo "no swap: the run goes on, the trainer may be killed"
+          free -m
+      - name: build nginxions-test-upstream
+        # the site behind the proxy host of the training: whoami or the site of 404 (deploy/test/upstream, main.go)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/test/upstream
+          load: true
+          tags: local/nginxions-test-upstream:${{ env.VERSION }}
       - name: build nginxions
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -120,5 +160,10 @@ jobs:
             model-work/out/
             model-work/metrics.json
             model-work/report.md
+            model-work/perf.json
+            model-work/perf.md
+            model-work/docker-stats.tsv
             model-work/policy.json
+            model-work/requests.jsonl
             model-work/verdicts-*.jsonl
+            model-work/train.log

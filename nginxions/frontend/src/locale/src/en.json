@@ -6437,6 +6437,21 @@
 	"nginxions.policy.f.antiBot.injectedUris": {
 		"defaultMessage": "Pages a browser gets the check on, one path per line (empty, with no paths below: every page)"
 	},
+	"nginxions.policy.f.errorLimiting": {
+		"defaultMessage": "Limiting of the errors of the server (a wave of 404 means a scan)"
+	},
+	"nginxions.policy.f.errorLimiting.overrideMode": {
+		"defaultMessage": "Mode (block: the source is quarantined; detect: only written to the log)"
+	},
+	"nginxions.policy.f.errorLimiting.interval": {
+		"defaultMessage": "The length of the window in seconds"
+	},
+	"nginxions.policy.f.errorLimiting.events": {
+		"defaultMessage": "How many answers 404/400/403 in the window put the source in a quarantine"
+	},
+	"nginxions.policy.f.errorLimiting.blockingTime": {
+		"defaultMessage": "How many seconds the source is in the quarantine"
+	},
 	"nginxions.policy.f.antiBot.overrideMode": {
 		"defaultMessage": "Mode (prevent: the challenge and refusals; detect: refusals are only logged)"
 	},
@@ -8827,6 +8842,27 @@
 	},
 	"nginxions.waf.agent-settings": {
 		"defaultMessage": "Agent settings"
+	},
+	"nginxions.waf.agent-settings.source-ban": {
+		"defaultMessage": "Source ban by the agent"
+	},
+	"nginxions.waf.agent-settings.source-ban.off": {
+		"defaultMessage": "Off: the sources are banned by CrowdSec (the CrowdSec page)."
+	},
+	"nginxions.waf.agent-settings.source-ban.on": {
+		"defaultMessage": "The agent bans the client itself when it refuses it many times in a row. The ban lives in the agent, not in CrowdSec: it survives a restart of the agent."
+	},
+	"nginxions.waf.agent-settings.source-ban.events": {
+		"defaultMessage": "How many refusals in a row"
+	},
+	"nginxions.waf.agent-settings.source-ban.minutes": {
+		"defaultMessage": "Within how many minutes"
+	},
+	"nginxions.waf.agent-settings.source-ban.duration": {
+		"defaultMessage": "For how many minutes"
+	},
+	"nginxions.waf.agent-settings.source-ban.minutes-unit": {
+		"defaultMessage": "Minutes"
 	},
 	"nginxions.waf.agent-settings.fail-open": {
 		"defaultMessage": "Fail-open"
