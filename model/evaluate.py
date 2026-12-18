@@ -32,7 +32,10 @@ from waapmodel import Model, load_waap_data, read_dump  # noqa: E402
 
 
 def usable(v):
-    return v is not None and (v["status"] == 403 or 200 <= v["status"] < 300)
+    """an answer of the stack: the block page (403), the page of the site (2xx) or its 404 for a path that is not
+    there. The last is the answer a fuzzer of paths meets, and the answer of the upstream of the training
+    (deploy/test/upstream): it is a decision of the agent, not a lost request (0 or 400 of nginx)."""
+    return v is not None and (v["status"] in (403, 404) or 200 <= v["status"] < 300)
 
 
 def metrics(samples, verdicts, ids):

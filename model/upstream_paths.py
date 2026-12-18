@@ -20,9 +20,11 @@ from replay import MAX_PATH, path_of  # noqa: E402
 
 
 def sent_path(url):
-    """the path of the request as the upstream sees it (after the client encodes the URL and the server decodes)"""
+    """the path of the request as the upstream sees it: the target model/replay.py sends, without the query, with
+    the percent-escapes decoded once (as main.go of the upstream reads r.RequestURI). urlsplit is not used: a path
+    of a real site may begin with // (//index.php), and urlsplit takes the first segment for a host"""
     quoted = path_of(url or "/")[:MAX_PATH]
-    path = urllib.parse.urlsplit(quoted).path or "/"
+    path = quoted.split("?", 1)[0]
     return urllib.parse.unquote(path)
 
 

@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 )
 
 func main() {
@@ -41,7 +43,17 @@ func main() {
 	}
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !pages[r.URL.Path] {
+		// the target as it came, not r.URL.Path: net/url takes the first segment of //index.php for a host. The
+		// list of the pages is written by model/upstream_paths.py from the target of the same request.
+		target := r.RequestURI
+		if i := strings.IndexByte(target, '?'); i >= 0 {
+			target = target[:i]
+		}
+		path, err := url.PathUnescape(target)
+		if err != nil {
+			path = target
+		}
+		if !pages[path] {
 			http.NotFound(w, r)
 			return
 		}

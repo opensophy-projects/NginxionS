@@ -245,9 +245,10 @@ class PayloadRegistryTest(unittest.TestCase):
         samples = [
             {"label": 0, "url": "/a/b?x=1"},
             {"label": 0, "url": "/x%20y"},
+            {"label": 0, "url": "//index.php?com=event"},
             {"label": 1, "url": "/attack"},
         ]
-        self.assertEqual(paths_of(samples), {"/", "/a/b", "/x y"})
+        self.assertEqual(paths_of(samples), {"/", "/a/b", "/x y", "//index.php"})
 
 
 class NumericFeatureTest(unittest.TestCase):
