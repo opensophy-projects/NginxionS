@@ -223,6 +223,32 @@ class PayloadRegistryTest(unittest.TestCase):
             self.assertEqual({s["session"] for s in samples}, {"payloads:repo/FuzzLists/dirs.txt"})
             self.assertEqual(len(samples), 2)
 
+    def test_the_path_lists_are_sent_as_url_paths(self):
+        """dirbuster and the toplist ask for paths of the site, not for values of one endpoint: the window of the
+        behavior sees the paths and the 404 of the upstream; the payload lists stay query values"""
+        from payload_registry import build
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "repo", "FuzzLists")
+            folder.mkdir(parents=True)
+            (folder / "dirbuster-quick.txt").write_text("/admin\n/login\n", "utf-8")
+            (folder / "sqli.txt").write_text("' OR 1=1\n", "utf-8")
+            samples = list(build(Path(d), None, "get"))
+            paths = {s["url"] for s in samples if s["session"].endswith("dirbuster-quick.txt")}
+            self.assertEqual(paths, {"/admin", "/login"})
+            self.assertTrue(all(s["method"] == "GET" for s in samples if s["session"].endswith("dirbuster-quick.txt")))
+            self.assertTrue(all(s["url"].startswith("/?p=") for s in samples if s["session"].endswith("sqli.txt")))
+
+    def test_the_pages_of_the_training_site_are_the_paths_of_the_legit_sessions(self):
+        """the upstream of the training answers 200 to the paths of the legitimate sessions (the sent path,
+        decoded by the server) and 404 to the rest"""
+        from upstream_paths import paths_of
+        samples = [
+            {"label": 0, "url": "/a/b?x=1"},
+            {"label": 0, "url": "/x%20y"},
+            {"label": 1, "url": "/attack"},
+        ]
+        self.assertEqual(paths_of(samples), {"/", "/a/b", "/x y"})
+
 
 class NumericFeatureTest(unittest.TestCase):
     """the numerical features of a value (the agent adds them, the model learns their weight)"""

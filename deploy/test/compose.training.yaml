@@ -5,11 +5,16 @@
 services:
   test-upstream:
     # Built by the CI job "images" from deploy/test/upstream: whoami on Alpine, with a healthcheck (the scratch image
-    # of traefik/whoami has no shell or wget).
+    # of traefik/whoami has no shell or wget). With UPSTREAM_SITE_PATHS it is the site of the training: 200 to the
+    # paths of the legitimate sessions (model/upstream_paths.py), 404 to every other path.
     image: ${NGINXIONS_REGISTRY}/nginxions-test-upstream:${NGINXIONS_VERSION}
     build:
       context: ./test/upstream
     container_name: nginxions-train-upstream
+    environment:
+      UPSTREAM_SITE_PATHS: /site-paths.txt
+    volumes:
+      - ${NGINXIONS_FEATURES_DIR:?the directory of the feature dump}/../upstream-paths.txt:/site-paths.txt:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
       interval: 5s

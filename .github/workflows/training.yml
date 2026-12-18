@@ -106,7 +106,7 @@ jobs:
           sudo swapon /swapfile.training || echo "no swap: the run goes on, the trainer may be killed"
           free -m
       - name: build nginxions-test-upstream
-        # the site behind the proxy host of the training: whoami on Alpine (scripts/train-model.sh)
+        # the site behind the proxy host of the training: whoami or the site of 404 (deploy/test/upstream, main.go)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: deploy/test/upstream

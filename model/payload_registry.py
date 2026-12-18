@@ -4,9 +4,10 @@ the noise of the lists of the scanners, and without the payloads that are known 
 
 The output is a JSONL file of the samples (label 1, an attack): every payload is sent in two forms, like the
 WAF Comparison Project — GET `?p=<payload>` and POST `p=<payload>` — or in the GET form only (`--forms get`,
-half the requests through the real agent of the training). The file is read by `model/datasets.py`
-(`--payloads`), which mixes it with the legitimate traffic of the WAF Comparison Project, the attacks of it and
-the false positives of mgm-web-attack-payloads.
+half the requests through the real agent of the training); the lists of paths (dirbuster, toplist, the discovery
+of paths) are sent as URL paths (`GET /<payload>`), as a scanner asks for them, and the rest stays a value of a
+parameter. The file is read by `model/datasets.py` (`--payloads`), which mixes it with the legitimate traffic of
+the WAF Comparison Project, the attacks of it and the false positives of mgm-web-attack-payloads.
 
 Sources (clone them, --depth 1, into the directory of `--root`):
   swisskyrepo/PayloadsAllTheThings     the payloads by the class of the attack
@@ -194,6 +195,22 @@ def two_forms(payload):
     ]
 
 
+def is_path_list(relative_path):
+    """the list of the paths of a scanner: dirbuster, the toplist of the paths, the discovery of paths. A real
+    scanner asks for the entry as the path of the request (`GET /admin`, `/admin/`, `/index.php`), and the server
+    answers 404 to what is not there; sent as a value of a parameter they were a fuzzer of one endpoint
+    (docs/MODEL.md). The lists of the payloads (SQLi, XSS, traversal) stay values: their signatures are in the
+    query or in the body."""
+    name = Path(relative_path).name.lower()
+    return name.startswith("dirbuster-") or name in {"toplist-sorted.txt", "vulnerability_discovery.txt"}
+
+
+def path_request(payload):
+    """the GET of the path of a list of paths: the entry as the URL path of the request"""
+    path = "/" + payload.lstrip("/")
+    return [("GET", path, {"User-Agent": UA}, "")]
+
+
 def one_form(payload):
     """the GET form only: the agent scans the same value in the query and in the body, so the model finds the
     same words in both, while every request of the set goes through the real agent one by one (the hosted
@@ -270,6 +287,8 @@ def build(root, mgm_root=None, forms="both"):
             lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         except (OSError, UnicodeDecodeError):
             continue
+        relative = path.relative_to(root / repo_name).as_posix()
+        as_path = is_path_list(relative)
         for raw in lines:
             if is_comment_or_noise(raw):
                 continue
@@ -288,8 +307,12 @@ def build(root, mgm_root=None, forms="both"):
             seen.add(digest)
             group = f"payload:{repo_name}:{cls}:{digest[:16]}"
             # the file of the list is the session: a fuzzer sends the whole list from one source
-            session = f"payloads:{repo_name}/{path.relative_to(root / repo_name).as_posix()}"
-            for method, url, headers, data in (two_forms(payload) if forms == "both" else one_form(payload)):
+            session = f"payloads:{repo_name}/{relative}"
+            if as_path:
+                sent = path_request(payload)
+            else:
+                sent = two_forms(payload) if forms == "both" else one_form(payload)
+            for method, url, headers, data in sent:
                 yield {
                     "label": 1,
                     "source": f"payloads:{repo_name}",

@@ -97,6 +97,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
+step "the pages of the test site: the paths of the legitimate sessions of the set (every other path is 404)"
+"$PYTHON" model/upstream_paths.py --samples "$samples" --out "$work/upstream-paths.txt"
+
 step "the stack (without CrowdSec: it would ban the runner for the attacks of the set)"
 # NginxionS: test volume mount before starting containers
 touch "$NGINXIONS_FEATURES_DIR/test-mount-$$.txt" || fail "feature dump directory is not writable: $NGINXIONS_FEATURES_DIR"
