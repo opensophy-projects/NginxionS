@@ -55,7 +55,16 @@ test("opt-in registers once, keeps secrets private, preserves local decisions an
 		urls.push(url);
 		assert.equal(options.redirect, "error");
 		if (offline) throw new Error("sensitive");
-		if (url.endsWith("/watchers")) return new Response(null, { status: 201 });
+		if (url.endsWith("/watchers")) {
+			// CAPI rejects a hex-only password at registration (#333).
+			const { password } = JSON.parse(options.body);
+			const valid =
+				/^[A-Za-z0-9]{64}$/.test(password) &&
+				/[A-Z]/.test(password) &&
+				/[a-z]/.test(password) &&
+				/[0-9]/.test(password);
+			return new Response(null, { status: valid ? 201 : 400 });
+		}
 		if (url.endsWith("/login")) {
 			assert.deepEqual(JSON.parse(options.body).scenarios, ["crowdsecurity/test"]);
 			return Response.json({ token: "testtoken" });
@@ -110,4 +119,33 @@ test("opt-in registers once, keeps secrets private, preserves local decisions an
 	await sync();
 	assert.deepEqual(rows, [local]);
 	assert.equal(urls.length, 6);
+});
+
+test("an enabled list retries a failed CAPI registration after upgrade without another opt-in", async () => {
+	const { communitySync } = await import("./community.js");
+	let state = {
+		enabled: true,
+		slot: 0,
+		error: "CAPI registration (HTTP 400)",
+		attempted_on: new Date(Date.now() - 16 * 60000).toISOString(),
+	};
+	const requests = [];
+	const sync = communitySync({
+		load: async () => structuredClone(state),
+		save: async (s) => {
+			state = structuredClone(s);
+		},
+		allowlist: async () => [],
+		scenarios: async () => ["crowdsecurity/test"],
+		lapi: { decisions: async () => [], deleteDecisions: async () => {} },
+		call: async (endpoint) => {
+			requests.push(endpoint);
+			return endpoint === "watchers/login" ? { token: "testtoken" } : {};
+		},
+	});
+	const status = await sync();
+	assert.deepEqual(requests, ["watchers", "watchers/login", "decisions/stream?additional_pull=false&startup=true"]);
+	assert.equal(status.error, "");
+	assert.ok(status.synced_on);
+	assert.match(state.credentials, /^enc:v1:/);
 });

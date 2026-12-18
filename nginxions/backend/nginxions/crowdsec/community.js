@@ -1,6 +1,6 @@
 // CrowdSec v1.8.3, pkg/apiclient: read the community decision stream independently
 // of the local daemon. No Console enrollment, signal upload or additional lists.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import pjson from "../../package.json" with { type: "json" };
 import { decrypt, encrypt } from "../secrets.js";
 import { secondsOf } from "./cluster-bans.js";
@@ -18,6 +18,17 @@ export const communityStatus = ({ enabled, synced_on, error, attempted_on }) => 
 	error,
 	attempted_on,
 });
+
+// Match cscli's 64-character alphanumeric passwords. Retry locally until all
+// character classes are present instead of risking a registration error (#333).
+const registrationPassword = () => {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+	let password;
+	do {
+		password = Array.from({ length: 64 }, () => alphabet[randomInt(alphabet.length)]).join("");
+	} while (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password));
+	return password;
+};
 
 const request = async (endpoint, body, token) => {
 	const response = await fetch(`https://api.crowdsec.net/v3/${endpoint}`, {
@@ -120,7 +131,7 @@ export function communitySync({ load, save, lapi, scenarios, allowlist, call = r
 				if (!state.credentials) {
 					const credentials = {
 						machine_id: randomBytes(24).toString("hex"),
-						password: randomBytes(32).toString("hex"),
+						password: registrationPassword(),
 					};
 					await call("watchers", credentials);
 					state.credentials = encrypt(JSON.stringify(credentials));
