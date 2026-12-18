@@ -996,17 +996,31 @@
 		},
 		{
 			"tool": "published",
-			"id": ["CVE-2026-38754", "CVE-2026-143941", "CVE-2026-143942", "CVE-2026-143943", "CVE-2026-143948", "CVE-2026-119586"],
+			"id": ["CVE-2026-38754", "CVE-2026-143941", "CVE-2026-143942", "CVE-2026-143943", "CVE-2026-143948", "CVE-2026-119586", "CVE-2026-124747"],
 			"where": ":1.0.0",
 			"reason": "the tag 1.0.0 of Docker Hub is an immutable image of an old base (busybox 1.37.0-r32, nodejs 24.22.3-r0, sqlite-libs 3.54.1 of Alpine 3.24): it cannot be rebuilt with the fixed packages without changing what the tag holds. The current release 1.0.2 has none of these findings; the notes of 1.0.2 say how to upgrade. The report lists the findings under the accepted risks, so the old tag stays visible until it is retired",
 			"until": "2027-02-01"
 		},
 		{
 			"tool": "published",
-			"id": ["CVE-2026-38754", "CVE-2026-119586"],
+			"id": ["CVE-2026-38754", "CVE-2026-119586", "CVE-2026-124747"],
 			"where": ":1.0.1",
 			"reason": "the tag 1.0.1 of Docker Hub is an immutable image too (busybox 1.37.0-r32 of Alpine 3.24, sqlite-libs 3.54.1 of Alpine 3.25): the fixed packages are only in a rebuild, and a rebuild would change what the tag holds. The current release 1.0.2 has none of these findings; the report lists them under the accepted risks until the tag is retired",
 			"until": "2027-02-01"
+		},
+		{
+			"tool": "published",
+			"id": ["CVE-2026-124747"],
+			"where": ":1.0.2",
+			"reason": "busybox of the current release (1.37.0-r34 of Alpine 3.24 for nginxions, 1.38.0-r10 of Alpine 3.25 for nginxions-openappsec) has a heap overflow that Alpine fixed in 1.37.0-r35 and 1.38.0-r12, published after the release was built. A tag cannot be rebuilt without changing what it holds: the fix comes with the next patch release, built from the fixed base (apk upgrade takes the revision of every rebuild). Accepted until then, and visible in the report among the accepted risks; this entry expires first so the patch release is not forgotten",
+			"until": "2027-01-15"
+		},
+		{
+			"tool": "published",
+			"id": ["CVE-2026-124747"],
+			"where": ":latest",
+			"reason": "latest names the image of the release 1.0.2: it carries the same busybox (1.37.0-r34 of Alpine 3.24, 1.38.0-r10 of Alpine 3.25) with a heap overflow fixed in 1.37.0-r35 and 1.38.0-r12. The tag moves only when a release is published: the next patch release built from the fixed base replaces it. Accepted until then, and visible in the report among the accepted risks",
+			"until": "2027-01-15"
 		}
 	]
 }

@@ -165,8 +165,9 @@ jobs:
             mv out/codeql-c-cpp.sarif out/incomplete-cpp-extraction.json
             exit 1
           fi
-      # accepted risks stay in out/ (the report), not in code scanning
-      - name: leave out accepted risks
+      # accepted risks leave out of code scanning too; the quality queries of the extended run stay in out/ (the
+      # report): they describe style and size, and as alerts they would bury the security ones (sarif-security-only.mjs)
+      - name: leave out accepted risks and the quality queries
         if: steps.need.outputs.run == 'true'
         env:
           LANGUAGE: ${{ matrix.language }}
@@ -177,7 +178,9 @@ jobs:
             go) tool=codeql-go ;;
             *) tool=codeql-js ;;
           esac
-          mkdir -p upload && node scripts/sarif-accepted.mjs "$tool" "out/codeql-$LANGUAGE.sarif" "upload/codeql.sarif"
+          mkdir -p upload
+          node scripts/sarif-security-only.mjs "out/codeql-$LANGUAGE.sarif" upload/codeql-security.sarif
+          node scripts/sarif-accepted.mjs "$tool" upload/codeql-security.sarif upload/codeql.sarif
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: steps.need.outputs.run == 'true'
         with:
