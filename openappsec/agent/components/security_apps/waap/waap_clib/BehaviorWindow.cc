@@ -197,6 +197,35 @@ bool lockSlot(SharedSlot &slot)
     return rc == 0;
 }
 
+// NginxionS: the slots are found by open addressing. The sources of the set are many and a collision of the hash
+// must not reset the window of another client: the next free slots are tried (the first four slots of a client are
+// enough for the training set, ten for a busy site). The caller keeps the lock of the slot that is returned.
+const size_t kProbes = 10;
+
+bool findSlot(SharedSlot *slots, size_t count, uint64_t key, uint64_t now, uint64_t windowSeconds, bool create,
+    SharedSlot *&out)
+{
+    for (size_t probe = 0; probe < kProbes; probe++) {
+        SharedSlot &slot = slots[(key + probe) % count];
+        if (!lockSlot(slot)) continue;
+        if (slot.key == key) {
+            out = &slot;
+            return true;
+        }
+        if (create && (slot.key == 0 || slot.lastSeen + windowSeconds < now)) {
+            slot.key = key;
+            slot.head = 0;
+            slot.count = 0;
+            slot.indicators = 0;
+            slot.lastSeen = 0;
+            out = &slot;
+            return true;
+        }
+        pthread_mutex_unlock(&slot.lock);
+    }
+    return false;
+}
+
 void forgetOlder(SharedSlot &slot, uint64_t now, uint64_t windowSeconds)
 {
     while (slot.count > 0) {
@@ -333,12 +362,11 @@ vector<string>
 Window::indicatorsOf(const string &clientKey)
 {
     if (m_state == nullptr || m_state->slots == nullptr) return {};
-    SharedSlot &slot = m_state->slots[hash64(clientKey) % m_maxClients];
+    SharedSlot *slot = nullptr;
     const uint64_t key = hash64(clientKey);
-    if (!lockSlot(slot)) return {};
-    uint32_t mask = 0;
-    if (slot.key == key) mask = slot.indicators;
-    pthread_mutex_unlock(&slot.lock);
+    if (!findSlot(m_state->slots, m_maxClients, key, 0, m_windowSeconds, false, slot)) return {};
+    const uint32_t mask = slot->indicators;
+    pthread_mutex_unlock(&slot->lock);
     return namesOf(mask);
 }
 
@@ -349,16 +377,11 @@ Window::record(const string &clientKey, const Request &request)
     if (m_state == nullptr || m_state->slots == nullptr) return result;
 
     const uint64_t key = hash64(clientKey);
-    SharedSlot &slot = m_state->slots[key % m_maxClients];
-    if (!lockSlot(slot)) return result;
-
-    if (slot.key != key) {
-        slot.key = key;
-        slot.head = 0;
-        slot.count = 0;
-        slot.indicators = 0;
+    SharedSlot *slot = nullptr;
+    if (!findSlot(m_state->slots, m_maxClients, key, request.timestamp, m_windowSeconds, true, slot)) {
+        return result;
     }
-    forgetOlder(slot, request.timestamp, m_windowSeconds);
+    forgetOlder(*slot, request.timestamp, m_windowSeconds);
 
     SharedRecord record = {};
     record.path = hash64(request.path);
@@ -366,12 +389,12 @@ Window::record(const string &clientKey, const Request &request)
     record.timestamp = request.timestamp;
     record.status = (int16_t)request.responseStatus;
     record.flags = (request.staticResource ? 1 : 0) | (request.target.empty() ? 0 : 2);
-    append(slot, record);
+    append(*slot, record);
 
-    slot.lastSeen = request.timestamp;
-    slot.indicators = maskOf(slot);
-    const uint32_t mask = slot.indicators;
-    pthread_mutex_unlock(&slot.lock);
+    slot->lastSeen = request.timestamp;
+    slot->indicators = maskOf(*slot);
+    const uint32_t mask = slot->indicators;
+    pthread_mutex_unlock(&slot->lock);
 
     result.names = namesOf(mask);
     return result;
