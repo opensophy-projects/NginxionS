@@ -1,5 +1,6 @@
 #include "BehaviorWindow.h"
 #include "cptest.h"
+#include <ctime>
 
 using namespace std;
 using namespace testing;
@@ -78,16 +79,29 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold
 {
     Waap::Behavior::Window window(60, 128);
     Waap::Behavior::Indicators ind;
-    for (uint64_t i = 0; i < 3; i++) {
+    // a list of a fuzzer arrives in a burst: ten requests in a second
+    for (uint64_t i = 0; i < 10; i++) {
         ind = window.record("client-11",
-            reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+            reqTarget(1000, "/", "/?p=" + to_string(i), 200));
     }
-    // the scanner of one endpoint: 3 requests, one path, a new value of it every time, no file of the site; the
+    // the scanner of one endpoint: one path, a new value of it every time, no file of the site, in a burst; the
     // values of its path are weighed from the third value, with the scanner word
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_values_")));
     // its condition already says that it loads no file: the weak word of the absence of files is not doubled
     EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_nostatic"))));
+}
+
+TEST(BehaviorWindow, a_slow_client_of_one_endpoint_is_not_a_scanner)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    // an API client or the learning of the cluster asks new values of one path over minutes: no burst
+    for (uint64_t i = 0; i < 40; i++) {
+        ind = window.record("client-slow",
+            reqTarget(1000 + i, "/search", "/search?q=" + to_string(i), 200));
+    }
+    EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_one_endpoint"))));
 }
 
 TEST(BehaviorWindow, the_window_is_shared_by_the_workers)
@@ -97,8 +111,9 @@ TEST(BehaviorWindow, the_window_is_shared_by_the_workers)
     // the first without having met it.
     Waap::Behavior::Window first(60, 128, true);
     Waap::Behavior::Window second(60, 128, true);
-    for (uint64_t i = 0; i < 3; i++) {
-        first.record("client-shared", reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+    const uint64_t now = (uint64_t)time(nullptr);
+    for (uint64_t i = 0; i < 10; i++) {
+        first.record("client-shared", reqTarget(now, "/", "/?p=" + to_string(i), 200));
     }
     const vector<string> fromOther = second.indicatorsOf("client-shared");
     EXPECT_THAT(fromOther, Contains(HasSubstr("bhw_one_endpoint")));
@@ -140,10 +155,10 @@ TEST(BehaviorWindow, a_scanner_is_not_diluted_by_its_requests_without_a_query)
     Waap::Behavior::Window window(60, 128);
     Waap::Behavior::Indicators ind;
     for (uint64_t i = 0; i < 40; i++) {
-        ind = window.record("client-14", reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+        ind = window.record("client-14", reqTarget(1000, "/", "/?p=" + to_string(i), 200));
         if (i > 0) {
             // the session of attacks has requests without a query too: they must not hide the values
-            ind = window.record("client-14", req(1000 + i, "/", 200));
+            ind = window.record("client-14", req(1000, "/", 200));
         }
     }
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
@@ -199,8 +214,9 @@ TEST(BehaviorWindow, the_values_of_one_path_are_weighed_not_the_values_of_all)
 TEST(BehaviorWindow, the_indicators_are_read_without_changing_the_window)
 {
     Waap::Behavior::Window window(60, 128);
+    const uint64_t now = (uint64_t)time(nullptr);
     for (uint64_t i = 0; i < 60; i++) {
-        window.record("client-6", req(1000 + i, "/admin/" + to_string(i), 404));
+        window.record("client-6", req(now, "/admin/" + to_string(i), 404));
     }
     const vector<string> before = window.indicatorsOf("client-6");
     EXPECT_THAT(before, Contains(HasSubstr("bhw_paths_")));

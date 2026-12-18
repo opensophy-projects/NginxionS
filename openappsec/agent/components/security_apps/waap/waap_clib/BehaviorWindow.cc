@@ -38,11 +38,20 @@ const size_t valuesOfPathMin = 30;
 // first requests and the condition of the scanner requires no file of the site at all.
 const size_t oneEndpointValuesMin = 3;
 const size_t oneEndpointPathsMax = 2;
+// NginxionS: the one endpoint of a fuzzer is hit in a burst: the replay sends a list of hundreds of values in a
+// second, a scanner does tens per second. A client of an API (the polling of /search?q=..., the learning of the
+// cluster, a load test) asks the values of one path over minutes, a few per second: the same three words of the
+// window made it a scanner and blocked every request after the third. The scanner is named only when ten requests
+// came within two seconds as well.
+const uint64_t oneEndpointBurstSeconds = 2;
+const size_t oneEndpointBurstMin = 10;
 
-// the answer of the server is an error: the client asks for what is not there (or what it may not have)
+// the answer of the server is an error: the client asks for what is not there. A 403 is not counted: the block
+// page of the agent itself and the ban of CrowdSec answer 403, and counting them turned a blocked scanner into a
+// source that stays in the window forever (the block of every next request fed the errors of the next window).
 bool isErrorAnswer(int status)
 {
-    return status == 404 || status == 400 || status == 403;
+    return status == 404 || status == 400;
 }
 
 size_t bucketOf(const size_t *buckets, size_t count, size_t value)
@@ -272,13 +281,24 @@ uint32_t maskOf(SharedSlot &slot)
     }
     const size_t distinct = paths.size();
 
+    uint64_t newest = 0;
+    for (size_t i = 0; i < slot.count; i++) {
+        newest = std::max(newest, slot.records[(slot.head + i) % kRecords].timestamp);
+    }
+    size_t recent = 0;
+    for (size_t i = 0; i < slot.count; i++) {
+        if (slot.records[(slot.head + i) % kRecords].timestamp + oneEndpointBurstSeconds >= newest) {
+            recent++;
+        }
+    }
+
     uint32_t mask = 0;
     if (distinct >= pathBuckets[0]) {
         mask |= 1u << bucketOf(pathBuckets, sizeof(pathBuckets) / sizeof(pathBuckets[0]), distinct);
     }
 
     const bool oneEndpoint = statics == 0 && distinct <= oneEndpointPathsMax &&
-        maxValues >= oneEndpointValuesMin && maxValues * 2 >= withTarget;
+        maxValues >= oneEndpointValuesMin && maxValues * 2 >= withTarget && recent >= oneEndpointBurstMin;
     if (statics == 0 && maxValues >= (oneEndpoint ? oneEndpointValuesMin : valuesOfPathMin)) {
         mask |= IND_VALUES;
     }
@@ -365,7 +385,11 @@ Window::indicatorsOf(const string &clientKey)
     SharedSlot *slot = nullptr;
     const uint64_t key = hash64(clientKey);
     if (!findSlot(m_state->slots, m_maxClients, key, 0, m_windowSeconds, false, slot)) return {};
-    const uint32_t mask = slot->indicators;
+    // NginxionS: the window of a client that was blocked lives while its last answer is in the window. A blocked
+    // request is not recorded (the block page answers before the server), so without this check the source that
+    // got one block stayed blocked forever: the last one-minute window never expired.
+    const uint64_t now = (uint64_t)time(nullptr);
+    const uint32_t mask = slot->lastSeen + m_windowSeconds >= now ? slot->indicators : 0;
     pthread_mutex_unlock(&slot->lock);
     return namesOf(mask);
 }
