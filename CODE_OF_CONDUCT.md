@@ -274,7 +274,7 @@ flowchart LR
   тест — `numeric_features_ut/`); признак, которого модель не знает, для признаков, добавленных агент
   (`ModelFeatures.cc`), нейтрален (0), а не взвешен коэффициентом неизвестного слова — иначе модель образа,
   обученная до них, блокировала бы легитимный трафик (тест `model_features_ut/`); модель
-  `components/security_apps/waap/resources/waap.data` — продвинутая модель («V3.0»,
+  `components/security_apps/waap/resources/waap.data` — продвинутая модель (текущая V3.0,
   лицензия внутри файла) с заголовками браузеров (`Sec-Fetch-*`, `Priority`…) среди чистых заголовков сигнатур;
   конвертер сигнатур Snort на JavaScript (`nodes/http_transaction_handler/package/snort_to_ips_local.mjs`: в образе
   нет Python; питоновский оригинал upstream лежит рядом как эталон для теста `snort_to_ips_local.test.mjs` с
@@ -386,9 +386,8 @@ flowchart LR
 ### `training/` — данные обучения модели и готовые модели (`training/README.md`)
 
 - `training/README.md` — что в папке: модели по поколениям и как собирается реестр нагрузок
-- `generations/gen-1/` — модель 1-го поколения (добавляется вручную)
-- `generations/gen-2/` — модель 2-го поколения: та, что в образе агента (`waap.data` и `model-card.json`)
-- `generations/gen-3/` — модель 3-го поколения: обучается в CI, кладётся сюда после проверки
+- `generations/gen-2/` — модель 2-го поколения (V2.0): предыдущая модель образа агента (`waap.data` и `model-card.json`)
+- `generations/gen-3/` — модель 3-го поколения (V3.0): текущая модель образа агента, обучена в CI и кладётся сюда после проверки
 
 ### `docs/` — документация
 

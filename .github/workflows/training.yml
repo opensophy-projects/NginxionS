@@ -23,7 +23,7 @@ on:
         default: "0.2"
       fp_cost:
         description: >-
-          The cost of one false block in the training, in attacks (6.0: the release of V4.0 and the default; a
+          The cost of one false block in the training, in attacks (6.0: the default; a
           larger value blocks fewer legitimate requests and misses more attacks)
         default: "6.0"
 
