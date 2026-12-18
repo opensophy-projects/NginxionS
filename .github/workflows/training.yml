@@ -23,7 +23,7 @@ on:
         default: "0.2"
       fp_cost:
         description: >-
-          The cost of one false block in the training, in attacks (6.0: the release of V4.0 and the default; a
+          The cost of one false block in the training, in attacks (6.0: the default; a
           larger value blocks fewer legitimate requests and misses more attacks)
         default: "6.0"
 
@@ -76,10 +76,10 @@ jobs:
           for f in legitimate malicious; do
             curl -sSfL --retry 5 --retry-all-errors -o "data/$f.zip" "$WCP_DATA/$f.zip"
           done
-          # the sources of the payloads: five public repositories (the registry of the payloads)
+          # the sources of the payloads: four public repositories (the registry of the payloads); the HID
+          # scripts of the Rubber Ducky are not HTTP requests and stay out of the set
           for repo in swisskyrepo/PayloadsAllTheThings swisskyrepo/InternalAllTheThings \
-                      1N3/IntruderPayloads hak5/usbrubberducky-payloads \
-                      openappsec/mgm-web-attack-payloads; do
+                      1N3/IntruderPayloads openappsec/mgm-web-attack-payloads; do
             name="${repo##*/}"
             git clone --quiet --depth 1 "https://github.com/$repo.git" "data/$name"
           done

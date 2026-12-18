@@ -13,8 +13,10 @@ Sources (clone them, --depth 1, into the directory of `--root`):
   swisskyrepo/PayloadsAllTheThings     the payloads by the class of the attack
   swisskyrepo/InternalAllTheThings     the documents of the red team (the payloads of the code blocks)
   1N3/IntruderPayloads                 the payloads of Burp Suite and the fuzz lists
-  hak5/usbrubberducky-payloads         the HID scripts (the commands of the duck)
   openappsec/mgm-web-attack-payloads   the payloads of the nuclei templates and their false positives
+
+The scripts of HID devices (hak5/usbrubberducky-payloads) are not HTTP requests: as values of a query they are
+ordinary text and are not part of the set.
 
 What is dropped:
   - the comments and the metadata of the lists (the markers of Burp Suite, the lines of a readme);
@@ -79,6 +81,10 @@ SKIP_DIRS = {"images", "screenshots", "assets", "wordlists", "passwords", "shell
              "exploits", "exploitdb", "cves", "cve", "downloads", "samples", "examples",
              "wp-content", "wp-plugins", "joomla", "drupal", "magnet", "torrent", "irc", "ftp",
              "protocols", "api-docs", ".git", ".github"}
+# the scripts of a USB Rubber Ducky are typed into a keyboard, not sent over HTTP: as a query value they are
+# ordinary text ("REM Title:", "STRING powershell"), and a model that blocks them blocks ordinary text. The
+# agent of a web application firewall is not the scanner of USB devices; the repository stays out of the set.
+NON_HTTP_REPOS = {"usbrubberducky-payloads"}
 
 # the class of the attack of a file: the hint of its name, the hint of the path of the source
 CLASS_HINTS = [
@@ -262,7 +268,7 @@ def is_text_file(path):
 def iter_text_files(root):
     """the files of the sources with their payloads: (the repository, the path, the class of the attack)"""
     for repo_dir in sorted(p for p in root.iterdir() if p.is_dir()):
-        if repo_dir.name.lower() in SKIP_DIRS:
+        if repo_dir.name.lower() in SKIP_DIRS or repo_dir.name.lower() in NON_HTTP_REPOS:
             continue
         for path in sorted(repo_dir.rglob("*.txt")):
             if path.name.lower() in SKIP_NAMES:

@@ -90,6 +90,20 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold
     EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_nostatic"))));
 }
 
+TEST(BehaviorWindow, the_window_is_shared_by_the_workers)
+{
+    // NginxionS: the block page closes the connection, so the next request of a client can land on another worker.
+    // The two windows here are two workers of nginx (the same region in /dev/shm): the second sees the client of
+    // the first without having met it.
+    Waap::Behavior::Window first(60, 128, true);
+    Waap::Behavior::Window second(60, 128, true);
+    for (uint64_t i = 0; i < 3; i++) {
+        first.record("client-shared", reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
+    }
+    const vector<string> fromOther = second.indicatorsOf("client-shared");
+    EXPECT_THAT(fromOther, Contains(HasSubstr("bhw_one_endpoint")));
+}
+
 TEST(BehaviorWindow, a_browser_with_an_autocomplete_endpoint_is_not_a_scanner)
 {
     Waap::Behavior::Window window(60, 128);
