@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "cptest.h"
+#include "k8s_policy_utils.h"
 #include "access_control_practice.h"
 #include "appsec_practice_section.h"
 #include "exceptions_section.h"
@@ -310,4 +311,20 @@ TEST(LocalPolicySections, exceptionOverrideNestsMoreThanTwoOperands)
     EXPECT_THAT(json, HasSubstr("\"/c\""));
     // equals stays one basic match of its value
     EXPECT_THAT(overrideOf("[{\"key\": \"url\", \"value\": \"/a\"}]"), HasSubstr("\"value\": \"/a\""));
+}
+
+// NginxionS #334: distinguish an unavailable source from an intentional deletion.
+TEST(K8sPolicySnapshotTest, EmptyReadAfterFailureDoesNotReplacePolicy)
+{
+    K8sPolicyUtils::PolicySnapshot snapshot;
+    EXPECT_TRUE(snapshot.canApply());
+    snapshot.read_failed = true;
+    EXPECT_FALSE(snapshot.canApply());
+
+    // An installation using just one of the two sources can still load its policies.
+    snapshot.v1beta2.try_emplace("activated");
+    EXPECT_TRUE(snapshot.canApply());
+    snapshot.v1beta2.clear();
+    snapshot.v1beta1.try_emplace("ingress");
+    EXPECT_TRUE(snapshot.canApply());
 }

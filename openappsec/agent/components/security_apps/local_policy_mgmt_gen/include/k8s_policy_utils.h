@@ -36,8 +36,17 @@ class K8sPolicyUtils
 public:
     void init();
 
-    std::tuple<std::map<std::string, AppsecLinuxPolicy>, std::map<std::string, V1beta2AppsecLinuxPolicy>>
-    createAppsecPolicies();
+    // NginxionS #334: only a successful empty read means the last policy was removed.
+    struct PolicySnapshot
+    {
+        std::map<std::string, AppsecLinuxPolicy> v1beta1;
+        std::map<std::string, V1beta2AppsecLinuxPolicy> v1beta2;
+        bool read_failed = false;
+
+        bool canApply() const { return !read_failed || !v1beta1.empty() || !v1beta2.empty(); }
+    };
+
+    PolicySnapshot createAppsecPolicies();
     void getClusterId() const;
 
 private:

@@ -76,15 +76,21 @@ public:
         k8s_policy_utils.init();
 
         auto appsec_policies = k8s_policy_utils.createAppsecPolicies();
-        if (!std::get<0>(appsec_policies).empty()) {
+        // NginxionS #334: return before writing local_appsec.policy. The orchestrator
+        // keeps the previous version and retries the same update on the next check.
+        if (!appsec_policies.canApply()) {
+            dbgWarning(D_LOCAL_POLICY) << "Incomplete Kubernetes read yielded no policies, skipping update";
+            return "";
+        }
+        if (!appsec_policies.v1beta1.empty()) {
             return policy_maker_utils.proccesMultipleAppsecPolicies<AppsecLinuxPolicy, ParsedRule>(
-                std::get<0>(appsec_policies),
+                appsec_policies.v1beta1,
                 policy_version,
                 default_local_appsec_policy_path
             );
         }
         return policy_maker_utils.proccesMultipleAppsecPolicies<V1beta2AppsecLinuxPolicy, NewParsedRule>(
-            std::get<1>(appsec_policies),
+            appsec_policies.v1beta2,
             policy_version,
             default_local_appsec_policy_path
         );

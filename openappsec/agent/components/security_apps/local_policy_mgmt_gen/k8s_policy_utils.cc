@@ -621,16 +621,15 @@ K8sPolicyUtils::createPolicyFromActivation(
     }
 }
 
-std::tuple<map<string, AppsecLinuxPolicy>, map<string, V1beta2AppsecLinuxPolicy>>
+K8sPolicyUtils::PolicySnapshot
 K8sPolicyUtils::createAppsecPolicies()
 {
     dbgFlow(D_LOCAL_POLICY) << "Getting all policy object from Ingresses and PolicyActivation";
-    map<string, AppsecLinuxPolicy> v1bet1_policies;
-    map<string, V1beta2AppsecLinuxPolicy> v1bet2_policies;
+    PolicySnapshot snapshot;
     auto maybe_ingress = getObjectFromCluster<IngressData>("/apis/networking.k8s.io/v1/ingresses");
 
     if (!maybe_ingress.ok()) {
-        // TBD: Error handling : INXT-31444
+        snapshot.read_failed = true;
         dbgWarning(D_LOCAL_POLICY)
             << "Failed to retrieve K8S Ingress configurations. Error: "
             << maybe_ingress.getErr();
@@ -659,6 +658,7 @@ K8sPolicyUtils::createAppsecPolicies()
                 << std::get<0>(maybe_appsec_policy).getErr()
                 << ". v1beta2 Error: "
                 << std::get<1>(maybe_appsec_policy).getErr();
+            snapshot.read_failed = true;
             continue;
         }
 
@@ -666,14 +666,14 @@ K8sPolicyUtils::createAppsecPolicies()
             auto appsec_policy=std::get<1>(maybe_appsec_policy).unpack();
             createPolicyFromIngress<V1beta2AppsecLinuxPolicy, NewParsedRule>(
                 appsec_policy,
-                v1bet2_policies,
+                snapshot.v1beta2,
                 annotations_values,
                 item);
         } else {
             auto appsec_policy=std::get<0>(maybe_appsec_policy).unpack();
             createPolicyFromIngress<AppsecLinuxPolicy, ParsedRule>(
                 appsec_policy,
-                v1bet1_policies,
+                snapshot.v1beta1,
                 annotations_values,
                 item);
         }
@@ -690,7 +690,8 @@ K8sPolicyUtils::createAppsecPolicies()
         dbgWarning(D_LOCAL_POLICY)
             << "Failed to retrieve K8S PolicyActivation configurations. Error: "
             << maybe_policy_activation.getErr();
-        return make_tuple(v1bet1_policies, v1bet2_policies);
+        snapshot.read_failed = true;
+        return snapshot;
     }
 
     PolicyActivationData policy_activation = maybe_policy_activation.unpack();
@@ -702,16 +703,17 @@ K8sPolicyUtils::createAppsecPolicies()
                 dbgWarning(D_LOCAL_POLICY)
                     << "Failed to create appsec policy. v1beta2 Error: "
                     << std::get<1>(maybe_appsec_policy).getErr();
+                snapshot.read_failed = true;
                 continue;
             } else {
                 auto appsec_policy=std::get<1>(maybe_appsec_policy).unpack();
                 createPolicyFromActivation<V1beta2AppsecLinuxPolicy, NewParsedRule>(
                     appsec_policy,
-                    v1bet2_policies,
+                    snapshot.v1beta2,
                     policy);
             }
         }
     }
 
-    return make_tuple(v1bet1_policies, v1bet2_policies);
+    return snapshot;
 }
