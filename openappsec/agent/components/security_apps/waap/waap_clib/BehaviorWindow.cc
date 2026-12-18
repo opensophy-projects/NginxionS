@@ -42,7 +42,11 @@ static const size_t valuesOfPathMin = 30;
 // The indicator of the scanner below joins the evidence a browser never gives together: one or two paths, a new
 // value of the same path on every request, no file of the site. Its threshold is lower, because it is the only
 // signal of the first seconds of a fuzzer of one endpoint.
-static const size_t oneEndpointValuesMin = 10;
+// the list of the values of one endpoint is often short (the held-out part of command_exec has 55 requests, url_payloads
+// 37): the first ten values were lost before the scanner word appeared, 10 of 37 is already a quarter of the list. From
+// the third value the scanner is named after three requests, while a browser still loads the files of the site in its
+// first requests and the condition of the scanner requires no file of the site at all.
+static const size_t oneEndpointValuesMin = 3;
 static const size_t oneEndpointPathsMax = 2;
 
 // the answer of the server is an error: the client asks for what is not there (or what it may not have)

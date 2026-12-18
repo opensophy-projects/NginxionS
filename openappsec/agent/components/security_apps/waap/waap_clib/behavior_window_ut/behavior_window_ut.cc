@@ -78,12 +78,12 @@ TEST(BehaviorWindow, a_fuzzer_of_one_endpoint_is_seen_before_the_value_threshold
 {
     Waap::Behavior::Window window(60, 128);
     Waap::Behavior::Indicators ind;
-    for (uint64_t i = 0; i < 20; i++) {
+    for (uint64_t i = 0; i < 3; i++) {
         ind = window.record("client-11",
             reqTarget(1000 + i, "/", "/?p=" + to_string(i), 200));
     }
-    // the scanner of one endpoint: 20 requests, one path, a new value of it every time, no file of the site; the
-    // values of its path are weighed from the tenth request, with the scanner word
+    // the scanner of one endpoint: 3 requests, one path, a new value of it every time, no file of the site; the
+    // values of its path are weighed from the third value, with the scanner word
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_values_")));
     // its condition already says that it loads no file: the weak word of the absence of files is not doubled
