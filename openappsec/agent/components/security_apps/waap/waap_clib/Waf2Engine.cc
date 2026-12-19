@@ -104,6 +104,11 @@ void Waf2Transaction::start_response(int response_status, int http_version)
         record.timestamp = (uint64_t)time(nullptr);
         record.path = m_uriPath;
         record.target = m_uriQuery.empty() ? std::string() : m_uriPath + "?" + m_uriQuery;
+        if (!m_uriQuery.empty()) {
+            // the name of the first parameter of the query ("p" of "/?p=..."), not its value
+            const size_t keyEnd = m_uriQuery.find_first_of("&=");
+            record.queryKey = m_uriQuery.substr(0, keyEnd == std::string::npos ? m_uriQuery.size() : keyEnd);
+        }
         record.responseStatus = m_responseStatus;
         record.staticResource = Waap::Behavior::Window::isStaticPath(m_uriPath) && isBrowserAssetLoad(this);
         window.record(m_source_identifier, record);
@@ -1678,6 +1683,13 @@ Waf2Transaction::decideFinal(
             mode
         );
         shouldBlock = isSuspicious();
+    }
+
+    // NginxionS: the block page answers before the server, so the request of a blocked client is not recorded
+    // in the window. Its records and indicators stay as they are, but the window of a client that keeps asking
+    // lives on: without it a fuzzer of paths stayed blocked for a minute and then warmed up again.
+    if (shouldBlock) {
+        Waap::Behavior::Window::instance().touch(m_source_identifier);
     }
 
     // NginxionS: the ban of the source by the agent itself (waap_clib/SourceBan.h): a client that keeps

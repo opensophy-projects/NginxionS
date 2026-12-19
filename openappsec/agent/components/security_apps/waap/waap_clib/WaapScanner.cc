@@ -167,6 +167,65 @@ behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res
     return true;
 }
 
+// NginxionS: a value of a fuzzing list that is not one token: a command, a CRLF, a path with spaces. It holds
+// punctuation that a natural-language query or a comma-separated list of the site does not. The percent-encoding
+// of the query is decoded first (the value of the path is the raw URI).
+bool
+isFuzzingValue(const std::string &value)
+{
+    std::string decoded;
+    decoded.reserve(value.size());
+    for (size_t i = 0; i < value.size(); i++) {
+        if (value[i] == '%' && i + 2 < value.size()) {
+            const char a = value[i + 1];
+            const char b = value[i + 2];
+            if (std::isxdigit(static_cast<unsigned char>(a)) && std::isxdigit(static_cast<unsigned char>(b))) {
+                const auto hex = [](const char c) {
+                    return static_cast<int>(std::isdigit(static_cast<unsigned char>(c))
+                        ? c - '0' : (std::tolower(static_cast<unsigned char>(c)) - 'a' + 10));
+                };
+                decoded.push_back(static_cast<char>((hex(a) << 4) | hex(b)));
+                i += 2;
+                continue;
+            }
+        }
+        decoded.push_back(value[i]);
+    }
+    for (unsigned char c : decoded) {
+        switch (c) {
+            case ';': case '|': case '&': case '$': case '<': case '>': case '=':
+            case '(': case ')': case '{': case '}': case '[': case ']':
+            case '\'': case '"': case '\\': case '/': case ':':
+            case '\n': case '\r': case '\t':
+                return true;
+            default:
+                break;
+        }
+    }
+    return false;
+}
+
+bool
+stableScannerApplies(const Waf2ScanResult &res, const std::string &uri)
+{
+    if (res.location == "url_param" || res.location == "body") {
+        return isFuzzingValue(res.unescaped_line);
+    }
+    if (res.location == "url") {
+        const size_t queryStart = uri.find('?');
+        if (queryStart == std::string::npos) {
+            return false;
+        }
+        const std::string query = uri.substr(queryStart + 1);
+        const size_t eq = query.find('=');
+        if (eq == std::string::npos) {
+            return false;
+        }
+        return isFuzzingValue(query.substr(eq + 1));
+    }
+    return false;
+}
+
 }
 
 double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolName, bool applyLearning)
@@ -182,6 +241,17 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
     // them.
     const std::string uri = m_transaction->getRawUri();
     for (const std::string &indicator : m_transaction->getBehaviorIndicators()) {
+        if (indicator == "bhw_one_endpoint_stable") {
+            // NginxionS: the fuzzer of a dictionary asks one endpoint with one parameter name; its value is a
+            // command, a CRLF or a path with punctuation (not a natural-language query or a comma-separated
+            // list). The scanner word is the same word of the model ("bhw_one_endpoint"), so the model weighs
+            // those values as the values of one token.
+            if (!stableScannerApplies(res, uri)) {
+                continue;
+            }
+            keywordsSet.insert("bhw_one_endpoint");
+            continue;
+        }
         if (!behaviorIndicatorApplies(indicator, res, uri)) {
             continue;
         }

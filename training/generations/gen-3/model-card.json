@@ -1,76 +1,76 @@
 {
-  "generation": 3,
-  "model_version": "V3.0",
-  "train_name": "NginxionS training/fuzzing-718",
-  "license": "Opensophy License",
-  "sha256": "9c17eb71a893f12b50f5c703512deea49f201c31deb1c2bfa0ccd71b61fd40c5",
-  "source": "CI Training, прогон 50322965983, ветка training/fuzzing, коммит b553ba44 (fp_cost=6.0)",
-  "notes": "третье поколение (V3.0): линейная модель (логистическая регрессия) по словам сигнатур, числовым признакам значения и признакам поведения клиента. Окно поведения общее для рабочих процессов nginx (область в /dev/shm: хеши путей и ответов, process-shared robust-мьютекс на клиента, открытая адресация слотов), поэтому блок-страница, закрывающая keep-alive, больше не делит сеанс фазера на четыре холодных клиента; стенд обучения production-like (worker_processes auto). Скрипты HID-устройства (usbrubberducky-payloads) убраны из набора: в значении запроса это обычный текст, а не HTTP-атака. Ворота: TPR 99.55% против 75.79% у модели образа, TNR 99.88% против 98.04%, ложных блокировок 53 (0.12%), сбалансированная точность 99.72%; пропущено 358 атак из 79 724, запросов FuzzLists заблокировано 99.50%, порог 90% проходят все 14 списков (у модели образа — 8), категорий malicious-набора 5 из 6. Холодный TPR 79.01%, тёплый 99.90%. V3.0 заменяет V2.0 в образе агента; в репозитории остаются два поколения, V2.0 (предыдущая модель образа) и V3.0 (текущая).",
-  "gate": {
-    "passed": true,
-    "stock": {
-      "tpr": 0.7578771762580904,
-      "tnr": 0.9804273255162209,
-      "accuracy": 0.8377182751936426,
-      "balanced_accuracy": 0.8691522508871556
-    },
-    "model": {
-      "tpr": 0.9955095078019166,
-      "tnr": 0.998811739120687,
-      "accuracy": 0.9966942015813138,
-      "balanced_accuracy": 0.9971606234613017
-    },
-    "false_block_rate": 0.0011882608793130508,
-    "requests": {
-      "attacks": 79724,
-      "legitimate": 44603
-    },
-    "fuzzing_lists": {
-      "requests_blocked": 0.9950154046539589,
-      "lists_from_90": "14/14",
-      "stock_requests_blocked": 0.5768103599428901,
-      "stock_lists_from_90": "8/14"
-    },
-    "sessions": {
-      "cold_tpr": 0.7901418969380134,
-      "cold_tnr": 0.9969604863221885,
-      "warm_tpr": 0.9990176691969127,
-      "warm_tnr": 0.9990080841144671
-    },
-    "malicious_lists": {
-      "lists_from_90": "5/6",
-      "stock_lists_from_90": "3/6"
-    },
-    "parity": {
-      "values": 2501256,
-      "matched": 2501256,
-      "share": 1.0
-    },
-    "paired": 124327
+ "generation": 3,
+ "model_version": "V3.0",
+ "train_name": "NginxionS work-735",
+ "license": "Opensophy License",
+ "sha256": "20b7ecc204f6e99068514f8b0dbbf448b853b7938b65bdef9eb2d5d0317a1ccd",
+ "source": "CI Training, прогон 50496324840, ветка work, коммит 78453735 (fp_cost=6.0); вес признака code_call откалиброван 12.0 после обучения (в наборе обучения 8 случаев этого вида, обученный вес 0.14 не поднимает атаки вида alert.call(null,1) над порогом)",
+ "notes": "третье поколение (V3.0): линейная модель (логистическая регрессия) по словам сигнатур, числовым признакам значения и признакам поведения клиента. Добавлен признак code_call: значение с вызовом функции, который модель не взвешивает (alert.call(null,1), alert.apply(null,[1])); на наборе GoTestWAF признак срабатывает в 63 случаях, из них 6 — атаки API, и ни одного ложного срабатывания из 141. Признак нейтрален для модели, которая его не знает; в этой модели его вес 12.0. Ворота: TPR 95.95% против 96.01% у модели образа, TNR 99.86% против 99.81%, ложных блокировок 64 (0.14%), сбалансированная точность 97.90% против 97.91%; пропущено 3232 атаки из 79729 (допуск 3578), запросов FuzzLists заблокировано 97.92%, порог 90% проходят 10 из 14 списков, категорий malicious-набора 3 из 6. Холодный TPR 59.45%, тёплый 96.57%. Модель заменяет предыдущую V3.0 в образе агента.",
+ "gate": {
+  "passed": true,
+  "stock": {
+   "tpr": 0.9601148891871214,
+   "tnr": 0.9980942985897809,
+   "accuracy": 0.973739664768523,
+   "balanced_accuracy": 0.9791045938884512
   },
-  "stats": {
-    "threshold": {
-      "max_score": 2.074167,
-      "explains_stock_verdicts": 0.8285410266531656
-    },
-    "params": {
-      "intercept": -14.061755716517823,
-      "log_nnz_coef": 2.9285801597688486
-    },
-    "training": {
-      "values": 5714098,
-      "features": 8138,
-      "attacks": 183865,
-      "legitimate": 5530233,
-      "attacks_without_keywords": 50,
-      "l2": 0.2,
-      "fp_cost": 6.0
-    },
-    "signatures": 1289,
-    "pools": {
-      "base_scores": 14623,
-      "headers_scores": 14623
-    }
+  "model": {
+   "tpr": 0.9594626798279171,
+   "tnr": 0.998565118938188,
+   "accuracy": 0.9734903323360036,
+   "balanced_accuracy": 0.9790138993830526
   },
-  "file_model_version": "V3.0"
+  "false_block_rate": 0.0014348810618119857,
+  "requests": {
+   "attacks": 79729,
+   "legitimate": 44603
+  },
+  "fuzzing_lists": {
+   "requests_blocked": 0.9791598827743406,
+   "lists_from_90": "10/14",
+   "stock_requests_blocked": 0.9795606542594495,
+   "stock_lists_from_90": "10/14"
+  },
+  "sessions": {
+   "cold_tpr": 0.5944940476190477,
+   "cold_tnr": 0.9978957212999766,
+   "warm_tpr": 0.9657204822351215,
+   "warm_tnr": 0.9986361156573923
+  },
+  "malicious_lists": {
+   "lists_from_90": "3/6",
+   "stock_lists_from_90": "3/6"
+  },
+  "parity": {
+   "values": 2484576,
+   "matched": 2484576,
+   "share": 1.0
+  },
+  "paired": 124332
+ },
+ "stats": {
+  "threshold": {
+   "max_score": 2.038622,
+   "explains_stock_verdicts": 0.9936087980284068
+  },
+  "params": {
+   "intercept": -17.8679385120306,
+   "log_nnz_coef": 4.898195799205372
+  },
+  "training": {
+   "values": 5711869,
+   "features": 8126,
+   "attacks": 183865,
+   "legitimate": 5528004,
+   "attacks_without_keywords": 53,
+   "l2": 0.2,
+   "fp_cost": 6.0
+  },
+  "signatures": 1289,
+  "pools": {
+   "base_scores": 14659,
+   "headers_scores": 14659
+  }
+ },
+ "file_model_version": "V3.0"
 }

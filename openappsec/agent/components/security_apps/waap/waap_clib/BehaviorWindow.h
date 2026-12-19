@@ -37,6 +37,8 @@ struct Request {
     std::string path;      // the path of the request, without the query
     std::string target;    // the path with its query (empty without a query): what a fuzzer of one endpoint
                            // changes on every request
+    std::string queryKey;  // the name of the first query parameter (empty without a query): a fuzzer of a
+                           // dictionary keeps it ("p"), a scanner of the WAF with random names does not
     bool staticResource;   // the request is for a file of the site (css, js, image)
     int responseStatus;    // the answer of the server
 };
@@ -64,6 +66,10 @@ public:
 
     // the request of the window is added and the indicators of the client are returned
     Indicators record(const std::string &clientKey, const Request &request);
+
+    // the answer of the server is not known (the agent blocked the request itself): the window of the client
+    // stays alive while it keeps asking, its records and indicators do not change
+    void touch(const std::string &clientKey);
 
     // the path is for a file of the site (a browser loads them, a fuzzer does not)
     static bool isStaticPath(const std::string &path);

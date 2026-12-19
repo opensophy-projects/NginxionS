@@ -44,7 +44,11 @@ const size_t oneEndpointPathsMax = 2;
 // window made it a scanner and blocked every request after the third. The scanner is named only when ten requests
 // came within two seconds as well.
 const uint64_t oneEndpointBurstSeconds = 2;
-const size_t oneEndpointBurstMin = 10;
+// NginxionS: from the third request in the burst the scanner is named: a list of a fuzzer is often short (37-55
+// requests of url_payloads and command_exec), and ten warm-up requests were a quarter of it. A client of an API
+// that asks one value a second has two records within the two seconds (the window is compared strictly), so the
+// slow client stays a browser and the gate of the burst still holds.
+const size_t oneEndpointBurstMin = 3;
 
 // the answer of the server is an error: the client asks for what is not there. A 403 is not counted: the block
 // page of the agent itself and the ban of CrowdSec answer 403, and counting them turned a blocked scanner into a
@@ -68,6 +72,7 @@ size_t bucketOf(const size_t *buckets, size_t count, size_t value)
 // request is recorded).
 const uint32_t IND_VALUES = 1u << 5;
 const uint32_t IND_ONE_ENDPOINT = 1u << 6;
+const uint32_t IND_ONE_ENDPOINT_STABLE = 1u << 14;
 const uint32_t IND_NOSTATIC = 1u << 7;
 const uint32_t IND_NOTFOUND_SHIFT = 8;
 
@@ -75,14 +80,16 @@ const uint32_t IND_NOTFOUND_SHIFT = 8;
 // is written there in plain text, and every worker of nginx sees the same client. The records of the last minute
 // (the window) are enough for the indicators; the hash of the path and of the target is what the counters need.
 const size_t kRecords = 128;
-const uint64_t kMagic = 0x4e47424857303131ULL;  // "NGBHW011"
+const uint64_t kMagic = 0x4e47424857303132ULL;  // "NGBHW012"
 
 struct SharedRecord {
     uint64_t path;
     uint64_t target;
+    uint64_t queryKey;
     uint64_t timestamp;
     int16_t status;
     uint8_t flags;  // bit 0: a file of the site, bit 1: the request carries a target (a query)
+                   // bit 2: the request has a query parameter name
     uint8_t reserved[5];
 };
 
@@ -263,6 +270,7 @@ uint32_t maskOf(SharedSlot &slot)
     size_t statics = 0;
     size_t withTarget = 0;
     size_t notFound = 0;
+    std::set<uint64_t> queryKeys;
 
     for (size_t i = 0; i < slot.count; i++) {
         const SharedRecord &record = slot.records[(slot.head + i) % kRecords];
@@ -271,6 +279,7 @@ uint32_t maskOf(SharedSlot &slot)
             paths[record.path].insert(record.target);
             withTarget++;
         }
+        if ((record.flags & 4) != 0) queryKeys.insert(record.queryKey);
         if ((record.flags & 1) != 0) statics++;
         if (isErrorAnswer(record.status)) notFound++;
     }
@@ -287,7 +296,7 @@ uint32_t maskOf(SharedSlot &slot)
     }
     size_t recent = 0;
     for (size_t i = 0; i < slot.count; i++) {
-        if (slot.records[(slot.head + i) % kRecords].timestamp + oneEndpointBurstSeconds >= newest) {
+        if (slot.records[(slot.head + i) % kRecords].timestamp + oneEndpointBurstSeconds > newest) {
             recent++;
         }
     }
@@ -304,6 +313,13 @@ uint32_t maskOf(SharedSlot &slot)
     }
     if (oneEndpoint) {
         mask |= IND_ONE_ENDPOINT;
+        // NginxionS: the fuzzer of a dictionary asks one endpoint with one parameter name ("p"): a scanner of
+        // the WAF sends random names, and a browser that filters a list sends a comma-separated value (the
+        // scanner filters that value out). The stable name lets the agent weigh the values that are not one
+        // token too ("| id", "curl https:", "\n id \n").
+        if (queryKeys.size() == 1 && withTarget >= oneEndpointValuesMin) {
+            mask |= IND_ONE_ENDPOINT_STABLE;
+        }
     }
     if (total >= 5 && notFound * 2 >= total) {
         mask |= 1u << (IND_NOTFOUND_SHIFT +
@@ -325,6 +341,7 @@ vector<string> namesOf(uint32_t mask)
     }
     if ((mask & IND_VALUES) != 0) names.push_back("bhw_values_");
     if ((mask & IND_ONE_ENDPOINT) != 0) names.push_back("bhw_one_endpoint");
+    if ((mask & IND_ONE_ENDPOINT_STABLE) != 0) names.push_back("bhw_one_endpoint_stable");
     if ((mask & IND_NOSTATIC) != 0) names.push_back("bhw_nostatic");
     for (size_t i = 0; i < sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]); i++) {
         if ((mask & (1u << (IND_NOTFOUND_SHIFT + i))) != 0) {
@@ -410,9 +427,11 @@ Window::record(const string &clientKey, const Request &request)
     SharedRecord record = {};
     record.path = hash64(request.path);
     record.target = request.target.empty() ? 0 : hash64(request.target);
+    record.queryKey = request.queryKey.empty() ? 0 : hash64(request.queryKey);
     record.timestamp = request.timestamp;
     record.status = (int16_t)request.responseStatus;
-    record.flags = (request.staticResource ? 1 : 0) | (request.target.empty() ? 0 : 2);
+    record.flags = (request.staticResource ? 1 : 0) | (request.target.empty() ? 0 : 2) |
+        (request.queryKey.empty() ? 0 : 4);
     append(*slot, record);
 
     slot->lastSeen = request.timestamp;
@@ -422,6 +441,18 @@ Window::record(const string &clientKey, const Request &request)
 
     result.names = namesOf(mask);
     return result;
+}
+
+void
+Window::touch(const string &clientKey)
+{
+    if (m_state == nullptr || m_state->slots == nullptr) return;
+    SharedSlot *slot = nullptr;
+    const uint64_t key = hash64(clientKey);
+    const uint64_t now = (uint64_t)time(nullptr);
+    if (!findSlot(m_state->slots, m_maxClients, key, now, m_windowSeconds, false, slot)) return;
+    slot->lastSeen = now;
+    pthread_mutex_unlock(&slot->lock);
 }
 
 }
