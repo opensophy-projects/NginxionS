@@ -1,0 +1,218 @@
+{
+  "model_version": "NginxionS work-729",
+  "trained": "2026-12-19T06:25:26+00:00",
+  "sha256": "12f752b2b1576da1f260dc9658f00a2015810ff60de2f34f9d935024b962415b",
+  "threshold": {
+    "max_score": 2.063585,
+    "explains_stock_verdicts": 0.9935778399437074
+  },
+  "training": {
+    "values": 5714092,
+    "features": 8120,
+    "attacks": 183864,
+    "legitimate": 5530228,
+    "attacks_without_keywords": 51,
+    "l2": 0.2
+  },
+  "calibration": {
+    "folds": 5,
+    "requests": 291335,
+    "shift": -6.568695970388683,
+    "cut": 6.568695970388683,
+    "tpr": 0.9570997471658103,
+    "tnr": 0.9988084155650717,
+    "accuracy": 0.9724784183156847,
+    "tp": 176025,
+    "tn": 107292,
+    "fp": 128,
+    "fn": 7890
+  },
+  "params": {
+    "intercept": -17.936974413549734,
+    "log_nnz_coef": 4.883787897427864
+  },
+  "offline": {
+    "train": {
+      "tpr": 0.9560122882853492,
+      "tnr": 0.9989387451126419,
+      "balanced_accuracy": 0.9774755166989956,
+      "attacks": 183915,
+      "legitimate": 107420,
+      "accuracy": 0.9718399780321623,
+      "fp": 114,
+      "fn": 8090
+    },
+    "test": {
+      "tpr": 0.9567884200491696,
+      "tnr": 0.9986099589713696,
+      "balanced_accuracy": 0.9776991895102696,
+      "attacks": 79724,
+      "legitimate": 44603,
+      "accuracy": 0.9717921288215754,
+      "fp": 62,
+      "fn": 3445
+    }
+  },
+  "top_features": [
+    {
+      "feature": "${ jndi:",
+      "coef": 10000000000.0
+    },
+    {
+      "feature": "jndi: ssti_fast_reg_4",
+      "coef": 10000000000.0
+    },
+    {
+      "feature": "jndi:",
+      "coef": 9999999999.736
+    },
+    {
+      "feature": "bhw_notfound_100_",
+      "coef": 21.5951
+    },
+    {
+      "feature": "bhw_notfound_50_",
+      "coef": 14.2519
+    },
+    {
+      "feature": "bhw_one_endpoint",
+      "coef": 12.6119
+    },
+    {
+      "feature": "/etc/passwd",
+      "coef": 10.2447
+    },
+    {
+      "feature": "/etc",
+      "coef": 10.1976
+    },
+    {
+      "feature": "boot.ini",
+      "coef": 9.9132
+    },
+    {
+      "feature": "os_cmd_high_acuracy_fast_reg_2",
+      "coef": 9.8342
+    },
+    {
+      "feature": "bhw_notfound_20_",
+      "coef": 9.0958
+    },
+    {
+      "feature": "specials_90_",
+      "coef": 8.8069
+    },
+    {
+      "feature": "\\issue",
+      "coef": 6.6421
+    },
+    {
+      "feature": "bhw_notfound_10_",
+      "coef": 6.3687
+    },
+    {
+      "feature": "alert(",
+      "coef": 6.2586
+    },
+    {
+      "feature": "/php.ini",
+      "coef": 6.1517
+    },
+    {
+      "feature": "/logs/",
+      "coef": 5.8878
+    },
+    {
+      "feature": "<link",
+      "coef": 5.6511
+    },
+    {
+      "feature": "\\php.ini",
+      "coef": 5.618
+    },
+    {
+      "feature": ".ini",
+      "coef": 5.5392
+    },
+    {
+      "feature": "/var",
+      "coef": 5.488
+    },
+    {
+      "feature": "<math",
+      "coef": 5.4528
+    },
+    {
+      "feature": "md5(",
+      "coef": 5.3472
+    },
+    {
+      "feature": "../ /..",
+      "coef": 5.3394
+    },
+    {
+      "feature": "*",
+      "coef": -5.1704
+    },
+    {
+      "feature": "os_cmd_high_acuracy_fast_reg0e76",
+      "coef": -4.9449
+    },
+    {
+      "feature": "/usr",
+      "coef": 4.8973
+    },
+    {
+      "feature": "die(",
+      "coef": 4.8774
+    },
+    {
+      "feature": "<script",
+      "coef": 4.8356
+    },
+    {
+      "feature": "..\\",
+      "coef": 4.7536
+    },
+    {
+      "feature": "=",
+      "coef": 4.492
+    },
+    {
+      "feature": ".conf",
+      "coef": 4.4654
+    },
+    {
+      "feature": "<frameset",
+      "coef": 4.4613
+    },
+    {
+      "feature": "sleep(",
+      "coef": 4.408
+    },
+    {
+      "feature": "passwd",
+      "coef": 4.4
+    },
+    {
+      "feature": "/..",
+      "coef": 4.3103
+    },
+    {
+      "feature": "encoded_%",
+      "coef": 4.2569
+    },
+    {
+      "feature": "/proc",
+      "coef": 4.1612
+    },
+    {
+      "feature": "/passwd",
+      "coef": 4.1497
+    },
+    {
+      "feature": "specials_10_",
+      "coef": -4.1254
+    }
+  ]
+}
