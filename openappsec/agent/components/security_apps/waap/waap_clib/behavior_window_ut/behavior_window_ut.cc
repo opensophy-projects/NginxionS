@@ -23,15 +23,22 @@ Waap::Behavior::Request req(uint64_t ts, const string &path, int status, bool st
     return r;
 }
 
-Waap::Behavior::Request reqTarget(uint64_t ts, const string &path, const string &target, int status)
+Waap::Behavior::Request reqTarget(uint64_t ts, const string &path, const string &target, int status,
+    const string &queryKey)
 {
     Waap::Behavior::Request r;
     r.timestamp = ts;
     r.path = path;
     r.target = target;
+    r.queryKey = queryKey;
     r.responseStatus = status;
     r.staticResource = false;
     return r;
+}
+
+Waap::Behavior::Request reqTarget(uint64_t ts, const string &path, const string &target, int status)
+{
+    return reqTarget(ts, path, target, status, "");
 }
 
 }
@@ -102,6 +109,59 @@ TEST(BehaviorWindow, a_slow_client_of_one_endpoint_is_not_a_scanner)
             reqTarget(1000 + i, "/search", "/search?q=" + to_string(i), 200));
     }
     EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_one_endpoint"))));
+}
+
+TEST(BehaviorWindow, the_scanner_of_one_endpoint_is_named_from_the_third_request_of_the_burst)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    // a list of a fuzzer is often short (37-55 requests): the scanner is named from the third request of the
+    // burst, not from the tenth, or a quarter of the list is lost
+    for (uint64_t i = 0; i < 3; i++) {
+        ind = window.record("client-13",
+            reqTarget(1000, "/", "/?p=" + to_string(i), 200));
+    }
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
+}
+
+TEST(BehaviorWindow, the_parameter_name_of_the_query_is_recorded)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    // a fuzzer of a dictionary asks one endpoint with one parameter name ("p"): the window names it
+    for (uint64_t i = 0; i < 10; i++) {
+        ind = window.record("client-15", reqTarget(1000, "/", "/?p=" + to_string(i), 200, "p"));
+    }
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint_stable")));
+}
+
+TEST(BehaviorWindow, a_client_with_random_parameter_names_is_not_a_stable_scanner)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    // a scanner of the WAF sends random names: the window does not name it as a fuzzer of a dictionary
+    for (uint64_t i = 0; i < 10; i++) {
+        ind = window.record("client-16",
+            reqTarget(1000, "/", "/?a" + to_string(i) + "=" + to_string(i), 200, "a" + to_string(i)));
+    }
+    EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_one_endpoint_stable"))));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
+}
+
+TEST(BehaviorWindow, a_blocked_client_keeps_its_window_alive)
+{
+    // NginxionS: the block page answers before the server, so a blocked request is not recorded in the window.
+    // The window of the client lives on while it keeps asking: without it a list of paths warmed up again
+    // after the minute of the last unblocked answer.
+    Waap::Behavior::Window window(60, 128);
+    const uint64_t now = (uint64_t)time(nullptr);
+    for (uint64_t i = 0; i < 10; i++) {
+        window.record("client-17", reqTarget(now - 30, "/", "/?p=" + to_string(i), 200));
+    }
+    // the client is refused (the request is not recorded) but keeps asking: its window lives on
+    window.touch("client-17");
+    const vector<string> alive = window.indicatorsOf("client-17");
+    EXPECT_THAT(alive, Contains(HasSubstr("bhw_one_endpoint")));
 }
 
 TEST(BehaviorWindow, the_window_is_shared_by_the_workers)
