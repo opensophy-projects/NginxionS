@@ -260,12 +260,12 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
         if (indicator == "bhw_one_endpoint_stable") {
             // NginxionS: the fuzzer of a dictionary asks one endpoint with one parameter name; its value is a
             // command, a CRLF or a path with punctuation (not a natural-language query or a comma-separated
-            // list). The scanner word is the same word of the model ("bhw_one_endpoint"), so the model weighs
-            // those values as the values of one token.
+            // list). It is a word of its own: the weight of the word of the plain scanner of one endpoint belongs
+            // to the values that are one token, and this one to the values that are not.
             if (!stableScannerApplies(res, uri)) {
                 continue;
             }
-            keywordsSet.insert("bhw_one_endpoint");
+            keywordsSet.insert(Waap::ModelFeatures::SCANNER_VALUES);
             continue;
         }
         if (!behaviorIndicatorApplies(indicator, res, uri)) {
