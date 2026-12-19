@@ -382,7 +382,8 @@ flowchart LR
 - `requirements.in` — их версии, из которых `uv pip compile --generate-hashes` делает `requirements.txt`
 - `test_model.py` — тесты: формат, данные, полный цикл на синтетике
 - `cases/` — свои случаи: запросы с меткой; `fuzzing.json` — набор полезных нагрузок nuclei `waf-fuzz`
-  (SQLi, XSS, LFI, UNION, ORDER BY), каждый в GET и POST
+  (SQLi, XSS, LFI, UNION, ORDER BY), каждый в GET и POST; `code-call.json` — атаки вида `alert.call(null,1)`:
+  вызов функции в значении (признак `code_call`)
 
 ### `training/` — данные обучения модели и готовые модели (`training/README.md`)
 
