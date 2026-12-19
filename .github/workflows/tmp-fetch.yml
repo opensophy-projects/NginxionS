@@ -15,7 +15,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import urllib.request, os, io, zipfile
+          import urllib.request, os, io, zipfile, json, collections, hashlib, re
           token=os.environ['GH_TOKEN']; repo='opensophy-projects/NginxionS'
           class NR(urllib.request.HTTPRedirectHandler):
               def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -25,12 +25,42 @@ jobs:
               return urllib.request.build_opener(NR).open(req, timeout=240).read()
           os.makedirs('tmpdata5', exist_ok=True)
           z=zipfile.ZipFile(io.BytesIO(get('https://api.github.com/repos/opensophy-projects/NginxionS/actions/artifacts/17296600442/zip')))
+          keep={'metrics.json','report.md','model-card.json'}
           for n in z.namelist():
               if n.endswith('/'): continue
               base=os.path.basename(n)
-              data=z.read(n)
-              open('tmpdata5/'+base,'wb').write(data)
-              print('saved',base,len(data))
+              if base in keep:
+                  data=z.read(n)
+                  open('tmpdata5/'+base,'wb').write(data)
+                  print('saved',base,len(data))
+          # summary of the verdicts (do not commit the raw payloads: push protection sees secrets in them)
+          raw=z.read([n for n in z.namelist() if n.endswith('requests.jsonl')][0])
+          per=collections.defaultdict(lambda:{'label':0,'n':0,'blocked':0,'stock':0,'stock_n':0})
+          cat=collections.defaultdict(lambda:{'label':0,'n':0,'blocked':0,'stock_n':0,'stock':0})
+          miss_samples=collections.defaultdict(list)
+          for line in raw.splitlines():
+              try: r=json.loads(line)
+              except Exception: continue
+              d=per[r['session']]; d['label']=r['label']; d['n']+=1
+              new=r.get('new') or {}; st=r.get('stock') or {}
+              if r['label']==1:
+                  if new.get('blocked'): d['blocked']+=1
+                  elif len(miss_samples[r['session']])<8:
+                      miss_samples[r['session']].append(re.sub(r'[A-Za-z0-9_.\-]{24,}','<long>',r.get('url','')[:160]))
+                  if st.get('blocked'): d['stock']+=1
+              else:
+                  if not new.get('blocked'): d['blocked']+=1
+                  if not st.get('blocked'): d['stock']+=1
+              c=cat[f"{r.get('source')}/{r.get('category')}"]; c['label']=r['label']; c['n']+=1
+              if r['label']==1:
+                  if new.get('blocked'): c['blocked']+=1
+                  if st.get('blocked'): c['stock']+=1
+          out={'per':dict(per),'cat':dict(cat),'miss':dict(miss_samples)}
+          open('tmpdata5/summary.json','w').write(json.dumps(out))
+          print('sessions',len(per),'cats',len(cat))
+          fuzz=[(s,v) for s,v in per.items() if '/FuzzLists/' in s and v['label']==1 and v['n']>=20]
+          for s,v in sorted(fuzz,key=lambda x:-x[1]['n']):
+              print(f"{v['blocked']/v['n']*100:6.1f}% {v['blocked']}/{v['n']} {s}")
           PY
           git config user.name opensophy-projects
           git config user.email veilstack.it@gmail.com
