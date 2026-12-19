@@ -20,6 +20,11 @@ namespace ModelFeatures {
 // the name is a feature the agent adds itself: a numerical feature of a value or an indicator of the behavior
 bool isAddedByAgent(const std::string &name);
 
+// the word of the feature "the value holds a call of a function" (WaapScanner.cc): the value is code, not a
+// word of a dictionary. The model of the image does not know the name, and the feature is neutral for it (see
+// above); a model trained here weighs it with the coefficient it learned.
+extern const char CODE_CALL[];
+
 }
 }
 

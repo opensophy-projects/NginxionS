@@ -10,6 +10,7 @@
 #include "debug.h"
 #include "reputation_features_events.h"
 #include <boost/algorithm/string.hpp>
+#include "WaapKeywords.h"
 // NginxionS: feature dump for model training (nginxionsDumpFeatures)
 #include <fcntl.h>
 #include <unistd.h>
@@ -69,6 +70,69 @@ isSingleTokenValue(const std::string &value)
     return true;
 }
 
+// NginxionS: a value that holds a CALL of a function is code, not a word of a dictionary: "alert.call(null,1)",
+// "alert.apply(null, [1])", "confirm.call(null,1)". The signatures of the agent find such a call
+// ("call(", "apply(", ".call"), but the model of the image gives them the weight of an ordinary word (0.01), so
+// the value of an attack of that kind scored nothing and the API of the site was not protected. The word
+// "code_call" is the feature of the agent that says it (ModelFeatures.h), and the model weighs it.
+//
+// The word is named after the call itself, so the model of the image (which does not know the name) stays
+// neutral: the feature is added by the agent, and a model that does not know it does not see it as a word of
+// an attack. The training (model/) learns its weight from the traffic.
+//
+// The feature is added only when the model does not weigh the call itself: the calls it knows ("alert(",
+// "md5(", "sleep(") are weighed already, and the feature would count them twice. The calls it does not
+// weigh are the ones the model has never seen in the traffic: "call(", "apply(".
+bool
+isCallKeyword(const std::string &keyword)
+{
+    // "call(", "apply(", "eval(" - a word of a signature that is a call of a function
+    if (keyword.size() < 2 || keyword.back() != '(') {
+        return false;
+    }
+    for (unsigned char c : keyword) {
+        if (!std::isalnum(c) && c != '_') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool
+isMethodCallKeyword(const std::string &keyword)
+{
+    // ".call", ".execute" - a method of an object ("alert.call(null,1)")
+    if (keyword.size() < 2 || keyword[0] != '.') {
+        return false;
+    }
+    for (size_t i = 1; i < keyword.size(); i++) {
+        if (!std::isalnum(static_cast<unsigned char>(keyword[i])) && keyword[i] != '_') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool
+holdsCallOfFunction(const Waap::Keywords::KeywordsSet &keywordsSet, const ::ScoreBuilder &scoreBuilder,
+    const std::string &poolName)
+{
+    // the call of a function ("call(", "apply(") or a method of an object (".call"): code, not a word of a
+    // dictionary
+    for (const std::string &keyword : keywordsSet) {
+        if (!isCallKeyword(keyword) && !isMethodCallKeyword(keyword)) {
+            continue;
+        }
+        // the model weighs the calls it knows ("alert(", "md5(", "sleep(") already: the feature would count
+        // them twice. The calls it does not weigh are the ones it has never seen in the traffic.
+        if (scoreBuilder.getSnapshotKeywordCoef(keyword, 0.0, poolName) >= 1.0) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
 bool
 behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res, const std::string &uri)
 {
@@ -124,6 +188,12 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
         if (keywordsSet.find(indicator) == keywordsSet.end()) {
             keywordsSet.insert(indicator);
         }
+    }
+
+    // NginxionS: the value holds a call of a function ("alert.call(null,1)", "confirm.apply(null, [1])"): it is
+    // code, not a word of a dictionary. The word of the feature tells it to the model (ModelFeatures.h).
+    if (holdsCallOfFunction(keywordsSet, m_transaction->getAssetState()->scoreBuilder, poolName)) {
+        keywordsSet.insert(Waap::ModelFeatures::CODE_CALL);
     }
 
     if (applyLearning) {

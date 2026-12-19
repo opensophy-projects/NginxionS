@@ -53,7 +53,7 @@ class WaapModelTest(unittest.TestCase):
         must not give them the default coefficient of an unknown word (ModelFeatures.h)"""
         m = Model({}, {"intercept": 0, "log_nnz_coef": 0})
         for name in ("len_16_", "words_8_", "specials_50_", "entropy_12_", "run_32_", "digits_30_",
-                     "bhw_paths_60_", "bhw_notfound_10_", "bhw_nostatic"):
+                     "bhw_paths_60_", "bhw_notfound_10_", "bhw_nostatic", "code_call"):
             self.assertEqual(m.coef(name, False), 0.0, name)
         # a word of the signatures keeps the default coefficient of the agent
         self.assertEqual(m.coef("jndi:", False), waapmodel.DEFAULT_KEYWORD_COEF)
@@ -61,11 +61,22 @@ class WaapModelTest(unittest.TestCase):
         known = Model({"len_16_": kd(1, -0.7)}, {"intercept": 0, "log_nnz_coef": 0})
         self.assertAlmostEqual(known.coef("len_16_", False), -0.7)
         self.assertTrue(waapmodel.is_added_by_agent("bhw_nostatic"))
+        self.assertTrue(waapmodel.is_added_by_agent("code_call"))
         self.assertFalse(waapmodel.is_added_by_agent("probing"))
         # the bucket is a number and the name ends with the separator
         self.assertFalse(waapmodel.is_added_by_agent("len_"))
         self.assertFalse(waapmodel.is_added_by_agent("len_16"))
         self.assertFalse(waapmodel.is_added_by_agent("lengthy_16_"))
+
+    def test_a_value_with_a_call_of_a_function_is_code(self):
+        """the value holds a call of a function ("alert.call(null,1)"): it is code, not a word of a dictionary
+        (WaapScanner.cc). The agent adds the feature of it, and the model weighs it"""
+        self.assertTrue(waapmodel.holds_call_of_function([".call", "call(", "null"]))
+        self.assertTrue(waapmodel.holds_call_of_function(["apply(", "null", "null,"]))
+        self.assertTrue(waapmodel.holds_call_of_function([".call"]))
+        # a word of a dictionary is not a call
+        self.assertFalse(waapmodel.holds_call_of_function(["or", "select", "union"]))
+        self.assertFalse(waapmodel.holds_call_of_function([]))
 
     def test_round_trip_and_bytes(self):
         utf8 = "й".encode().decode("latin-1")  # how the dump writes the bytes of "й"

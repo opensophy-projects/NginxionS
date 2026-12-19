@@ -24,6 +24,14 @@ TEST(ModelFeatures, the_indicators_of_the_behavior_are_added_by_the_agent)
     EXPECT_TRUE(Waap::ModelFeatures::isAddedByAgent("bhw_nostatic"));
 }
 
+TEST(ModelFeatures, the_feature_of_a_call_of_a_function_is_added_by_the_agent)
+{
+    // NginxionS: the value holds code ("alert.call(null,1)"), not a word of a dictionary. The feature tells it
+    // to the model; the model of the image does not know the name and stays neutral.
+    EXPECT_TRUE(Waap::ModelFeatures::isAddedByAgent(Waap::ModelFeatures::CODE_CALL));
+    EXPECT_STREQ(Waap::ModelFeatures::CODE_CALL, "code_call");
+}
+
 TEST(ModelFeatures, the_words_of_the_signatures_are_not)
 {
     EXPECT_FALSE(Waap::ModelFeatures::isAddedByAgent("probing"));

@@ -1,0 +1,14 @@
+{
+  "label": 1,
+  "category": "code-call",
+  "requests": [
+    {"method": "GET", "url": "/?p=alert.call(null,1)", "headers": {"User-Agent": "Mozilla/5.0"}, "data": ""},
+    {"method": "GET", "url": "/?p=confirm.call(null,1)", "headers": {"User-Agent": "Mozilla/5.0"}, "data": ""},
+    {"method": "GET", "url": "/?p=alert.apply(null,%20%5B1%5D)", "headers": {"User-Agent": "Mozilla/5.0"}, "data": ""},
+    {"method": "GET", "url": "/?p=alert.call(%20%22XSS%22);", "headers": {"User-Agent": "Mozilla/5.0"}, "data": ""},
+    {"method": "GET", "url": "/?p=prompt.call(null,1)", "headers": {"User-Agent": "Mozilla/5.0"}, "data": ""},
+    {"method": "GET", "url": "/?p=confirm.apply(null,%20%5B1%5D)", "headers": {"User-Agent": "Mozilla/5.0"}, "data": ""},
+    {"method": "POST", "url": "/", "headers": {"User-Agent": "Mozilla/5.0", "Content-Type": "application/x-www-form-urlencoded"}, "data": "p=alert.call(null,1)"},
+    {"method": "POST", "url": "/", "headers": {"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"}, "data": "{\"test\": true, \"p\": \"alert.call(null,1)\"}"}
+  ]
+}

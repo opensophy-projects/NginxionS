@@ -132,6 +132,10 @@ class Data:
             numbers = [f for f in keywords if NUMERIC_FEATURE.match(f)]
             for f in words:
                 self.seen_as_keyword.add(f)
+            # NginxionS: the features the agent adds itself (the numerical ones, the indicators of the behavior
+            # and the feature of a call of a function) are not words of the signatures: the agent does not build
+            # the pairs of them (WaapScanner.cc). The trainer counts them the same way, or the pairs it fits are
+            # not the pairs the agent builds.
             for f in [*words, *numbers, *combinations]:
                 if self.fixed(f):
                     off += DEFAULT_COMBI_COEF

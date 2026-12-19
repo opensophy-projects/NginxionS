@@ -5,6 +5,9 @@
 namespace Waap {
 namespace ModelFeatures {
 
+// the word of the feature "the value holds a call of a function" (WaapScanner.cc)
+const char CODE_CALL[] = "code_call";
+
 static bool
 startsWith(const std::string &name, const char *prefix)
 {
@@ -25,6 +28,9 @@ isAddedByAgent(const std::string &name)
 {
     // the indicators of the window of the behavior: bhw_paths_*, bhw_values_*, bhw_notfound_*, bhw_nostatic
     if (startsWith(name, "bhw_")) return true;
+
+    // the feature of a call of a function (the value holds code, not a word of a dictionary)
+    if (name == CODE_CALL) return true;
 
     // the numerical features of a value: the kind of the feature, the bucket and the separator at the end
     // (len_16_, words_8_, specials_50_, entropy_12_, run_32_, digits_30_)

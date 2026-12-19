@@ -30,11 +30,22 @@ NUMERIC_FEATURE = re.compile(r"^(len|words|specials|entropy|run|digits)_\d+_$")
 # The indicators of the behavior of a client, added by the agent (BehaviorWindow.cc): the number of the different
 # paths of the window, the share of the answers that say "not found", the absence of the files of the site.
 BEHAVIOR_FEATURE = re.compile(r"^bhw_")
+# The feature of a call of a function, added by the agent (WaapScanner.cc): the value holds code ("alert.call(null,1)"),
+# not a word of a dictionary.
+CODE_CALL_FEATURE = "code_call"
+# the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object (".call")
+CALL_KEYWORD = re.compile(r"^([a-z_][a-z0-9_]*\(|\.[a-z_][a-z0-9_]*)$")
 
 
 def is_added_by_agent(feature):
     """a feature the agent adds itself, not a word of the signatures (ModelFeatures.h of the agent)"""
-    return bool(NUMERIC_FEATURE.match(feature) or BEHAVIOR_FEATURE.match(feature))
+    return bool(NUMERIC_FEATURE.match(feature) or BEHAVIOR_FEATURE.match(feature)
+                or feature == CODE_CALL_FEATURE)
+
+
+def holds_call_of_function(keywords):
+    """the value holds a call of a function (WaapScanner.cc): "alert.call(null,1)", "confirm.apply(null, [1])"."""
+    return any(CALL_KEYWORD.match(k) for k in keywords)
 
 
 def from_waap(key):
