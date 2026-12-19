@@ -240,6 +240,8 @@ stableScannerApplies(const Waf2ScanResult &res, const std::string &uri)
         return isFuzzingValue(query.substr(eq + 1));
     }
     return false;
+}
+
 // NginxionS: the behavior of the client says something about this value: the path of a scanner of the paths
 // (the client got a 404) or the value of a fuzzer of a dictionary (one endpoint, one parameter name, and the
 // value is not one token). The value is scored even when the signatures found nothing in it: the words of the
@@ -267,7 +269,7 @@ hasBehaviorWord(const std::vector<std::string> &indicators, const std::string &l
 
 }
 
-}
+double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolName, bool applyLearning)
 {
     std::string source = m_transaction->getSourceIdentifier();
 
