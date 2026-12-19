@@ -25,6 +25,12 @@ bool isAddedByAgent(const std::string &name);
 // above); a model trained here weighs it with the coefficient it learned.
 extern const char CODE_CALL[];
 
+// the word of the feature "the client asked for a path that is not there" (BehaviorWindow.cc): the scanner of
+// the paths of a site. Its weight is set by the agent (WaapScores.cc): the decision of the agent, not a word the
+// model learns.
+extern const char SCAN_PATHS[];
+extern const double SCAN_PATHS_COEF;
+
 }
 }
 

@@ -8,6 +8,15 @@ namespace ModelFeatures {
 // the word of the feature "the value holds a call of a function" (WaapScanner.cc)
 const char CODE_CALL[] = "code_call";
 
+// the word of the feature "the client asked for a path that is not there" (BehaviorWindow.cc): the scanner of the
+// paths of a site. Its weight is set by the agent (WaapScores.cc), not learned by the model.
+const char SCAN_PATHS[] = "bhw_scan";
+
+// the weight of the word of the scanner of the paths: it must lift a path over the threshold whatever the
+// numerical features of the path weigh (the words of the signatures do not see a path at all, and the model
+// weighs "/license.txt" at -17.5 against the -19.8 of its intercept)
+const double SCAN_PATHS_COEF = 20.0;
+
 static bool
 startsWith(const std::string &name, const char *prefix)
 {
