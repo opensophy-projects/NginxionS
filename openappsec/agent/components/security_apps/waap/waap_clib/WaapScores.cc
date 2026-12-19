@@ -91,12 +91,12 @@ addKeywordScore(
     // the cost of the numerical features of a path (the words of the signatures do not see a path at all, and
     // the model weighs "/license.txt" below the threshold whatever it learns). The agent sets the weight itself.
     if (keyword == Waap::ModelFeatures::SCAN_PATHS) {
-        coef = SCAN_PATHS_COEF;
+        coef = Waap::ModelFeatures::SCAN_PATHS_COEF;
     }
     // NginxionS: the same for the fuzzer of a dictionary whose values are not one token: the words of the
     // signatures see a command ("which curl", "uname -a") as ordinary words.
     if (keyword == Waap::ModelFeatures::SCANNER_VALUES) {
-        coef = SCANNER_VALUES_COEF;
+        coef = Waap::ModelFeatures::SCANNER_VALUES_COEF;
     }
     dbgDebug(D_WAAP_SCORE_BUILDER)
         << "Adding score: "
