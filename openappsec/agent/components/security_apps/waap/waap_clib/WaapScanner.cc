@@ -5,6 +5,7 @@
 #include "Waf2Engine.h"
 #include "i_transaction.h"
 #include <algorithm>
+#include <cctype>
 #include <string>
 #include "debug.h"
 #include "reputation_features_events.h"
@@ -30,11 +31,72 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
     Waap::Keywords::KeywordsSet keywordsSet;
     Waap::Keywords::computeKeywordsSet(keywordsSet, res.keyword_matches, res.found_patterns);
 
-    // NginxionS: the behavior of the client over the last minute (the window of the paths, of the answers 404
-    // and of the files of the site). Its indicators are the words of the model, so it weighs them as any other
-    // word (model/, docs/MODEL.md). They are the same for every value of the request, so they are added here,
-    // once, before the words of the value are counted: the dump of the features (the training) reads them.
+// NginxionS: the behavior of a client over the last minute (the window of the paths, of the answers 404 and of
+// the files of the site). Its indicators are the words of the model, so it weighs them as any other word
+// (model/, docs/MODEL.md).
+//
+// NginxionS: the indicators are weighed on the values that describe what the client asks for, not on the path
+// "/" and not on headers: with bhw_one_endpoint active the path "/" alone scored high (the share of specials of
+// "/" is 100%), so any legitimate burst of values of one endpoint (the learning of a site, an API client, the
+// legitimate requests of GoTestWAF from the same address as the attacks) was refused by its path. The scanner of
+// one endpoint is weighed on a value that is one token: a natural-language query, a comma-separated list or a
+// "url=..." value is not a dictionary value. bhw_paths_* (the number of paths of the client) and bhw_values_ are
+// not weighed: in the model they were negative (the browsed sites of the traffic of training walk many paths),
+// and they suppressed the words of the attacks from clients with many paths. The paths of a fuzzer are weighed
+// by bhw_notfound_* (its answers 404).
+namespace {
+
+bool
+isSingleTokenValue(const std::string &value)
+{
+    if (value.empty()) {
+        return false;
+    }
+    for (unsigned char c : value) {
+        if (std::isspace(c) || c == ',' || c == '=' || c == '@' || c == '<' || c == '>' || c == '?') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool
+behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res)
+{
+    if (res.location == "header" || res.location == "cookie" || res.location == "referer") {
+        return false;
+    }
+    if (indicator.compare(0, 10, "bhw_paths_") == 0 || indicator == "bhw_values_") {
+        return false;
+    }
+    if (indicator == "bhw_one_endpoint") {
+        if (res.location != "url_param" && res.location != "body") {
+            return false;
+        }
+        if (!isSingleTokenValue(res.unescaped_line)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+}
+
+double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolName, bool applyLearning)
+{
+    std::string source = m_transaction->getSourceIdentifier();
+
+    // Extract set of keyword_matches from keyword_matches, then from ngtags
+    Waap::Keywords::KeywordsSet keywordsSet;
+    Waap::Keywords::computeKeywordsSet(keywordsSet, res.keyword_matches, res.found_patterns);
+
+    // NginxionS: the behavior indicators are added to the values of the request (see behaviorIndicatorApplies
+    // above), once, before the words of the value are counted: the dump of the features (the training) reads
+    // them.
     for (const std::string &indicator : m_transaction->getBehaviorIndicators()) {
+        if (!behaviorIndicatorApplies(indicator, res)) {
+            continue;
+        }
         if (keywordsSet.find(indicator) == keywordsSet.end()) {
             keywordsSet.insert(indicator);
         }

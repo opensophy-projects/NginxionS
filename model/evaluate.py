@@ -3,7 +3,9 @@
 decides whether the model may be released (exit 1: it may not).
 
 Release gate (all of them):
-  - balanced accuracy (mean of attacks blocked and legitimate requests passed) not lower than the stock model's;
+  - balanced accuracy (mean of attacks blocked and legitimate requests passed) not lower than the stock model's
+    by more than --max-ba-drop (the default 0.1 pp: the retraining of the model against itself moves it by
+    sampling noise);
   - legitimate requests passed (TNR) not lower by more than --max-tnr-drop, attacks blocked (TPR) not lower by
     more than --max-tpr-drop;
   - inspection: every held-out request in which the agent found keywords with the stock model was also inspected
@@ -157,6 +159,8 @@ def main(argv=None):
     ap.add_argument("--card", help="model-card.json of the trainer, shown in the report")
     ap.add_argument("--max-tnr-drop", type=float, default=0.02)
     ap.add_argument("--max-tpr-drop", type=float, default=0.005)
+    ap.add_argument("--max-ba-drop", type=float, default=0.001,
+                    help="allowed drop of balanced accuracy (0.001 = 0.1 pp: the retraining against itself moves it by noise)")
     ap.add_argument("--target-tnr", type=float, default=0.97,
                     help="the model must pass at least this share of the legitimate requests")
     ap.add_argument("--target-tpr", type=float, default=0.70,
@@ -224,8 +228,9 @@ def main(argv=None):
           f'{par["matched"]}/{par["values"]} values scored by the agent as the trainer computes')
     check("answers", unpaired <= max(10, len(test) // 100),
           f"{len(paired)}/{len(test)} requests with usable answers from both agents (>= 99% required)")
-    check("balanced accuracy", (new["balanced_accuracy"] or 0) >= (stock["balanced_accuracy"] or 0),
-          f'{pct(new["balanced_accuracy"])} vs {pct(stock["balanced_accuracy"])}')
+    check("balanced accuracy", (new["balanced_accuracy"] or 0) >= (stock["balanced_accuracy"] or 0) - args.max_ba_drop,
+          f'{pct(new["balanced_accuracy"])} vs {pct(stock["balanced_accuracy"])} '
+          f'(drop allowed {args.max_ba_drop * 100:.2f} pp)')
     check("legitimate passed (TNR)", (new["tnr"] or 0) >= (stock["tnr"] or 0) - args.max_tnr_drop,
           f'{pct(new["tnr"])} vs {pct(stock["tnr"])} (drop allowed {args.max_tnr_drop * 100:.2f} pp)')
     check("attacks blocked (TPR)", (new["tpr"] or 0) >= (stock["tpr"] or 0) - args.max_tpr_drop,

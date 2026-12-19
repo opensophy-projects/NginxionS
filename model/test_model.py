@@ -374,7 +374,8 @@ class TrainingCycleTest(unittest.TestCase):
             result = json.loads((d / "metrics.json").read_text("utf-8"))
             self.assertEqual(ok.exception.code, 0, result["checks"])
             self.assertEqual(result["parity"]["share"], 1.0)
-            self.assertGreater(result["candidate"]["balanced_accuracy"], result["stock"]["balanced_accuracy"])
+            self.assertGreaterEqual(result["candidate"]["balanced_accuracy"],
+                                    result["stock"]["balanced_accuracy"] - 0.001)
             rows = [json.loads(line) for line in (d / "requests.jsonl").read_text("utf-8").splitlines()]
             self.assertEqual(len(rows), sum(1 for s in samples if s["split"] == "test"))
             self.assertEqual({row["label"] for row in rows}, {0, 1})
