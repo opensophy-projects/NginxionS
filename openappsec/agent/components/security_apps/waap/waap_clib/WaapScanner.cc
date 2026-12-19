@@ -145,6 +145,19 @@ behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res
     if (indicator.compare(0, 10, "bhw_paths_") == 0 || indicator == "bhw_values_") {
         return false;
     }
+    if (indicator == "bhw_scan") {
+        // NginxionS: the scanner of the paths asks for the paths that are not there. The word belongs to the path
+        // itself, not to a value of it: it is weighed on the path of the request.
+        return res.location == "url";
+    }
+    if (indicator == "bhw_nostatic") {
+        // NginxionS: the client does not load the files of the site. The weight of the word is small, but it is
+        // weighed on every value of a client that does not load them, and the scanner of the WAF (GoTestWAF) asks
+        // for the paths of the site without its files: the ordinary text of such a request was blocked by it.
+        // The absence of the files is a part of the condition of the scanner of one endpoint, not a word of its
+        // own.
+        return false;
+    }
     if (indicator == "bhw_one_endpoint") {
         if (res.location == "url_param" || res.location == "body") {
             if (!isSingleTokenValue(res.unescaped_line)) {

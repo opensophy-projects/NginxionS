@@ -26,7 +26,8 @@ isDigit(const char c)
 bool
 isAddedByAgent(const std::string &name)
 {
-    // the indicators of the window of the behavior: bhw_paths_*, bhw_values_*, bhw_notfound_*, bhw_nostatic
+    // the indicators of the window of the behavior: bhw_paths_*, bhw_values_*, bhw_notfound_*, bhw_nostatic,
+    // bhw_scan, bhw_one_endpoint*, and the words the agent adds to them
     if (startsWith(name, "bhw_")) return true;
 
     // the feature of a call of a function (the value holds code, not a word of a dictionary)

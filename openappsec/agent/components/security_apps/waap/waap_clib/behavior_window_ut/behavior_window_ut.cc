@@ -148,6 +148,29 @@ TEST(BehaviorWindow, a_client_with_random_parameter_names_is_not_a_stable_scanne
     EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_one_endpoint")));
 }
 
+TEST(BehaviorWindow, the_scanner_of_the_paths_is_named_with_the_first_answer_404)
+{
+    // NginxionS: the scanner of the paths of a site asks for what is not there. The word of the scanner of the
+    // paths appears with the first answer 404, so the first requests of the list are not lost (the wave of the
+    // 404s is named later).
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    ind = window.record("client-18", req(1000, "/license.txt", 404));
+    EXPECT_THAT(ind.names, Contains(HasSubstr("bhw_scan")));
+    // the wave of the answers is named later
+    EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_notfound"))));
+}
+
+TEST(BehaviorWindow, a_client_that_gets_no_404_is_not_a_scanner_of_the_paths)
+{
+    Waap::Behavior::Window window(60, 128);
+    Waap::Behavior::Indicators ind;
+    for (uint64_t i = 0; i < 20; i++) {
+        ind = window.record("client-19", req(1000 + i, "/index.html", 200, true));
+    }
+    EXPECT_THAT(ind.names, Not(Contains(HasSubstr("bhw_scan"))));
+}
+
 TEST(BehaviorWindow, a_blocked_client_keeps_its_window_alive)
 {
     // NginxionS: the block page answers before the server, so a blocked request is not recorded in the window.
