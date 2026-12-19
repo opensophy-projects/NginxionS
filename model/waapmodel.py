@@ -33,8 +33,10 @@ BEHAVIOR_FEATURE = re.compile(r"^bhw_")
 # The feature of a call of a function, added by the agent (WaapScanner.cc): the value holds code ("alert.call(null,1)"),
 # not a word of a dictionary.
 CODE_CALL_FEATURE = "code_call"
-# the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object (".call")
-CALL_KEYWORD = re.compile(r"^([a-z_][a-z0-9_]*\(|\.[a-z_][a-z0-9_]*)$")
+# the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object
+# (".call"): the name of the function is short and of letters, so the noise of a payload ("[4(", "/z(",
+# "and constant(") is not a call
+CALL_KEYWORD = re.compile(r"^([a-z_][a-z0-9_]{0,11}\(|\.[a-z_][a-z0-9_]{0,11})$")
 
 
 def is_added_by_agent(feature):

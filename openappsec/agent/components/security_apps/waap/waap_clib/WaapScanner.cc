@@ -86,12 +86,14 @@ isSingleTokenValue(const std::string &value)
 bool
 isCallKeyword(const std::string &keyword)
 {
-    // "call(", "apply(", "eval(" - a word of a signature that is a call of a function
-    if (keyword.size() < 2 || keyword.back() != '(') {
+    // "call(", "apply(", "eval(" - a word of a signature that is a call of a function. The name of the function
+    // is short and of letters: the noise of a payload ("[4(", "/z(", "and constant(") is not a call.
+    if (keyword.size() < 2 || keyword.size() > 13 || keyword.back() != '(') {
         return false;
     }
-    for (unsigned char c : keyword) {
-        if (!std::isalnum(c) && c != '_') {
+    // the name of the function is before the parenthesis
+    for (size_t i = 0; i + 1 < keyword.size(); i++) {
+        if (!std::isalnum(static_cast<unsigned char>(keyword[i])) && keyword[i] != '_') {
             return false;
         }
     }
@@ -101,12 +103,13 @@ isCallKeyword(const std::string &keyword)
 bool
 isMethodCallKeyword(const std::string &keyword)
 {
-    // ".call", ".execute" - a method of an object ("alert.call(null,1)")
-    if (keyword.size() < 2 || keyword[0] != '.') {
+    // ".call", ".apply" - a method of an object ("alert.call(null,1)"). Only a short name of letters: the noise
+    // of a payload ("[4(", "/z(") is not a method.
+    if (keyword.size() < 2 || keyword.size() > 12 || keyword[0] != '.') {
         return false;
     }
     for (size_t i = 1; i < keyword.size(); i++) {
-        if (!std::isalnum(static_cast<unsigned char>(keyword[i])) && keyword[i] != '_') {
+        if (!std::isalpha(static_cast<unsigned char>(keyword[i])) && keyword[i] != '_') {
             return false;
         }
     }

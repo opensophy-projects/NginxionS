@@ -74,6 +74,9 @@ class WaapModelTest(unittest.TestCase):
         self.assertTrue(waapmodel.holds_call_of_function([".call", "call(", "null"]))
         self.assertTrue(waapmodel.holds_call_of_function(["apply(", "null", "null,"]))
         self.assertTrue(waapmodel.holds_call_of_function([".call"]))
+        self.assertTrue(waapmodel.holds_call_of_function(["call("]))
+        # the noise of a payload is not a call
+        self.assertFalse(waapmodel.holds_call_of_function(["[4(", "/z(", "(("]))
         # a word of a dictionary is not a call
         self.assertFalse(waapmodel.holds_call_of_function(["or", "select", "union"]))
         self.assertFalse(waapmodel.holds_call_of_function([]))
