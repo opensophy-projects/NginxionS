@@ -42,7 +42,7 @@ SCANNER_VALUES_FEATURE = "bhw_scanner_values"
 # score the values differently (the gate of parity).
 AGENT_WEIGHTS = {
     SCAN_PATHS_FEATURE: 20.0,
-    SCANNER_VALUES_FEATURE: 12.0,
+    SCANNER_VALUES_FEATURE: 16.0,
 }
 # the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object
 # (".call"): the name of the function is short and of letters, so the noise of a payload ("[4(", "/z(",

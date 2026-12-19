@@ -23,8 +23,11 @@ const char SCANNER_VALUES[] = "bhw_scanner_values";
 // weighs "/license.txt" at -17.5 against the -19.8 of its intercept)
 const double SCAN_PATHS_COEF = 20.0;
 
-// the weight of the word of the fuzzer of a dictionary whose values are not one token
-const double SCANNER_VALUES_COEF = 12.0;
+// the weight of the word of the fuzzer of a dictionary whose values are not one token. The words of the
+// signatures see a command ("which curl", "which wget") as ordinary words (the model gives them a weight near
+// zero: they are ordinary words of the sites), so the word of the fuzzer has to lift the value over the
+// threshold by itself.
+const double SCANNER_VALUES_COEF = 16.0;
 
 static bool
 startsWith(const std::string &name, const char *prefix)
