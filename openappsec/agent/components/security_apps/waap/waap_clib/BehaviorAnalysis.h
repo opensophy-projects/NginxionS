@@ -3,6 +3,7 @@
 #ifndef __WAF2_BEHAVIOR_H__f1edd27e
 #define __WAF2_BEHAVIOR_H__f1edd27e
 
+#include <cstddef>
 #include <string>
 #include <vector>
 #include <map>
@@ -135,6 +136,11 @@ struct BehaviorAnalysisInputData {
     double score;
     double fp_mitigation_score; // calculated outside before analyze_behavior() !!!
     std::string location;
+    // NginxionS: the number of the words of the behavior that the agent added to the value (the scanner of the
+    // paths, the fuzzer of a dictionary). They are evidence as well: a value of one word ("dir", "id") that the
+    // client of a scanner of a dictionary asks again and again is an attack, and the reputation of the client
+    // has to fall, or the threshold stays above it.
+    size_t behavior_word_count = 0;
 };
 
 class BehaviorAnalyzer {

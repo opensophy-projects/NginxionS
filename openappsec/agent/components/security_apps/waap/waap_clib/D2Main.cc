@@ -30,6 +30,9 @@ D2OutputData D2Main::analyzeData(const D2InputData& inputData)
 
     behaviorInput.fp_mitigation_score = d2Output.fpMitigationScore;
     behaviorInput.keyword_matches = inputData.keywordMatches;
+    // NginxionS: the words of the behavior count as the words of the signatures when the reputation of the source
+    // is punished (BehaviorAnalysis.cc): a fuzzer of a dictionary asks one endpoint again and again.
+    behaviorInput.behavior_word_count = inputData.behaviorWordCount;
     behaviorInput.score = inputData.score;
     behaviorInput.site_id = inputData.siteId;
     behaviorInput.short_uri = inputData.uri;
