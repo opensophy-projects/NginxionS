@@ -1,0 +1,64 @@
+name: tmp fetch artifacts
+on:
+  push:
+    branches: [tmp/fetch]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: fetch logs and artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request, json, os, zipfile, io, base64
+          token=os.environ['GH_TOKEN']
+          repo='opensophy-projects/NginxionS'
+          class NR(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return urllib.request.Request(newurl, headers={'Accept':'application/vnd.github+json'})
+          def get(url):
+              req=urllib.request.Request(url, headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
+              return urllib.request.build_opener(NR).open(req, timeout=120).read()
+          outdir='tmpdata'; os.makedirs(outdir, exist_ok=True)
+          # logs of failed jobs
+          for name,jid in [('gui',155390938291),('waf-score',155390938359)]:
+              try:
+                  data=get(f'https://api.github.com/repos/{repo}/actions/jobs/{jid}/logs')
+                  open(f'{outdir}/{name}-log.txt','wb').write(data)
+                  print(name, len(data))
+              except Exception as e: print('log err',name,e)
+          # artifacts
+          run=50365466448
+          arts=json.loads(get(f'https://api.github.com/repos/{repo}/actions/runs/{run}/artifacts?per_page=100'))['artifacts']
+          art=next(a for a in arts if a['name']=='waf-model')
+          z=zipfile.ZipFile(io.BytesIO(get(art['archive_download_url'])))
+          for n in z.namelist():
+              if any(n.endswith(x) for x in ('report.md','metrics.json','model-card.json','train.log','perf.json')):
+                  data=z.read(n)
+                  if n.endswith('train.log'): data=data[-400000:]
+                  fn=os.path.basename(n)
+                  open(f'{outdir}/training-{fn}','wb').write(data)
+                  print('saved',n,len(data))
+          run=50365466699
+          arts=json.loads(get(f'https://api.github.com/repos/{repo}/actions/runs/{run}/artifacts?per_page=100'))['artifacts']
+          for a in arts:
+              if a['name'] in ('tests-waf-score','tests-gui'):
+                  z=zipfile.ZipFile(io.BytesIO(get(a['archive_download_url'])))
+                  for n in z.namelist():
+                      if n.endswith('/') or z.getinfo(n).file_size>3000000: continue
+                      data=z.read(n)
+                      fn=a['name']+'-'+n.replace('/','_')
+                      open(f'{outdir}/{fn}','wb').write(data)
+                      print('saved',a['name'],n,len(data))
+          PY
+          git config user.name opensophy-projects
+          git config user.email veilstack.it@gmail.com
+          git checkout -B tmp/data
+          git add tmpdata
+          git commit -m "Temporary artifacts for inspection [skip ci]"
+          git push -f origin HEAD:tmp/data
