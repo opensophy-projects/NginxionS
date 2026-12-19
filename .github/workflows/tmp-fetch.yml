@@ -23,26 +23,20 @@ jobs:
           def get(url):
               req=urllib.request.Request(url, headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'})
               return urllib.request.build_opener(NR).open(req, timeout=240).read()
-          os.makedirs('tmpdata3', exist_ok=True)
-          try:
-              data=get(f'https://api.github.com/repos/{repo}/actions/jobs/155668921356/logs')
-              open('tmpdata3/train-log.txt','wb').write(data[-900000:])
-          except Exception as e: print('log err',e)
-          try:
-              z=zipfile.ZipFile(io.BytesIO(get('https://api.github.com/repos/opensophy-projects/NginxionS/actions/artifacts/17296600442/zip')))
-              for n in z.namelist():
-                  if n.endswith('/'): continue
-                  base=os.path.basename(n)
-                  if base in ('report.md','metrics.json','model-card.json','waap.data','perf.md','requests.jsonl'):
-                      data=z.read(n)
-                      if base=='requests.jsonl': data=data[-3000000:]
-                      open('tmpdata3/'+base,'wb').write(data)
-                      print('saved',base,len(data))
-          except Exception as e: print('art err',e)
+          os.makedirs('tmpdata4', exist_ok=True)
+          z=zipfile.ZipFile(io.BytesIO(get('https://api.github.com/repos/opensophy-projects/NginxionS/actions/artifacts/17296020346/zip')))
+          for n in z.namelist():
+              if n.endswith('/'): continue
+              base=os.path.basename(n)
+              if base in ('waf-score.md','gotestwaf.json','gotestwaf.csv','gotestwaf.log'):
+                  data=z.read(n)
+                  if base=='gotestwaf.log': data=data[-100000:]
+                  open('tmpdata4/'+base,'wb').write(data)
+                  print('saved',base,len(data))
           PY
           git config user.name opensophy-projects
           git config user.email veilstack.it@gmail.com
           git checkout -B tmp/data
-          git add tmpdata3
-          git commit -m "Temporary model artifact 3 [skip ci]"
+          git add tmpdata4
+          git commit -m "Temporary waf-score report [skip ci]"
           git push -f origin HEAD:tmp/data
