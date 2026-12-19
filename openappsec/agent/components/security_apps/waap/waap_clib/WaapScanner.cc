@@ -240,11 +240,34 @@ stableScannerApplies(const Waf2ScanResult &res, const std::string &uri)
         return isFuzzingValue(query.substr(eq + 1));
     }
     return false;
+// NginxionS: the behavior of the client says something about this value: the path of a scanner of the paths
+// (the client got a 404) or the value of a fuzzer of a dictionary (one endpoint, one parameter name, and the
+// value is not one token). The value is scored even when the signatures found nothing in it: the words of the
+// signatures do not see a path at all, and without this the word of the behavior never reaches the score.
+bool
+hasBehaviorWord(const std::vector<std::string> &indicators, const std::string &location)
+{
+    for (const std::string &indicator : indicators) {
+        if (indicator == "bhw_scan") {
+            // the word of the scanner of the paths belongs to the path itself
+            if (location == "url") {
+                return true;
+            }
+            continue;
+        }
+        if (indicator == "bhw_one_endpoint_stable") {
+            // the word of the fuzzer of a dictionary belongs to the value of the parameter
+            if (location == "url_param" || location == "body") {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 }
 
-double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolName, bool applyLearning)
+}
 {
     std::string source = m_transaction->getSourceIdentifier();
 
@@ -718,6 +741,16 @@ int Waap::Scanner::onKv(const char* k, size_t k_len, const char* v, size_t v_len
                 "' v='" << value << "'";
             m_transaction->addNote("sv:" + res.location + (res.param_name.empty() ? "" : "/" + res.param_name));
         }
+    } else if (hasBehaviorWord(m_transaction->getBehaviorIndicators(), dp.m_key.first())) {
+        // NginxionS: the signatures found nothing in the value, but the behavior of the client says something
+        // about it: the path of a scanner of the paths, the value of a fuzzer of a dictionary. The value is
+        // scored anyway: without it the word of the behavior never reaches the score, and the first requests of
+        // a list of a fuzzer went through.
+        res.clear();
+        res.location = dp.m_key.first();
+        res.param_name = dp.m_key.str();
+        res.unescaped_line = unescape(value);
+        suspiciousHit(res, dp, dp.m_key.first(), dp.m_key.str(), key);
     }
 
     return 0;
