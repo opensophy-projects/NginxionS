@@ -77,6 +77,7 @@ public:
     virtual const std::string& getRemoteAddr() const = 0;
     virtual const std::string getUri() const = 0;
     virtual const std::string getUriStr() const = 0;
+    virtual const std::string &getRawUri() const = 0;
     virtual const std::string& getSourceIdentifier() const = 0;
     virtual const std::string getCurrentWebUserResponse() = 0;
     virtual double getScore() const = 0;

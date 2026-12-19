@@ -39,9 +39,26 @@ const std::string Waap::Scanner::xmlEntityAttributeId = "08a80340-06d3-11ea-9f87
 namespace {
 
 bool
+hasEncodedSeparator(const std::string &value)
+{
+    for (size_t i = 0; i + 2 < value.size(); i++) {
+        if (value[i] != '%') {
+            continue;
+        }
+        const char a = static_cast<char>(std::tolower(static_cast<unsigned char>(value[i + 1])));
+        const char b = static_cast<char>(std::tolower(static_cast<unsigned char>(value[i + 2])));
+        if ((a == '2' && (b == '0' || b == 'c')) || (a == '3' && (b == 'c' || b == 'd' || b == 'e' || b == 'f')) ||
+            (a == '4' && b == '0')) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool
 isSingleTokenValue(const std::string &value)
 {
-    if (value.empty()) {
+    if (value.empty() || hasEncodedSeparator(value)) {
         return false;
     }
     for (unsigned char c : value) {
@@ -53,7 +70,7 @@ isSingleTokenValue(const std::string &value)
 }
 
 bool
-behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res)
+behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res, const std::string &uri)
 {
     if (res.location == "header" || res.location == "cookie" || res.location == "referer") {
         return false;
@@ -62,10 +79,24 @@ behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res
         return false;
     }
     if (indicator == "bhw_one_endpoint") {
-        if (res.location != "url_param" && res.location != "body") {
-            return false;
-        }
-        if (!isSingleTokenValue(res.unescaped_line)) {
+        if (res.location == "url_param" || res.location == "body") {
+            if (!isSingleTokenValue(res.unescaped_line)) {
+                return false;
+            }
+        } else if (res.location == "url") {
+            // the path "/" is weighed by the scanner only when the query of this request is one token: the value
+            // of a dictionary fuzzer ("?p=123456"), not a natural-language query or a comma-separated list
+            const size_t queryStart = uri.find('?');
+            if (queryStart == std::string::npos) {
+                return false;
+            }
+            const std::string query = uri.substr(queryStart + 1);
+            const size_t eq = query.find('=');
+            const std::string value = eq == std::string::npos ? query : query.substr(eq + 1);
+            if (!isSingleTokenValue(value)) {
+                return false;
+            }
+        } else {
             return false;
         }
     }
@@ -85,8 +116,9 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
     // NginxionS: the behavior indicators are added to the values of the request (see behaviorIndicatorApplies
     // above), once, before the words of the value are counted: the dump of the features (the training) reads
     // them.
+    const std::string uri = m_transaction->getRawUri();
     for (const std::string &indicator : m_transaction->getBehaviorIndicators()) {
-        if (!behaviorIndicatorApplies(indicator, res)) {
+        if (!behaviorIndicatorApplies(indicator, res, uri)) {
             continue;
         }
         if (keywordsSet.find(indicator) == keywordsSet.end()) {

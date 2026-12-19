@@ -115,6 +115,10 @@ const std::string Waf2Transaction::getUriStr() const
 {
     return normalize_uri(m_uriStr);
 }
+const std::string &Waf2Transaction::getRawUri() const
+{
+    return m_uriStr;
+}
 bool Waf2Transaction::isSuspicious() const
 {
     return !!m_scanResult;

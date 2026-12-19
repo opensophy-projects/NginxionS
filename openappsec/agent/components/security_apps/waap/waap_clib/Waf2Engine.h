@@ -82,7 +82,8 @@ public:
     const std::vector<std::string> &getBehaviorIndicators() const;
     const std::string& getRemoteAddr() const;
     virtual const std::string getUri() const;
-    const std::string getUriStr() const;
+    virtual const std::string getUriStr() const;
+    virtual const std::string &getRawUri() const;
     const std::string& getSourceIdentifier() const;
     virtual const std::string getUserAgent() const;
     const std::string getParam() const;
