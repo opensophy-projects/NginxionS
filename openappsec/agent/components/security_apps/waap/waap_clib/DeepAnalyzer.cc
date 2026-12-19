@@ -124,11 +124,13 @@ AnalysisResult DeepAnalyzer::Impl::analyzeData(IWaf2Transaction* pWaf2Trans, con
     // value count: the indicators of the paths and of the values of the window are not words of a value.
     size_t behaviorWords = 0;
     for (const std::string &indicator : pWaf2Trans->getBehaviorIndicators()) {
-        if (indicator.compare(0, 10, "bhw_paths_") == 0 || indicator == "bhw_values_" ||
-            indicator == "bhw_nostatic") {
-            continue;
+        // NginxionS: only the words that name the client a scanner count: the fuzzer of a dictionary, the stable
+        // scanner of one endpoint and the scanner of the paths. The words about the answers of the server and
+        // about the files of the site say nothing about the client itself.
+        if (indicator == "bhw_one_endpoint" || indicator == "bhw_one_endpoint_stable" ||
+            indicator == "bhw_scan") {
+            behaviorWords++;
         }
-        behaviorWords++;
     }
     input.behaviorWordCount = behaviorWords;
     input.score = pWaf2Trans->getScore();
