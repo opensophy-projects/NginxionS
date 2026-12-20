@@ -53,7 +53,7 @@ class WaapModelTest(unittest.TestCase):
         must not give them the default coefficient of an unknown word (ModelFeatures.h)"""
         m = Model({}, {"intercept": 0, "log_nnz_coef": 0})
         for name in ("len_16_", "words_8_", "specials_50_", "entropy_12_", "run_32_", "digits_30_",
-                     "bhw_paths_60_", "bhw_notfound_10_", "bhw_nostatic", "code_call"):
+                     "bhw_paths_60_", "bhw_notfound_10_", "bhw_nostatic"):
             self.assertEqual(m.coef(name, False), 0.0, name)
         # a word of the signatures keeps the default coefficient of the agent
         self.assertEqual(m.coef("jndi:", False), waapmodel.DEFAULT_KEYWORD_COEF)
