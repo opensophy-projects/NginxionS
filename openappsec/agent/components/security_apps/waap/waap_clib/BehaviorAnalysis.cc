@@ -287,7 +287,20 @@ ReputationData BehaviorAnalyzer::analyze_behavior(BehaviorAnalysisInputData& dat
     }
     else
     {
-        quickLearn(siteId, source, userAgent, data.uri);
+        // NginxionS: the client that the behavior named a scanner does not learn as an ordinary one: its requests
+        // without a word of the signatures (the ordinary text of a site, "time he came.") are a part of the
+        // fuzzer, and every one of them raised the reputation of the source and the threshold of the next
+        // request of the list with it. The score of the request is the score of the behavior then.
+        if (data.behavior_word_count == 0) {
+            quickLearn(siteId, source, userAgent, data.uri);
+        } else {
+            m_buckets[siteId]->putAttack(data.short_uri,
+                data.score * data.fp_mitigation_score / 10,
+                source,
+                userAgent,
+                userAgentSource,
+                data.location);
+        }
     }
 
     output = m_buckets[siteId]->getInfo(source, userAgent, userAgentSource);
