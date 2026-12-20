@@ -244,6 +244,21 @@ class PayloadRegistryTest(unittest.TestCase):
             self.assertEqual({s["session"] for s in samples}, {"payloads:repo/FuzzLists/dirs.txt"})
             self.assertEqual(len(samples), 2)
 
+    def test_the_code_blocks_of_the_documents_are_payloads(self):
+        """the collections keep many payloads in the code blocks of their documents (README.md), not in .txt"""
+        from urllib.parse import parse_qs, urlsplit
+        from payload_registry import build
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d, "repo", "Server Side Template Injection")
+            folder.mkdir(parents=True)
+            (folder / "README.md").write_text(
+                "# Template injection\nprose before\n```\n{{7*7}}\n{{config.items()}}\n```\nprose after\n",
+                "utf-8")
+            samples = list(build(Path(d), None, "get"))
+            self.assertEqual({s["category"] for s in samples}, {"Template_Injection"})
+            values = {parse_qs(urlsplit(s["url"]).query)["p"][0] for s in samples}
+            self.assertEqual(values, {"{{7*7}}", "{{config.items()}}"})
+
     def test_the_path_lists_are_sent_as_url_paths(self):
         """dirbuster and the toplist ask for paths of the site, not for values of one endpoint: the window of the
         behavior sees the paths and the 404 of the upstream; the payload lists stay query values"""

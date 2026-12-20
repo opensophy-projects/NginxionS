@@ -15,6 +15,9 @@ Sources (clone them, --depth 1, into the directory of `--root`):
   1N3/IntruderPayloads                 the payloads of Burp Suite and the fuzz lists
   openappsec/mgm-web-attack-payloads   the payloads of the nuclei templates and their false positives
 
+The payloads of the collections live both in text lists and in the code blocks of their documents (README.md):
+both are read, and the code blocks of the documents of a class are filtered to lines that look like an attack.
+
 The scripts of HID devices (hak5/usbrubberducky-payloads) are not HTTP requests: as values of a query they are
 ordinary text and are not part of the set.
 
@@ -42,6 +45,11 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:105.0) Gecko/20100101 Firefox
 
 # the markers of a comment: the text after them is not a payload
 COMMENT_MARKERS = ("#", "//", "--", "/*")
+# a command of a tool in a code block of a document ("python3 tplmap.py ..."), not a payload
+TOOL_COMMAND = re.compile(
+    r"^\s*(\$|>)?\s*(python[0-9.]*|pip[0-9]*|git|npm|npx|docker|tinja|sstimap|tplmap|java\s+-jar|ruby\s+|perl\s+|"
+    r"go\s+run|curl\s+https?://|wget\s+https?://)", re.I)
+MARKDOWN_SUFFIXES = (".md", ".markdown")
 # the noise of the lists of the scanners
 NOISE_PREFIXES = ("ACTIVE", "PASSIVE")
 # a payload shorter than this is noise (one punctuation mark), and a model that learns it blocks the ordinary
@@ -67,7 +75,12 @@ ATTACK_SIGN = re.compile(
     r"<\?php|<!ENTITY|<!DOCTYPE|\bsystem\s*\(|"
     r"\bfile\s*=|__proto__|constructor\s*\[|prototype\b|"
     r"\bbase64_decode\b|\bfromCharCode\b|\bchar\s*\(|\bconcat\s*\(|\bhex\s*\(|\bchr\s*\(|"
-    r"\bcat\s+/\b|\bmore\b|\btype\b\s+/|<\?=|<\?)"
+    r"\bcat\s+/\b|\bmore\b|\btype\b\s+/|<\?=|<\?|"
+    # server side templates, injection documents and mail commands
+    r"\{\{|\$\{|<%=|#\{|\*\{|@\(|"
+    r"\(uid=|\(cn=|userpassword|objectclass|"
+    r"\$where|\$ne|\$gt|\$gte|\$lt|\$lte|\$regex|\$exists|\$or\b|\$and\b|\$in\b|\$nin\b|"
+    r"\bRCPT\s+TO\b|\bMAIL\s+FROM\b|\bHELO\b|\bEHLO\b|%0d%0a|set-cookie\s*:)"
 )
 # the examples of the credentials of a cloud: a scanner of secrets takes them for the real ones
 CREDENTIAL_LINE = re.compile(
@@ -98,6 +111,7 @@ CLASS_HINTS = [
     (r"(?i)\b(redirect)\b", "Open_Redirect"),
     (r"(?i)\b(ldap)\b", "LDAP_Injection"),
     (r"(?i)\b(nosql|mongo)\b", "NoSQL_Injection"),
+    (r"(?i)\b(mail|smtp|email.?header)\b", "Mail_Injection"),
     (r"(?i)\b(graphql)\b", "GraphQL_Injection"),
     (r"(?i)\b(smuggl|desync)\b", "HTTP_Request_Smuggling"),
     (r"(?i)\b(deserial|serializ)\b", "Insecure_Deserialization"),
@@ -265,22 +279,61 @@ def is_text_file(path):
     return printable / len(text) > 0.95
 
 
+def markdown_code_lines(path):
+    """the lines of the fenced code blocks of a document: the payloads of the collections live there too"""
+    marker = None
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            current = stripped[:3]
+            if marker is None:
+                marker = current
+            elif current == marker:
+                marker = None
+            continue
+        if marker is not None:
+            yield line
+
+
+def payload_lines(path):
+    """the lines of a payload list or the code blocks of a document"""
+    if path.suffix.lower() in MARKDOWN_SUFFIXES:
+        for line in markdown_code_lines(path):
+            if TOOL_COMMAND.match(line):
+                continue
+            yield line
+        return
+    try:
+        yield from path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return
+
+
 def iter_text_files(root):
     """the files of the sources with their payloads: (the repository, the path, the class of the attack)"""
     for repo_dir in sorted(p for p in root.iterdir() if p.is_dir()):
         if repo_dir.name.lower() in SKIP_DIRS or repo_dir.name.lower() in NON_HTTP_REPOS:
             continue
-        for path in sorted(repo_dir.rglob("*.txt")):
-            if path.name.lower() in SKIP_NAMES:
-                continue
-            parts = path.relative_to(repo_dir).parts
-            if any(p.lower() in SKIP_DIRS for p in parts):
-                continue
-            if not is_text_file(path):
-                # a collection of the scanners in a zip archive: its bytes are not payloads
-                continue
-            cls = guess_class(path.as_posix()) or guess_class(path.parent.name) or "Fuzzing"
-            yield repo_dir.name, path, cls
+        for suffix in ("*.txt", "*.md", "*.markdown"):
+            for path in sorted(repo_dir.rglob(suffix)):
+                if path.name.lower() in SKIP_NAMES:
+                    continue
+                parts = path.relative_to(repo_dir).parts
+                if any(p.lower() in SKIP_DIRS for p in parts):
+                    continue
+                if not is_text_file(path):
+                    # a collection of the scanners in a zip archive: its bytes are not payloads
+                    continue
+                cls = guess_class(path.as_posix()) or guess_class(path.parent.name)
+                is_md = path.suffix.lower() in MARKDOWN_SUFFIXES
+                if is_md and cls is None:
+                    # a document that is not about one class of attacks (a methodology note) is not a list
+                    continue
+                yield repo_dir.name, path, cls or "Fuzzing"
 
 
 def build(root, mgm_root=None, forms="both"):
@@ -289,17 +342,17 @@ def build(root, mgm_root=None, forms="both"):
     seen = set()
     exclude = mgm_false_positives(mgm_root) if mgm_root else set()
     for repo_name, path, cls in iter_text_files(root):
-        try:
-            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        except (OSError, UnicodeDecodeError):
-            continue
         relative = path.relative_to(root / repo_name).as_posix()
         as_path = is_path_list(relative)
-        for raw in lines:
+        is_md = path.suffix.lower() in MARKDOWN_SUFFIXES
+        for raw in payload_lines(path):
             if is_comment_or_noise(raw):
                 continue
             payload = normalize(raw)
             if not payload or not usable_payload(payload):
+                continue
+            if is_md and not looks_like_attack(payload):
+                # a line of a code block of a document that is not a payload (a note, a command of a tool)
                 continue
             if is_wordlist_entry(payload):
                 # a word of a list (a name, a password) without a sign of an attack: the model must not learn it
