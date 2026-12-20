@@ -33,6 +33,17 @@ BEHAVIOR_FEATURE = re.compile(r"^bhw_")
 # The feature of a call of a function, added by the agent (WaapScanner.cc): the value holds code ("alert.call(null,1)"),
 # not a word of a dictionary.
 CODE_CALL_FEATURE = "code_call"
+# The feature of the scanner of the paths, added by the agent (BehaviorWindow.cc): the client got a 404.
+SCAN_PATHS_FEATURE = "bhw_scan"
+# The feature of the fuzzer of a dictionary whose values are not one token, added by the agent (WaapScanner.cc).
+SCANNER_VALUES_FEATURE = "bhw_scanner_values"
+# The weights the agent sets for these words itself (ModelFeatures.cc of the agent, WaapScores.cc): they are decisions
+# of the agent, not words the model learns. The trainer weighs them the same way, or the agent and the trainer would
+# score the values differently (the gate of parity).
+AGENT_WEIGHTS = {
+    SCAN_PATHS_FEATURE: 20.0,
+    SCANNER_VALUES_FEATURE: 16.0,
+}
 # the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object
 # (".call"): the name of the function is short and of letters, so the noise of a payload ("[4(", "/z(",
 # "and constant(") is not a call
@@ -43,6 +54,11 @@ def is_added_by_agent(feature):
     """a feature the agent adds itself, not a word of the signatures (ModelFeatures.h of the agent)"""
     return bool(NUMERIC_FEATURE.match(feature) or BEHAVIOR_FEATURE.match(feature)
                 or feature == CODE_CALL_FEATURE)
+
+
+def agent_weight(feature):
+    """the weight the agent sets for a word itself (ModelFeatures.cc), or None when the model weighs it"""
+    return AGENT_WEIGHTS.get(feature)
 
 
 def holds_call_of_function(keywords):
@@ -96,6 +112,11 @@ class Model:
 
     def coef(self, feature, combination):
         """the coefficient the agent uses for a feature of a value (WaapScores.cc)"""
+        # NginxionS: the words whose weight the agent sets itself (the scanner of the paths, the fuzzer of a
+        # dictionary): the model does not weigh them, the agent does (WaapScores.cc, ModelFeatures.cc).
+        weight = agent_weight(feature)
+        if weight is not None and not combination:
+            return weight
         entry = self.entries.get(feature)
         if combination:
             if entry is not None and entry.get("type") == TYPE_SPECIAL:

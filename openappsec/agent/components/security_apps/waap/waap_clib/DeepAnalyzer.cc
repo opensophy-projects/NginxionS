@@ -119,6 +119,20 @@ AnalysisResult DeepAnalyzer::Impl::analyzeData(IWaf2Transaction* pWaf2Trans, con
     input.siteId = pSitePolicy->get_AssetId();
     input.keywordMatches = pWaf2Trans->getKeywordMatches();
     input.uri = pWaf2Trans->getUriStr();
+    // NginxionS: the words of the behavior of the client count as the words of the signatures when the
+    // reputation of the source is punished (BehaviorAnalysis.cc). Only the words that are weighed on the
+    // value count: the indicators of the paths and of the values of the window are not words of a value.
+    size_t behaviorWords = 0;
+    for (const std::string &indicator : pWaf2Trans->getBehaviorIndicators()) {
+        // NginxionS: only the words that name the client a scanner count: the fuzzer of a dictionary, the stable
+        // scanner of one endpoint and the scanner of the paths. The words about the answers of the server and
+        // about the files of the site say nothing about the client itself.
+        if (indicator == "bhw_one_endpoint" || indicator == "bhw_one_endpoint_stable" ||
+            indicator == "bhw_scan") {
+            behaviorWords++;
+        }
+    }
+    input.behaviorWordCount = behaviorWords;
     input.score = pWaf2Trans->getScore();
 
     return analyzeData(input, pSitePolicy);

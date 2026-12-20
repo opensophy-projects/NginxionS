@@ -145,6 +145,19 @@ behaviorIndicatorApplies(const std::string &indicator, const Waf2ScanResult &res
     if (indicator.compare(0, 10, "bhw_paths_") == 0 || indicator == "bhw_values_") {
         return false;
     }
+    if (indicator == "bhw_scan") {
+        // NginxionS: the scanner of the paths asks for the paths that are not there. The word belongs to the path
+        // itself, not to a value of it: it is weighed on the path of the request.
+        return res.location == "url";
+    }
+    if (indicator == "bhw_nostatic") {
+        // NginxionS: the client does not load the files of the site. The weight of the word is small, but it is
+        // weighed on every value of a client that does not load them, and the scanner of the WAF (GoTestWAF) asks
+        // for the paths of the site without its files: the ordinary text of such a request was blocked by it.
+        // The absence of the files is a part of the condition of the scanner of one endpoint, not a word of its
+        // own.
+        return false;
+    }
     if (indicator == "bhw_one_endpoint") {
         if (res.location == "url_param" || res.location == "body") {
             if (!isSingleTokenValue(res.unescaped_line)) {
@@ -205,6 +218,13 @@ isFuzzingValue(const std::string &value)
                 break;
         }
     }
+    // NginxionS: a space as well: a command of the shell ("which curl", "uname -a") is a value of two words, and
+    // the word of the signatures sees both of them as ordinary words. The value of a site is a natural-language
+    // query or a list of the site, and the client of it asks many values of many paths; the value of a fuzzer of
+    // a dictionary is a command, and the fuzzer asks one endpoint with one parameter name.
+    if (decoded.find(' ') != std::string::npos) {
+        return true;
+    }
     return false;
 }
 
@@ -229,6 +249,31 @@ stableScannerApplies(const Waf2ScanResult &res, const std::string &uri)
     return false;
 }
 
+// NginxionS: the behavior of the client says something about this value: the path of a scanner of the paths
+// (the client got a 404) or the value of a fuzzer of a dictionary (one endpoint, one parameter name, and the
+// value is not one token). The value is scored even when the signatures found nothing in it: the words of the
+// signatures do not see a path at all, and without this the word of the behavior never reaches the score.
+bool
+hasBehaviorWord(const std::vector<std::string> &indicators, const std::string &location)
+{
+    for (const std::string &indicator : indicators) {
+        if (indicator == "bhw_scan") {
+            // the word of the scanner of the paths belongs to the path itself
+            if (location == "url") {
+                return true;
+            }
+            continue;
+        }
+        if (indicator == "bhw_one_endpoint_stable") {
+            // the word of the fuzzer of a dictionary belongs to the value of the parameter
+            if (location == "url_param" || location == "body") {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 }
 
 double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolName, bool applyLearning)
@@ -247,12 +292,12 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
         if (indicator == "bhw_one_endpoint_stable") {
             // NginxionS: the fuzzer of a dictionary asks one endpoint with one parameter name; its value is a
             // command, a CRLF or a path with punctuation (not a natural-language query or a comma-separated
-            // list). The scanner word is the same word of the model ("bhw_one_endpoint"), so the model weighs
-            // those values as the values of one token.
+            // list). It is a word of its own: the weight of the word of the plain scanner of one endpoint belongs
+            // to the values that are one token, and this one to the values that are not.
             if (!stableScannerApplies(res, uri)) {
                 continue;
             }
-            keywordsSet.insert("bhw_one_endpoint");
+            keywordsSet.insert(Waap::ModelFeatures::SCANNER_VALUES);
             continue;
         }
         if (!behaviorIndicatorApplies(indicator, res, uri)) {
@@ -705,6 +750,16 @@ int Waap::Scanner::onKv(const char* k, size_t k_len, const char* v, size_t v_len
                 "' v='" << value << "'";
             m_transaction->addNote("sv:" + res.location + (res.param_name.empty() ? "" : "/" + res.param_name));
         }
+    } else if (hasBehaviorWord(m_transaction->getBehaviorIndicators(), dp.m_key.first())) {
+        // NginxionS: the signatures found nothing in the value, but the behavior of the client says something
+        // about it: the path of a scanner of the paths, the value of a fuzzer of a dictionary. The value is
+        // scored anyway: without it the word of the behavior never reaches the score, and the first requests of
+        // a list of a fuzzer went through.
+        res.clear();
+        res.location = dp.m_key.first();
+        res.param_name = dp.m_key.str();
+        res.unescaped_line = unescape(value);
+        suspiciousHit(res, dp, dp.m_key.first(), dp.m_key.str(), key);
     }
 
     return 0;

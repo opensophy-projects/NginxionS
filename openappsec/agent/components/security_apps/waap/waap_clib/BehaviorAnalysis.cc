@@ -261,7 +261,18 @@ ReputationData BehaviorAnalyzer::analyze_behavior(BehaviorAnalysisInputData& dat
         // Two cases here:
         // 1. No probing - always punish reputation
         // 2. If there's probing - only punish if too many keyword matches (strong suspipion)
-        if (data.keyword_matches.size() > 2 ||
+        //
+        // NginxionS: the words of the behavior count as the words of the signatures: the fuzzer of a dictionary
+        // asks one endpoint with one parameter name and the value of it is a plain word ("dir", "id", "pwd"),
+        // so the value carries one word of the signatures and the word of the fuzzer, and the reputation of the
+        // source was not punished for it (the rule below sees two words and the "probing" of the value). The
+        // source kept the reputation of an ordinary client, and the threshold of the next request of the list
+        // stayed high: the list was blocked in part only.
+        //
+        // The word that names the client a scanner punishes it by itself: it is not a word of a value that the
+        // signatures found, it is a word about the client, and the client that asks again and again is an attack.
+        const size_t words = data.keyword_matches.size() + data.behavior_word_count;
+        if (data.behavior_word_count > 0 || words > 2 ||
             std::find(data.keyword_matches.begin(), data.keyword_matches.end(), "probing") ==
                 data.keyword_matches.end())
         {

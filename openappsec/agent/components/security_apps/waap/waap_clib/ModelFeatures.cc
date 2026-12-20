@@ -8,6 +8,27 @@ namespace ModelFeatures {
 // the word of the feature "the value holds a call of a function" (WaapScanner.cc)
 const char CODE_CALL[] = "code_call";
 
+// the word of the feature "the client asked for a path that is not there" (BehaviorWindow.cc): the scanner of the
+// paths of a site. Its weight is set by the agent (WaapScores.cc), not learned by the model.
+const char SCAN_PATHS[] = "bhw_scan";
+
+// the word of the feature "the fuzzer of a dictionary asks one endpoint with one parameter name" (BehaviorWindow.cc)
+// and the value of it is not one token (a command, a CRLF, a path with punctuation). Its weight is set by the agent
+// (WaapScores.cc) as well: the words of the signatures see a command ("which curl", "uname -a") as ordinary
+// words, and the model weighs them below the threshold whatever it learns.
+const char SCANNER_VALUES[] = "bhw_scanner_values";
+
+// the weight of the word of the scanner of the paths: it must lift a path over the threshold whatever the
+// numerical features of the path weigh (the words of the signatures do not see a path at all, and the model
+// weighs "/license.txt" at -17.5 against the -19.8 of its intercept)
+const double SCAN_PATHS_COEF = 20.0;
+
+// the weight of the word of the fuzzer of a dictionary whose values are not one token. The words of the
+// signatures see a command ("which curl", "which wget") as ordinary words (the model gives them a weight near
+// zero: they are ordinary words of the sites), so the word of the fuzzer has to lift the value over the
+// threshold by itself.
+const double SCANNER_VALUES_COEF = 16.0;
+
 static bool
 startsWith(const std::string &name, const char *prefix)
 {
@@ -26,7 +47,8 @@ isDigit(const char c)
 bool
 isAddedByAgent(const std::string &name)
 {
-    // the indicators of the window of the behavior: bhw_paths_*, bhw_values_*, bhw_notfound_*, bhw_nostatic
+    // the indicators of the window of the behavior: bhw_paths_*, bhw_values_*, bhw_notfound_*, bhw_nostatic,
+    // bhw_scan, bhw_one_endpoint*, and the words the agent adds to them
     if (startsWith(name, "bhw_")) return true;
 
     // the feature of a call of a function (the value holds code, not a word of a dictionary)

@@ -49,6 +49,15 @@ const uint64_t oneEndpointBurstSeconds = 2;
 // that asks one value a second has two records within the two seconds (the window is compared strictly), so the
 // slow client stays a browser and the gate of the burst still holds.
 const size_t oneEndpointBurstMin = 3;
+// NginxionS: the scanner of the paths of a site (dirbuster and the like) asks for what is not there: the server
+// answers 404. The first requests of its list are lost while the window is empty, and the word of the wave of
+// the 404s appears only later ("bhw_notfound_10_" needs five answers, "bhw_notfound_20_" needs ten). The word
+// "bhw_scan" is the scanner of the paths itself: the client asked for a path that is not there.
+//
+// The word is exact: in the traffic of the real sites of the training (44 539 legitimate requests of 242
+// sessions) the server answered 404 zero times. A client that gets a 404 asks for something that is not there,
+// and the ordinary traffic of a site asks for what is there.
+const size_t scanErrorsMin = 1;
 
 // the answer of the server is an error: the client asks for what is not there. A 403 is not counted: the block
 // page of the agent itself and the ban of CrowdSec answer 403, and counting them turned a blocked scanner into a
@@ -75,6 +84,7 @@ const uint32_t IND_ONE_ENDPOINT = 1u << 6;
 const uint32_t IND_ONE_ENDPOINT_STABLE = 1u << 14;
 const uint32_t IND_NOSTATIC = 1u << 7;
 const uint32_t IND_NOTFOUND_SHIFT = 8;
+const uint32_t IND_SCAN = 1u << 15;
 
 // NginxionS: the records of the window are kept as hashes in a region of shared memory: no address and no path
 // is written there in plain text, and every worker of nginx sees the same client. The records of the last minute
@@ -325,6 +335,11 @@ uint32_t maskOf(SharedSlot &slot)
         mask |= 1u << (IND_NOTFOUND_SHIFT +
             bucketOf(notFoundBuckets, sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]), notFound));
     }
+    // NginxionS: the scanner of the paths of a site: the server answered 404 to it. The word appears with the
+    // first answer, so the first requests of the list are not lost (the wave of the 404s is named later).
+    if (notFound >= scanErrorsMin) {
+        mask |= IND_SCAN;
+    }
     if (!oneEndpoint && total >= 10 && statics == 0) {
         mask |= IND_NOSTATIC;
     }
@@ -343,6 +358,7 @@ vector<string> namesOf(uint32_t mask)
     if ((mask & IND_ONE_ENDPOINT) != 0) names.push_back("bhw_one_endpoint");
     if ((mask & IND_ONE_ENDPOINT_STABLE) != 0) names.push_back("bhw_one_endpoint_stable");
     if ((mask & IND_NOSTATIC) != 0) names.push_back("bhw_nostatic");
+    if ((mask & IND_SCAN) != 0) names.push_back("bhw_scan");
     for (size_t i = 0; i < sizeof(notFoundBuckets) / sizeof(notFoundBuckets[0]); i++) {
         if ((mask & (1u << (IND_NOTFOUND_SHIFT + i))) != 0) {
             names.push_back("bhw_notfound_" + to_string(notFoundBuckets[i]) + "_");

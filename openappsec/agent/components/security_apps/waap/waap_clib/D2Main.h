@@ -1,6 +1,7 @@
  
 
 #pragma once
+#include <cstddef>
 #include <string>
 #include <vector>
 #include <functional>
@@ -16,6 +17,9 @@ struct D2InputData {
     std::vector<std::string> keywordMatches;
     double score;
     std::string location;
+    // NginxionS: the number of the words of the behavior of the client (BehaviorWindow.cc): they count as the
+    // words of the signatures when the reputation of the source is punished (BehaviorAnalysis.cc)
+    size_t behaviorWordCount = 0;
 };
 
 struct D2OutputData {

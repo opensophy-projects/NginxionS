@@ -51,6 +51,7 @@ from waapmodel import (  # noqa: E402
     TYPE_KEYWORD,
     TYPE_SPECIAL,
     Model,
+    agent_weight,
     is_added_by_agent,
     load_waap_data,
     read_dump,
@@ -253,7 +254,12 @@ def fit_model(base, samples, rows, l2):
             "false_positives": 0, "true_positives": 0, "score": 0.0,
             "type": TYPE_KEYWORD if feature in data.seen_as_keyword else TYPE_COMBINATION,
         })
-        if entry.get("type") == TYPE_SPECIAL:
+        weight = agent_weight(feature)
+        if weight is not None:
+            # NginxionS: the word whose weight the agent sets itself (the scanner of the paths, the fuzzer of a
+            # dictionary): the model does not weigh it (waapmodel.py, the same table on both sides).
+            c = weight
+        elif entry.get("type") == TYPE_SPECIAL:
             c = DEFAULT_COMBI_COEF
         elif feature in learned:
             c = learned[feature]
