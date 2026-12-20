@@ -1,0 +1,90 @@
+{
+ "generation": 4,
+ "model_version": "V3.0",
+ "train_name": "NginxionS training/fuzzlists-100-753",
+ "license": "Opensophy License",
+ "sha256": "1ada4cf9105fae8f7fe13eba7b917061910f068738ea1157d4d05067e6c0db70",
+ "source": "CI Training, прогон 50561209375, ветка training/fuzzlists-100, коммит c169faa6 (fp_cost=6.0)",
+ "notes": "четвертое поколение (V3.0): линейная модель по словам сигнатур, числовым признакам значения и признакам поведения клиента. Агент называет сканером клиента сам: слова bhw_scan (клиент получил 404), bhw_scanner_values (фазер словаря, значение не один токен) и code_call (вызов функции в значении) взвешивает агент, а не модель. Ворота: TPR 98.17%, TNR 99.93%, ложных блокировок 31 (0.07%), сбалансированная точность 99.05%; запросов списков FuzzLists заблокировано 99.72%, порог 90% проходят все 14 списков. GoTestWAF: 89.3%, все 14 запросов API заблокированы.",
+ "gate": {
+  "passed": true,
+  "stock": {
+   "tp": 78326,
+   "fn": 1403,
+   "tn": 44502,
+   "fp": 101,
+   "no_answer": 808,
+   "attacks": 79729,
+   "legitimate": 44603,
+   "tpr": 0.9824028897891608,
+   "tnr": 0.9977355783243279,
+   "accuracy": 0.9879033555319628,
+   "balanced_accuracy": 0.9900692340567443
+  },
+  "model": {
+   "tp": 78267,
+   "fn": 1462,
+   "tn": 44572,
+   "fp": 31,
+   "no_answer": 808,
+   "attacks": 79729,
+   "legitimate": 44603,
+   "tpr": 0.9816628830162174,
+   "tnr": 0.9993049794856849,
+   "accuracy": 0.9879918283305987,
+   "balanced_accuracy": 0.9904839312509511
+  },
+  "false_block_rate": 0.0006950205143151806,
+  "requests": {
+   "attacks": 79729,
+   "legitimate": 44603
+  },
+  "fuzzing_lists": {
+   "requests_blocked": 0.9971945996042382,
+   "lists_from_90": "14/14",
+   "stock_requests_blocked": 0.9982466247526488,
+   "stock_lists_from_90": "14/14"
+  },
+  "sessions": {
+   "cold_tpr": 0.8266369047619048,
+   "cold_tnr": 0.9981295300444236,
+   "warm_tpr": 0.9843209797792946,
+   "warm_tnr": 0.9994296483658186
+  },
+  "malicious_lists": {
+   "lists_from_90": "5/6",
+   "stock_lists_from_90": "5/6"
+  },
+  "parity": {
+   "values": 2503622,
+   "matched": 2503622,
+   "share": 1.0,
+   "examples": []
+  },
+  "paired": 124332
+ },
+ "stats": {
+  "threshold": {
+   "max_score": 2.027048,
+   "explains_stock_verdicts": 0.9996533236309716
+  },
+  "params": {
+   "intercept": -18.15752676266118,
+   "log_nnz_coef": 4.529018318244931
+  },
+  "training": {
+   "values": 5708923,
+   "features": 7953,
+   "attacks": 183880,
+   "legitimate": 5525043,
+   "attacks_without_keywords": 38,
+   "l2": 0.2
+  },
+  "signatures": 1289,
+  "pools": {
+   "base_scores": 14623,
+   "headers_scores": 14623
+  }
+ },
+ "file_model_version": "V3.0"
+}
