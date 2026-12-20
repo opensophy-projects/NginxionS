@@ -93,6 +93,12 @@ addKeywordScore(
     if (keyword == Waap::ModelFeatures::SCAN_PATHS) {
         coef = Waap::ModelFeatures::SCAN_PATHS_COEF;
     }
+    // NginxionS: the same for the scanner of one endpoint: the model shares the weight of the behavior between
+    // its words, and the hundreds of examples of the scanner of the paths took it from the scanner of a
+    // dictionary, which then stopped reaching the threshold.
+    if (keyword == "bhw_one_endpoint") {
+        coef = Waap::ModelFeatures::ONE_ENDPOINT_COEF;
+    }
     // NginxionS: the same for the fuzzer of a dictionary whose values are not one token: the words of the
     // signatures see a command ("which curl", "uname -a") as ordinary words.
     if (keyword == Waap::ModelFeatures::SCANNER_VALUES) {

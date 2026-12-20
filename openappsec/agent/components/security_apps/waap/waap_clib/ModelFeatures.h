@@ -30,6 +30,7 @@ extern const char CODE_CALL[];
 // model learns.
 extern const char SCAN_PATHS[];
 extern const double SCAN_PATHS_COEF;
+extern const double ONE_ENDPOINT_COEF;
 
 // the word of the feature "the fuzzer of a dictionary asks one endpoint with one parameter name" and the value of
 // it is not one token (a command, a CRLF, a path with punctuation). Its weight is set by the agent

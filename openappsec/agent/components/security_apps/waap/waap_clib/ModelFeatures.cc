@@ -23,6 +23,13 @@ const char SCANNER_VALUES[] = "bhw_scanner_values";
 // weighs "/license.txt" at -17.5 against the -19.8 of its intercept)
 const double SCAN_PATHS_COEF = 20.0;
 
+// NginxionS: the weight of the word of the scanner of one endpoint. The model shares the weight of the
+// behavior between its words: the hundreds of examples of the scanner of the paths took it from the scanner
+// of a dictionary, and the values of a dictionary stopped reaching the threshold. The weight of the words
+// that name a client a scanner is set by the agent (WaapScores.cc): they are a decision of the NGFW, not a
+// word the model learns.
+const double ONE_ENDPOINT_COEF = 12.6;
+
 // the weight of the word of the fuzzer of a dictionary whose values are not one token. The words of the
 // signatures see a command ("which curl", "which wget") as ordinary words (the model gives them a weight near
 // zero: they are ordinary words of the sites), so the word of the fuzzer has to lift the value over the

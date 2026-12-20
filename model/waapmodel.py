@@ -37,12 +37,15 @@ CODE_CALL_FEATURE = "code_call"
 SCAN_PATHS_FEATURE = "bhw_scan"
 # The feature of the fuzzer of a dictionary whose values are not one token, added by the agent (WaapScanner.cc).
 SCANNER_VALUES_FEATURE = "bhw_scanner_values"
+# the word of the scanner of one endpoint (one path, a new value of it on every request)
+ONE_ENDPOINT_FEATURE = "bhw_one_endpoint"
 # The weights the agent sets for these words itself (ModelFeatures.cc of the agent, WaapScores.cc): they are decisions
 # of the agent, not words the model learns. The trainer weighs them the same way, or the agent and the trainer would
 # score the values differently (the gate of parity).
 AGENT_WEIGHTS = {
     SCAN_PATHS_FEATURE: 20.0,
     SCANNER_VALUES_FEATURE: 16.0,
+    ONE_ENDPOINT_FEATURE: 12.6,
 }
 # the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object
 # (".call"): the name of the function is short and of letters, so the noise of a payload ("[4(", "/z(",
