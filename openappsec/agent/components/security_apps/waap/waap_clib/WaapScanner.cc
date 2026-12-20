@@ -218,6 +218,13 @@ isFuzzingValue(const std::string &value)
                 break;
         }
     }
+    // NginxionS: a space as well: a command of the shell ("which curl", "uname -a") is a value of two words, and
+    // the word of the signatures sees both of them as ordinary words. The value of a site is a natural-language
+    // query or a list of the site, and the client of it asks many values of many paths; the value of a fuzzer of
+    // a dictionary is a command, and the fuzzer asks one endpoint with one parameter name.
+    if (decoded.find(' ') != std::string::npos) {
+        return true;
+    }
     return false;
 }
 
