@@ -69,6 +69,11 @@ bool TopBucket::isSourceEmpty(SourceType sourceType)
     }
 }
 
+bool TopBucket::hasAttacks(const std::string &source)
+{
+    return m_ips.hasAttacks(source);
+}
+
 double TopBucket::getAvgCount()
 {
     return m_avgCount;
@@ -158,6 +163,18 @@ void Source::addKeys(std::string& source)
 
     Counters* counters = sources[source];
     counters->countLegit++;
+}
+
+// NginxionS: true when the client was already seen attacking (the counter of the missed urls grows with every
+// attack of it). A client that attacks does not learn from its ordinary requests: its reputation would grow and
+// the threshold of its next request with it.
+bool Source::hasAttacks(const std::string &source)
+{
+    auto it = sources.find(source);
+    if (it == sources.end()) {
+        return false;
+    }
+    return it->second->missed_urls > 0 || it->second->attacksScoreSum > 0.0;
 }
 
 // assuming count>0 param>0 return value in range (0,100]:
@@ -287,19 +304,13 @@ ReputationData BehaviorAnalyzer::analyze_behavior(BehaviorAnalysisInputData& dat
     }
     else
     {
-        // NginxionS: the client that the behavior named a scanner does not learn as an ordinary one: its requests
+        // NginxionS: a client that was already seen attacking does not learn as an ordinary one: its requests
         // without a word of the signatures (the ordinary text of a site, "time he came.") are a part of the
         // fuzzer, and every one of them raised the reputation of the source and the threshold of the next
-        // request of the list with it. The score of the request is the score of the behavior then.
-        if (data.behavior_word_count == 0) {
+        // request of the list with it. The reputation of a client that only sends ordinary text is not touched
+        // (the ordinary traffic of a site is what teaches the model the normal).
+        if (!m_buckets[siteId]->hasAttacks(source)) {
             quickLearn(siteId, source, userAgent, data.uri);
-        } else {
-            m_buckets[siteId]->putAttack(data.short_uri,
-                data.score * data.fp_mitigation_score / 10,
-                source,
-                userAgent,
-                userAgentSource,
-                data.location);
         }
     }
 
@@ -392,7 +403,7 @@ void BehaviorAnalyzer::updateAvrageAndVariance(double reputation)
     }
 }
 
-Counters::Counters() : countLegit(0), attacksScoreSum(0.0), missed_urls(0), to_remove(false)
+Counters::Counters() : countLegit(0), attacksScoreSum(0.0), missed_urls(0), to_remove(false), refusals(0)
 {
 }
 

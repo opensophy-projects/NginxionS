@@ -24,6 +24,10 @@ public:
     double attacksScoreSum;
     long int missed_urls;
     bool to_remove;
+    // NginxionS: the number of the refusals of the client. A client that was refused is not an ordinary one: it
+    // does not learn from its requests without a word of the signatures (the ordinary text of a site), or its
+    // reputation grows and the threshold of the next request of its list grows with it.
+    unsigned int refusals;
 };
 
 typedef enum _SourceType {
@@ -58,6 +62,8 @@ public:
 
     void putAttack(bool missedUrl, double score, std::string& source);
     void addKeys(std::string& source);
+    // NginxionS: true when the client was already seen attacking
+    bool hasAttacks(const std::string &source);
     static double calcDiff(double count, double param);
 
 
@@ -121,6 +127,10 @@ public:
 
     bool isSourceEmpty(SourceType sourceType);
     double getAvgCount();
+
+    // NginxionS: true when the client was already seen attacking. A client that attacks does not learn from
+    // its ordinary requests: its reputation would grow and the threshold of its next request with it.
+    bool hasAttacks(const std::string &source);
 
     ReputationData getInfo(std::string& ip, std::string& ua, std::string& uaIp);
 };
