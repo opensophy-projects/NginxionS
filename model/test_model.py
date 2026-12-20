@@ -62,6 +62,9 @@ class WaapModelTest(unittest.TestCase):
         self.assertAlmostEqual(known.coef("len_16_", False), -0.7)
         self.assertTrue(waapmodel.is_added_by_agent("bhw_nostatic"))
         self.assertTrue(waapmodel.is_added_by_agent("code_call"))
+        # the agent weighs a call of a function itself (WaapScores.cc, ModelFeatures.cc)
+        self.assertEqual(waapmodel.agent_weight("code_call"), 16.0)
+        self.assertEqual(Model({"code_call": kd(1, 0.14)}, {}).coef("code_call", False), 16.0)
         self.assertFalse(waapmodel.is_added_by_agent("probing"))
         # the bucket is a number and the name ends with the separator
         self.assertFalse(waapmodel.is_added_by_agent("len_"))
@@ -298,6 +301,24 @@ class TrainingCycleTest(unittest.TestCase):
         # the numerical features are columns of their own
         self.assertIn("len_16_", data.index)
         self.assertIn("specials_8_", data.index)
+
+    def test_the_weights_of_the_agent_are_fixed_offsets(self):
+        """the words whose weight the agent sets itself (WaapScores.cc) are not fit by the trainer, they go into
+        the fixed offset as the agent adds them (ModelFeatures.h, waapmodel.py)"""
+        import math
+        from train import Data
+        base = Model({}, {"intercept": 0.0, "log_nnz_coef": 1.0})
+        data = Data(base)
+        indptr, indices, offset, nnz = data.build([
+            (["code_call", "bhw_scan", "sqli_generic", "len_16_"], []),
+        ])
+        self.assertAlmostEqual(offset[0], 16.0 + 20.0)
+        self.assertNotIn("code_call", data.index)
+        self.assertNotIn("bhw_scan", data.index)
+        self.assertIn("sqli_generic", data.index)
+        self.assertIn("len_16_", data.index)
+        # all four features are in the coefArray of the agent and count in log_nnz
+        self.assertAlmostEqual(nnz[0], math.log(4 + 1))
 
     def test_cycle(self):
         self.cycle(linear=False)

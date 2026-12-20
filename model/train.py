@@ -138,7 +138,15 @@ class Data:
             # the pairs of them (WaapScanner.cc). The trainer counts them the same way, or the pairs it fits are
             # not the pairs the agent builds.
             for f in [*words, *numbers, *combinations]:
-                if self.fixed(f):
+                # NginxionS: the words whose weight the agent sets itself (the scanner of the paths, the fuzzer of
+                # a dictionary, a call of a function) are fixed offsets, not fitted coefficients. Fitting them and
+                # overwriting their weight afterwards made the behavior features explain the fuzzer attacks during
+                # the fit and pushed the numerical features of ordinary values too far negative, which lost the
+                # keyword attacks of GoTestWAF (docs/MODEL.md).
+                weight = agent_weight(f)
+                if weight is not None:
+                    off += weight
+                elif self.fixed(f):
                     off += DEFAULT_COMBI_COEF
                 else:
                     cols.add(self.index.setdefault(f, len(self.index)))

@@ -30,6 +30,7 @@ TEST(ModelFeatures, the_feature_of_a_call_of_a_function_is_added_by_the_agent)
     // to the model; the model of the image does not know the name and stays neutral.
     EXPECT_TRUE(Waap::ModelFeatures::isAddedByAgent(Waap::ModelFeatures::CODE_CALL));
     EXPECT_STREQ(Waap::ModelFeatures::CODE_CALL, "code_call");
+    EXPECT_DOUBLE_EQ(Waap::ModelFeatures::CODE_CALL_COEF, 16.0);
 }
 
 TEST(ModelFeatures, the_words_of_the_signatures_are_not)

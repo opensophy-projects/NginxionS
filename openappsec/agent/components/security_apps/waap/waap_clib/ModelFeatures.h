@@ -21,9 +21,10 @@ namespace ModelFeatures {
 bool isAddedByAgent(const std::string &name);
 
 // the word of the feature "the value holds a call of a function" (WaapScanner.cc): the value is code, not a
-// word of a dictionary. The model of the image does not know the name, and the feature is neutral for it (see
-// above); a model trained here weighs it with the coefficient it learned.
+// word of a dictionary. Its weight is set by the agent (WaapScores.cc), not learned by the model: the call is
+// code whatever the traffic of the site says, and a model trained on a few examples weighs it too low.
 extern const char CODE_CALL[];
+extern const double CODE_CALL_COEF;
 
 // the word of the feature "the client asked for a path that is not there" (BehaviorWindow.cc): the scanner of
 // the paths of a site. Its weight is set by the agent (WaapScores.cc): the decision of the agent, not a word the

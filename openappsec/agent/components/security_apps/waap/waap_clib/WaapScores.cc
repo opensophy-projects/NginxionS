@@ -104,6 +104,11 @@ addKeywordScore(
     if (keyword == Waap::ModelFeatures::SCANNER_VALUES) {
         coef = Waap::ModelFeatures::SCANNER_VALUES_COEF;
     }
+    // NginxionS: the same for a call of a function: the value is code, and the model of the image weighs the
+    // call near zero while the numerical features of the value can cost more than ten logits.
+    if (keyword == Waap::ModelFeatures::CODE_CALL) {
+        coef = Waap::ModelFeatures::CODE_CALL_COEF;
+    }
     dbgDebug(D_WAAP_SCORE_BUILDER)
         << "Adding score: "
         << score

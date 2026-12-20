@@ -8,6 +8,13 @@ namespace ModelFeatures {
 // the word of the feature "the value holds a call of a function" (WaapScanner.cc)
 const char CODE_CALL[] = "code_call";
 
+// the weight of the word of a call of a function. The model of the image weighs the calls of a dictionary
+// ("apply(", ".call") near zero, and the numerical features of a value ("len_", "specials_") can cost more than
+// ten logits: the weight must lift the call over the threshold by itself (the API tests alert.apply(null, [1])
+// and confirm.call(null,1) otherwise pass). The feature is narrow: in GoTestWAF it fired on 63 values, all 6 API
+// attacks of that kind among them, and none of the 141 legitimate values.
+const double CODE_CALL_COEF = 16.0;
+
 // the word of the feature "the client asked for a path that is not there" (BehaviorWindow.cc): the scanner of the
 // paths of a site. Its weight is set by the agent (WaapScores.cc), not learned by the model.
 const char SCAN_PATHS[] = "bhw_scan";
