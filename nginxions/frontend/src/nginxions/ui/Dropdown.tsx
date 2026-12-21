@@ -69,12 +69,14 @@ export function Dropdown({
 
 	const menu = useRef<HTMLDivElement>(null);
 	const measured = useRef(false);
+	const anchor = useRef<{ top: number; left: number; bottom: number; right: number } | null>(null);
 
 	// open towards the side with room and never past the viewport; `wanted` is the menu height
 	const placeMenu = useCallback(
 		(wanted: number) => {
 			if (!box.current) return;
 			const rect = box.current.getBoundingClientRect();
+			anchor.current = { top: rect.top, left: rect.left, bottom: rect.bottom, right: rect.right };
 			const gap = 12;
 			const above = rect.top - gap;
 			const below = window.innerHeight - rect.bottom - gap;
@@ -118,11 +120,28 @@ export function Dropdown({
 	useEffect(() => {
 		if (!open || !floating) return;
 		const closeMenu = (e: Event) => {
-			if (
-				e.type === "scroll" &&
-				(box.current?.contains(e.target as Node) || menu.current?.contains(e.target as Node))
-			)
-				return;
+			if (e.type === "scroll") {
+				const target = e.target;
+				if (target instanceof Node && (box.current?.contains(target) || menu.current?.contains(target))) return;
+				const doc = document;
+				const page = target === window || target === doc || target === doc.documentElement || target === doc.body;
+				if (!page) {
+					// a scroll of an unrelated area does not move the trigger
+					if (!(target instanceof Node && box.current && target.contains(box.current))) return;
+					// a scroll event delivered after the trigger has already been scrolled into view leaves it where
+					// the menu was placed (the browser fires it a frame late)
+					const rect = box.current.getBoundingClientRect();
+					const at = anchor.current;
+					if (
+						at &&
+						Math.abs(rect.top - at.top) < 1 &&
+						Math.abs(rect.left - at.left) < 1 &&
+						Math.abs(rect.bottom - at.bottom) < 1 &&
+						Math.abs(rect.right - at.right) < 1
+					)
+						return;
+				}
+			}
 			setOpen(false);
 		};
 		window.addEventListener("scroll", closeMenu, true);
