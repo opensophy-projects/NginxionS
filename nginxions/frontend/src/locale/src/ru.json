@@ -8382,13 +8382,13 @@
 		"defaultMessage": "Попадания в кэш"
 	},
 	"nginxions.traffic.kpi.cache-hit.info": {
-		"defaultMessage": "Доля запросов, на которые ответил кэш nginx без обращения к вашему серверу, среди прошедших через кэш."
+		"defaultMessage": "Доля ответов из кэша среди обращений с известным статусом кэша. Запросы без статуса не входят в расчёт."
 	},
 	"nginxions.traffic.kpi.cache-off": {
 		"defaultMessage": "кэширование не используется"
 	},
 	"nginxions.traffic.kpi.cached": {
-		"defaultMessage": "Запросы из кэша"
+		"defaultMessage": "Из кэша"
 	},
 	"nginxions.traffic.kpi.cached-bytes": {
 		"defaultMessage": "Данные из кэша"
@@ -8397,7 +8397,7 @@
 		"defaultMessage": "Сколько из отправленных данных взято из кэша."
 	},
 	"nginxions.traffic.kpi.cached.info": {
-		"defaultMessage": "Запросы, на которые ответил кэш nginx (HIT, STALE и т. п.)."
+		"defaultMessage": "Число ответов со статусом HIT, STALE, UPDATING или REVALIDATED. NGINX использовал сохранённую копию."
 	},
 	"nginxions.traffic.kpi.connection": {
 		"defaultMessage": "Успешные соединения"
@@ -8412,28 +8412,28 @@
 		"defaultMessage": "Срабатывания сценариев CrowdSec и выданные им баны и капчи."
 	},
 	"nginxions.traffic.kpi.mitigated": {
-		"defaultMessage": "Отклонённые запросы"
+		"defaultMessage": "Отклонено"
 	},
 	"nginxions.traffic.kpi.mitigated-rate": {
 		"defaultMessage": "Доля отклонённых"
 	},
 	"nginxions.traffic.kpi.mitigated-rate.info": {
-		"defaultMessage": "Отклонённые запросы от всех запросов."
+		"defaultMessage": "Процент отклонённых обращений от всех записанных в журнале запросов за выбранный период."
 	},
 	"nginxions.traffic.kpi.mitigated.info": {
-		"defaultMessage": "Запросы, не дошедшие до ваших серверов: отклонены open-appsec, CrowdSec, блокировкой по странам, списком доступа, лимитом, или nginx сам ответил 4xx (битые запросы, неизвестные методы, 404-хост)."
+		"defaultMessage": "Обращения, которые NGINX отклонил до передачи на сервер. Сюда входят блокировки защитой, превышения лимита и локальные ошибки 4xx."
 	},
 	"nginxions.traffic.kpi.origin-bytes": {
-		"defaultMessage": "Данные от серверов"
+		"defaultMessage": "Трафик через серверы"
 	},
 	"nginxions.traffic.kpi.origin-bytes.info": {
-		"defaultMessage": "Сколько ваши серверы отправили nginx."
+		"defaultMessage": "Сколько данных NGINX отправил клиентам по запросам, для которых записан адрес сервера. Измеряется на стороне клиента NGINX."
 	},
 	"nginxions.traffic.kpi.origin-errors": {
-		"defaultMessage": "Ошибки серверов (5xx)"
+		"defaultMessage": "Доля 5xx серверов"
 	},
 	"nginxions.traffic.kpi.origin-errors.info": {
-		"defaultMessage": "Ответы ваших серверов с кодом 5xx."
+		"defaultMessage": "Доля обращений к серверам, для которых NGINX записал код ответа сервера 5xx. Ответы без обращения к серверу исключены."
 	},
 	"nginxions.traffic.kpi.origin-p50": {
 		"defaultMessage": "Ответ сервера (p50)"
@@ -8445,31 +8445,31 @@
 		"defaultMessage": "Ответ сервера (p95)"
 	},
 	"nginxions.traffic.kpi.origin-p95.info": {
-		"defaultMessage": "95% запросов к вашим серверам получили ответ быстрее этого: насколько медленны медленные."
+		"defaultMessage": "Для 95% измеренных ответов сервера время не превышало этого значения. Помогает заметить задержки, скрытые за медианой."
 	},
 	"nginxions.traffic.kpi.pageviews": {
 		"defaultMessage": "Просмотры страниц"
 	},
 	"nginxions.traffic.kpi.pageviews.info": {
-		"defaultMessage": "Страницы (HTML), которые люди открыли без ошибки. Файлы, картинки и запросы к API не считаются, боты и сканеры тоже."
+		"defaultMessage": "GET-запросы HTML-страниц с ответом 2xx или 3xx, включая переходы внутри сайта. По умолчанию учитываются только люди, если не выбран другой тип клиента."
 	},
 	"nginxions.traffic.kpi.rate-limited": {
-		"defaultMessage": "Лимит запросов"
+		"defaultMessage": "Превышен лимит"
 	},
 	"nginxions.traffic.kpi.rate-limited.info": {
-		"defaultMessage": "Запросы с ответом 429: клиент превысил лимит запросов."
+		"defaultMessage": "Количество ответов HTTP 429 за выбранный период. Обычно клиент слишком часто обращается к сервису."
 	},
 	"nginxions.traffic.kpi.reachability": {
 		"defaultMessage": "Доступность серверов"
 	},
 	"nginxions.traffic.kpi.reachability.info": {
-		"defaultMessage": "Доля запросов к вашим серверам, получивших ответ: без ошибки соединения и таймаута."
+		"defaultMessage": "Доля успешных соединений с серверами по журналу NGINX. Ответ сервера с ошибкой приложения тоже подтверждает связь. При отсутствии обращений показатель не определён."
 	},
 	"nginxions.traffic.kpi.requests": {
 		"defaultMessage": "Всего запросов"
 	},
 	"nginxions.traffic.kpi.requests.info": {
-		"defaultMessage": "Все запросы, которые получил nginx за период: люди, боты и сканеры, включая отклонённые. Процент — изменение к предыдущему периоду той же длины."
+		"defaultMessage": "Все обращения к NGINX за выбранный период, включая отклонённые. Одна загрузка страницы может вызвать много запросов. Стрелка показывает изменение к предыдущему периоду той же длины."
 	},
 	"nginxions.traffic.kpi.saved": {
 		"defaultMessage": "Сэкономлено трафика"
@@ -8487,25 +8487,31 @@
 		"defaultMessage": "Полный ответ (p50)"
 	},
 	"nginxions.traffic.kpi.total-p50.info": {
-		"defaultMessage": "Обычное время всего ответа: ваш сервер плюс сеть до клиента."
+		"defaultMessage": "Для половины обращений время от начала приёма запроса до завершения ответа NGINX не превышало этого значения."
 	},
 	"nginxions.traffic.kpi.total-p95": {
 		"defaultMessage": "Полный ответ (p95)"
 	},
 	"nginxions.traffic.kpi.total-p95.info": {
-		"defaultMessage": "Весь ответ для 95% запросов был быстрее этого."
+		"defaultMessage": "Для 95% обращений полное время обработки в NGINX, включая передачу ответа клиенту, не превышало этого значения."
 	},
 	"nginxions.traffic.kpi.uncached": {
-		"defaultMessage": "Запросы мимо кэша"
+		"defaultMessage": "Без кэша"
 	},
 	"nginxions.traffic.kpi.uncached.info": {
-		"defaultMessage": "Запросы, прошедшие через кэш, но ответ на которые дал ваш сервер (MISS, BYPASS, EXPIRED)."
+		"defaultMessage": "Ответы, для которых NGINX не использовал сохранённую копию. Сюда входят промахи кэша, обход кэша и обращения без настроенного кэша."
+	},
+	"nginxions.traffic.kpi.visitor-visits": {
+		"defaultMessage": "Визиты посетителей"
+	},
+	"nginxions.traffic.kpi.visitor-visits.info": {
+		"defaultMessage": "Входы на HTML-страницы напрямую или с другого сайта. По умолчанию учитываются только люди. Фильтр типа клиента меняет эту выборку."
 	},
 	"nginxions.traffic.kpi.visits": {
-		"defaultMessage": "Визиты"
+		"defaultMessage": "Все визиты"
 	},
 	"nginxions.traffic.kpi.visits.info": {
-		"defaultMessage": "Просмотры страниц людьми, пришедшими с другого сайта или напрямую, а не по ссылке этого же сайта: примерно сколько раз сайт открывали."
+		"defaultMessage": "Входы на HTML-страницы напрямую или с другого сайта. Учитываются и люди, и боты, и сканеры с учётом фильтров. Повторный вход считается снова."
 	},
 	"nginxions.traffic.log": {
 		"defaultMessage": "Запросы"

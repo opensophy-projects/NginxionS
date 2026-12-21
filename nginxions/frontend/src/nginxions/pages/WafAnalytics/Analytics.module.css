@@ -237,7 +237,7 @@
 	font-weight: 600;
 	letter-spacing: -.02em;
 }
-.heading small,.cards small {
+.heading small {
 	color: var(--foreground-muted);
 	font-size: .77rem;
 }
@@ -251,20 +251,8 @@
 	grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr));
 	gap: .75rem;
 }
-.cards>div {
-	min-width: 0;
-	display: grid;
-	grid-row: span 2;
-	grid-template-rows: subgrid;
-	grid-template-columns: minmax(0,1fr);
-	row-gap: 0;
-}
-.cards small {
-	margin-bottom: .35rem;
-}
-.cards>div>div {
-	grid-row: 2;
-}
+.cards>div {min-width:0; display:grid; grid-template-columns:minmax(0,1fr);}
+.pickRow {display:flex; align-items:center; gap:.4rem;}
 .picker {
 	grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
 	margin-top: 1rem;

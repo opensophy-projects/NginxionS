@@ -19,10 +19,23 @@ const text = (s: string) => t(`nginxions.dashboard.${s}`);
 const label = (s: string) => t(`nginxions.traffic.${s}`);
 const options = (block: Block) =>
 	TABS.flatMap((tab) => (METRICS[tab][block] ?? []).map((key) => ({ id: `${tab}:${key}`, tab, key })));
-export const cards = options("summary");
+const sources = options("summary");
+// Keep old bookmarks and saved selections working. Prefer the overview with
+// history for shared counters and the performance card with its p50 trend.
+const aliases = new Map([
+	["visitors:kpi.visits", "visitors:kpi.visitor-visits"],
+	["security:kpi.requests", "requests:kpi.requests"],
+	["cache:kpi.bytes", "requests:kpi.bytes"],
+	["cache:kpi.cache-hit", "requests:kpi.cache-hit"],
+	["origin:kpi.origin-p50", "performance:kpi.origin-p50"],
+	["origin:kpi.connection", "origin:kpi.reachability"],
+]);
+export const cards = sources.filter((c) => !aliases.has(c.id));
 export function selectedCards(tab: TrafficTab, ids: string | null) {
-	const pinned = (ids ?? "").split(",").flatMap((id) => cards.filter((c) => c.id === id));
-	return pinned.length ? [...new Set(pinned)] : cards.filter((c) => c.tab === tab);
+	const resolve = (keys: string[]) =>
+		[...new Set(keys.map((id) => aliases.get(id) ?? id))].flatMap((id) => cards.filter((c) => c.id === id));
+	const pinned = resolve((ids ?? "").split(","));
+	return pinned.length ? pinned : resolve(sources.filter((c) => c.tab === tab).map((c) => c.id));
 }
 export const panes = blocks.map((block) => ({ block, list: options(block) }));
 export const graphs = panes.flatMap((p) => p.list);
@@ -31,7 +44,7 @@ function scope(item: (typeof cards)[number], list: typeof cards) {
 	if (item.tab === "requests" || !list.some((other) => other.tab !== item.tab && other.key === item.key)) return null;
 	return <small>{label(`tab.${item.tab}`)}</small>;
 }
-function metricHelp(key: string) {
+export function metricHelp(key: string) {
 	const id = `nginxions.traffic.${key}.info`;
 	return intl.messages[id] ? <InfoTip id={id} /> : null;
 }
@@ -184,10 +197,7 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 			</div>
 			<div className={styles.cards}>
 				{summary.map((item) => (
-					<div key={item.id}>
-						{scope(item, summary)}
-						{render(item)}
-					</div>
+					<div key={item.id}>{render(item)}</div>
 				))}
 			</div>
 			{selected.map(({ item, list, block }) => (

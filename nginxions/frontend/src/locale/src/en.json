@@ -8382,13 +8382,13 @@
 		"defaultMessage": "Cache hit rate"
 	},
 	"nginxions.traffic.kpi.cache-hit.info": {
-		"defaultMessage": "The share of requests the cache of nginx answered without asking your server, of those that went through the cache."
+		"defaultMessage": "Share of responses served from cache among requests with a cache status. Requests without a status are excluded."
 	},
 	"nginxions.traffic.kpi.cache-off": {
 		"defaultMessage": "caching is not used"
 	},
 	"nginxions.traffic.kpi.cached": {
-		"defaultMessage": "Cached requests"
+		"defaultMessage": "Served from cache"
 	},
 	"nginxions.traffic.kpi.cached-bytes": {
 		"defaultMessage": "Data from cache"
@@ -8397,7 +8397,7 @@
 		"defaultMessage": "How much of the sent data came from the cache."
 	},
 	"nginxions.traffic.kpi.cached.info": {
-		"defaultMessage": "Requests answered from the cache of nginx (HIT, STALE and the like)."
+		"defaultMessage": "Responses with HIT, STALE, UPDATING or REVALIDATED status. NGINX used a stored copy."
 	},
 	"nginxions.traffic.kpi.connection": {
 		"defaultMessage": "Connection success"
@@ -8412,28 +8412,28 @@
 		"defaultMessage": "Alerts of CrowdSec scenarios and the bans and captchas it gave."
 	},
 	"nginxions.traffic.kpi.mitigated": {
-		"defaultMessage": "Refused requests"
+		"defaultMessage": "Rejected"
 	},
 	"nginxions.traffic.kpi.mitigated-rate": {
-		"defaultMessage": "Refused share"
+		"defaultMessage": "Rejection rate"
 	},
 	"nginxions.traffic.kpi.mitigated-rate.info": {
-		"defaultMessage": "Refused requests out of all requests."
+		"defaultMessage": "Percentage of all logged requests rejected in the selected period."
 	},
 	"nginxions.traffic.kpi.mitigated.info": {
-		"defaultMessage": "Requests that did not reach your servers: refused by open-appsec, CrowdSec, geo-blocking, an access list, a limit, or answered with 4xx by nginx itself (broken requests, unknown methods, a 404 host)."
+		"defaultMessage": "Requests rejected before forwarding, including security blocks, rate limits and local 4xx responses."
 	},
 	"nginxions.traffic.kpi.origin-bytes": {
-		"defaultMessage": "Data from origins"
+		"defaultMessage": "Upstream-backed traffic"
 	},
 	"nginxions.traffic.kpi.origin-bytes.info": {
-		"defaultMessage": "How much your servers sent to nginx."
+		"defaultMessage": "Bytes sent by NGINX to clients for requests with an upstream address, measured on the client-facing side."
 	},
 	"nginxions.traffic.kpi.origin-errors": {
-		"defaultMessage": "Origin error rate"
+		"defaultMessage": "Upstream 5xx rate"
 	},
 	"nginxions.traffic.kpi.origin-errors.info": {
-		"defaultMessage": "Answers of your servers with a 5xx code."
+		"defaultMessage": "Percentage of upstream requests with a recorded 5xx upstream status. Excludes requests handled without an upstream."
 	},
 	"nginxions.traffic.kpi.origin-p50": {
 		"defaultMessage": "Origin response (p50)"
@@ -8442,34 +8442,34 @@
 		"defaultMessage": "Half of the requests to your servers were answered faster than this: the usual speed of the server."
 	},
 	"nginxions.traffic.kpi.origin-p95": {
-		"defaultMessage": "Origin response (p95)"
+		"defaultMessage": "Server response (p95)"
 	},
 	"nginxions.traffic.kpi.origin-p95.info": {
-		"defaultMessage": "95% of the requests to your servers were answered faster than this: how slow the slow ones are."
+		"defaultMessage": "95% of measured upstream responses took at most this long. Helps reveal delays hidden by the median."
 	},
 	"nginxions.traffic.kpi.pageviews": {
 		"defaultMessage": "Page views"
 	},
 	"nginxions.traffic.kpi.pageviews.info": {
-		"defaultMessage": "Pages (HTML) people opened without an error. Files, images and API calls are not counted, nor are bots and scanners."
+		"defaultMessage": "HTML GET requests returning 2xx or 3xx, including internal navigation. Only people count unless a client type is selected."
 	},
 	"nginxions.traffic.kpi.rate-limited": {
 		"defaultMessage": "Rate limited"
 	},
 	"nginxions.traffic.kpi.rate-limited.info": {
-		"defaultMessage": "Requests answered with 429: the client exceeded a limit of requests."
+		"defaultMessage": "Number of HTTP 429 responses in the selected period. Usually a client is sending requests too frequently."
 	},
 	"nginxions.traffic.kpi.reachability": {
-		"defaultMessage": "Origin reachability"
+		"defaultMessage": "Server reachability"
 	},
 	"nginxions.traffic.kpi.reachability.info": {
-		"defaultMessage": "The share of requests to your servers that got an answer: no connection error or timeout."
+		"defaultMessage": "Share of successful upstream connections estimated from NGINX logs. An application error response also confirms connectivity. Undefined when no upstream requests were made."
 	},
 	"nginxions.traffic.kpi.requests": {
 		"defaultMessage": "Total requests"
 	},
 	"nginxions.traffic.kpi.requests.info": {
-		"defaultMessage": "All requests nginx received for the period, people, bots and scanners, including refused. The percent is the change against the previous period of the same length."
+		"defaultMessage": "All requests received by NGINX during the selected period, including rejected requests. One page load can generate many requests. The arrow compares with the preceding period of equal length."
 	},
 	"nginxions.traffic.kpi.saved": {
 		"defaultMessage": "Bandwidth saved"
@@ -8484,28 +8484,34 @@
 		"defaultMessage": "Requests nginx passed to your servers (proxy hosts). Refused requests, redirects and answers from the cache are not here."
 	},
 	"nginxions.traffic.kpi.total-p50": {
-		"defaultMessage": "Full answer (p50)"
+		"defaultMessage": "Total time (p50)"
 	},
 	"nginxions.traffic.kpi.total-p50.info": {
-		"defaultMessage": "The usual time of the whole answer: your server plus the network to the client."
+		"defaultMessage": "Half of requests took at most this long from the start of request processing to completion of the NGINX response."
 	},
 	"nginxions.traffic.kpi.total-p95": {
-		"defaultMessage": "Full answer (p95)"
+		"defaultMessage": "Total time (p95)"
 	},
 	"nginxions.traffic.kpi.total-p95.info": {
-		"defaultMessage": "The whole answer for 95% of requests was faster than this."
+		"defaultMessage": "95% of requests took at most this long in NGINX, including sending the response to the client."
 	},
 	"nginxions.traffic.kpi.uncached": {
-		"defaultMessage": "Uncached requests"
+		"defaultMessage": "Uncached"
 	},
 	"nginxions.traffic.kpi.uncached.info": {
-		"defaultMessage": "Requests that went through the cache but were answered by your server (MISS, BYPASS, EXPIRED)."
+		"defaultMessage": "Responses served without a stored copy, including cache misses, bypasses and requests with caching disabled."
+	},
+	"nginxions.traffic.kpi.visitor-visits": {
+		"defaultMessage": "Visitor visits"
+	},
+	"nginxions.traffic.kpi.visitor-visits.info": {
+		"defaultMessage": "Direct or external entries to HTML pages. Only people count by default. The client type filter overrides this selection."
 	},
 	"nginxions.traffic.kpi.visits": {
-		"defaultMessage": "Visits"
+		"defaultMessage": "All visits"
 	},
 	"nginxions.traffic.kpi.visits.info": {
-		"defaultMessage": "Page views of people that came from another site or directly, not by a link of the same site: close to the number of times someone opened the site."
+		"defaultMessage": "Direct and external entries to HTML pages by people, bots and scanners matching the filters. Repeat entries count again."
 	},
 	"nginxions.traffic.log": {
 		"defaultMessage": "Requests"

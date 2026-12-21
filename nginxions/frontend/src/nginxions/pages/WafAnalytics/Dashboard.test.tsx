@@ -7,7 +7,7 @@ import { mockApi, renderApp, settle } from "../../test/harness";
 import type { Traffic } from "../../api";
 import { TABS, t, TopList } from "./common";
 import { METRICS, TAB_VIEWS } from "./tabs";
-import { Dashboard, profile } from "./Dashboard";
+import { Dashboard, cards, profile, selectedCards } from "./Dashboard";
 beforeAll(mockApi);
 afterEach(cleanup);
 describe("traffic dashboard", () => {
@@ -126,15 +126,37 @@ describe("traffic dashboard", () => {
 		open();
 		expect(period("nginxions.events.period.24h")).toHaveAttribute("aria-pressed", "true");
 	});
-	it("edits all 29 cards and batches traffic filters in one dialog", async () => {
+	it("merges saved duplicates and preserves distinct visit counters", () => {
+		const chosen = selectedCards(
+			"requests",
+			"security:kpi.requests,requests:kpi.requests,visitors:kpi.visits,requests:kpi.visits,origin:kpi.connection,origin:kpi.reachability",
+		);
+		expect(chosen.map((c) => c.key)).toEqual([
+			"kpi.requests",
+			"kpi.visitor-visits",
+			"kpi.visits",
+			"kpi.reachability",
+		]);
+	});
+	it("edits all 24 cards and batches traffic filters in one dialog", async () => {
 		await renderApp(<AnalyticsPage />);
 		await settle();
 		fireEvent.click(screen.getByRole("button", { name: new RegExp(t("nginxions.dashboard.filters")) }));
 		const host = screen.getByPlaceholderText("example.com");
 		fireEvent.change(host, { target: { value: "cdn.example.com" } });
-		fireEvent.click(screen.getByText(/\/29/));
+		fireEvent.click(screen.getByText(/\/24/));
 		const boxes = screen.getAllByRole("checkbox").filter((box) => box.closest("fieldset"));
-		expect(boxes).toHaveLength(29);
+		expect(boxes).toHaveLength(24);
+		const tips = screen
+			.getAllByRole("button", { name: t("nginxions.common.what-is-it") })
+			.filter((b) => b.closest("fieldset"));
+		expect(tips).toHaveLength(24);
+		for (const [i, tip] of tips.entries()) {
+			fireEvent.mouseEnter(tip);
+			expect(screen.getByRole("tooltip")).toHaveTextContent(t(`nginxions.traffic.${cards[i].key}.info`));
+			fireEvent.mouseLeave(tip);
+		}
+		expect(boxes[5]).not.toBeChecked();
 		fireEvent.click(boxes[5]);
 		await settle();
 		expect(boxes[5]).toBeChecked();

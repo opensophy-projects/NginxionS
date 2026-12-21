@@ -430,10 +430,10 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 				series={kpi(data, "pageviews")?.series}
 			/>
 		),
-		"kpi.visits": (
+		"kpi.visitor-visits": (
 			<Kpi
 				color="violet"
-				label={<T id="nginxions.traffic.kpi.visits" />}
+				label={<T id="nginxions.traffic.kpi.visitor-visits" />}
 				value={formatCount(kpi(data, "visits")?.value)}
 				change={kpi(data, "visits")?.change}
 				series={kpi(data, "visits")?.series}
@@ -1213,7 +1213,7 @@ export const METRICS: Record<string, Partial<Record<Block, string[]>>> = {
 		],
 	},
 	visitors: {
-		summary: ["kpi.pageviews", "kpi.visits"],
+		summary: ["kpi.pageviews", "kpi.visitor-visits"],
 		timeline: ["pageviews-over-time", "visits-over-time", "devices-over-time"],
 		map: ["pageviews-by-country"],
 		explorer: ["top.paths", "top.hosts", "top.referers", "top.os", "top.browsers", "top.agents"],

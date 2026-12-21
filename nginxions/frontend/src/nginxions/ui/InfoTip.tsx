@@ -3,7 +3,7 @@
 // explanation by adding that message, nothing else changes. Drawn in a portal: tables and scroll areas do not clip it.
 import { IconQuestionMark } from "@tabler/icons-react";
 import cn from "classnames";
-import { isValidElement, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isValidElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { intl, T } from "src/locale";
 import styles from "./InfoTip.module.css";
@@ -22,6 +22,7 @@ export function InfoTip({ id, values }: { id: string; values?: Record<string, st
 	const [pos, setPos] = useState<{ top: number; left: number; above: boolean }>({ top: 0, left: 0, above: false });
 	const button = useRef<HTMLButtonElement>(null);
 	const tip = useRef<HTMLDivElement>(null);
+	const tipId = useId();
 	const shown = open || pinned;
 
 	useLayoutEffect(() => {
@@ -34,24 +35,30 @@ export function InfoTip({ id, values }: { id: string; values?: Record<string, st
 	}, [shown]);
 
 	useEffect(() => {
-		if (!pinned) return;
+		if (!shown) return;
+		const away = () => {
+			setOpen(false);
+			setPinned(false);
+		};
+		document.dispatchEvent(new Event("nginxions:show-tip"));
+		document.addEventListener("nginxions:show-tip", away);
 		const outside = (e: MouseEvent) => {
 			const target = e.target as Node;
-			if (!tip.current?.contains(target) && !button.current?.contains(target)) setPinned(false);
+			if (!tip.current?.contains(target) && !button.current?.contains(target)) away();
 		};
-		const key = (e: KeyboardEvent) => e.key === "Escape" && setPinned(false);
-		const away = () => setPinned(false);
+		const key = (e: KeyboardEvent) => e.key === "Escape" && away();
 		document.addEventListener("mousedown", outside);
 		document.addEventListener("keydown", key);
 		window.addEventListener("scroll", away, true);
 		window.addEventListener("resize", away);
 		return () => {
+			document.removeEventListener("nginxions:show-tip", away);
 			document.removeEventListener("mousedown", outside);
 			document.removeEventListener("keydown", key);
 			window.removeEventListener("scroll", away, true);
 			window.removeEventListener("resize", away);
 		};
-	}, [pinned]);
+	}, [shown]);
 
 	return (
 		<>
@@ -61,6 +68,7 @@ export function InfoTip({ id, values }: { id: string; values?: Record<string, st
 				className={cn("btn", styles.button)}
 				aria-label={intl.formatMessage({ id: "nginxions.common.what-is-it" })}
 				aria-expanded={shown}
+				aria-describedby={shown ? tipId : undefined}
 				onMouseEnter={() => setOpen(true)}
 				onMouseLeave={() => setOpen(false)}
 				onFocus={() => setOpen(true)}
@@ -69,6 +77,7 @@ export function InfoTip({ id, values }: { id: string; values?: Record<string, st
 					// a header that sorts on click must not sort
 					e.stopPropagation();
 					e.preventDefault();
+					setOpen(false);
 					setPinned(!pinned);
 				}}
 			>
@@ -79,6 +88,7 @@ export function InfoTip({ id, values }: { id: string; values?: Record<string, st
 					<div
 						ref={tip}
 						role="tooltip"
+						id={tipId}
 						className={styles.tip}
 						style={{
 							top: pos.top,
@@ -88,7 +98,7 @@ export function InfoTip({ id, values }: { id: string; values?: Record<string, st
 					>
 						<T id={id} data={values} />
 					</div>,
-					document.body,
+					button.current?.closest("dialog") ?? document.body,
 				)}
 		</>
 	);

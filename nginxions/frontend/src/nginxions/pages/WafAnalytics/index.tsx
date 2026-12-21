@@ -15,7 +15,7 @@ import styles from "./Analytics.module.css";
 import { FILTER_KEYS, PERIODS, TABS, t, useTrafficParams } from "./common";
 import { useCan } from "../../rbac/hooks";
 import { LiveNow } from "./Live";
-import { Dashboard, cards, selectedCards, graphs, selectedGraphs } from "./Dashboard";
+import { Dashboard, metricHelp, cards, selectedCards, graphs, selectedGraphs } from "./Dashboard";
 
 const VIEWS = ["live", ...PERIODS] as const;
 
@@ -222,21 +222,26 @@ function Controls({
 														.includes(search.toLowerCase()),
 											)
 											.map((c) => (
-												<label key={c.id}>
-													<input
-														type="checkbox"
-														checked={picked.includes(c)}
-														disabled={!charts && picked.includes(c) && picked.length === 1}
-														onChange={() =>
-															changePicked(
-																picked.includes(c)
-																	? picked.filter((y) => y !== c)
-																	: [...picked, c],
-															)
-														}
-													/>
-													{t(`nginxions.traffic.${c.key}`)}
-												</label>
+												<div className={styles.pickRow} key={c.id}>
+													<label>
+														<input
+															type="checkbox"
+															checked={picked.includes(c)}
+															disabled={
+																!charts && picked.includes(c) && picked.length === 1
+															}
+															onChange={() =>
+																changePicked(
+																	picked.includes(c)
+																		? picked.filter((y) => y !== c)
+																		: [...picked, c],
+																)
+															}
+														/>
+														{t(`nginxions.traffic.${c.key}`)}
+													</label>
+													{metrics && metricHelp(c.key)}
+												</div>
 											))}
 									</fieldset>
 								))}
