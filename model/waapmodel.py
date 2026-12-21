@@ -42,7 +42,7 @@ ONE_ENDPOINT_FEATURE = "bhw_one_endpoint"
 # NginxionS: the precise patterns of common classes of attacks in a value (WaapScanner.cc): template expression,
 # NoSQL operator, LDAP filter, SMTP command, CRLF header, shell command, browser script.
 PATTERN_FEATURES = (
-    "pat_template", "pat_nosql", "pat_ldap", "pat_smtp", "pat_crlf", "pat_shell", "pat_xss",
+    "pat_template", "pat_nosql", "pat_ldap", "pat_smtp", "pat_crlf", "pat_shell", "pat_sql", "pat_xss",
 )
 # The weights the agent sets for these words itself (ModelFeatures.cc of the agent, WaapScores.cc): they are decisions
 # of the agent, not words the model learns. The trainer weighs them the same way, and treats them as fixed offsets

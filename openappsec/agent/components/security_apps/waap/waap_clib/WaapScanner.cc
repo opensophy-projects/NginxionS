@@ -125,7 +125,7 @@ bool
 matchesTemplateExpression(const std::string &value)
 {
     static const boost::regex pattern(
-        R"RE(\{\{[^{}]*[*/+\-][^{}]*\}\}|#\{[^{}]*[*/+\-][^{}]*\}|\$\{[^{}]*[*/+\-][^{}]*\}|<%=[^%]*%>|\*\{[^{}]*[*/+\-][^{}]*\}|@\([^)]*\)|\[%[^%]*[*/+\-][^%]*%\])RE",
+        R"RE(\{\{[^{}]*[*/+\-][^{}]*\}\}|#\{[^{}]*[*/+\-][^{}]*\}|\$\{[^{}]*[*/+\-][^{}]*\}|<%=[^%]*%>|\*\{[^{}]*[*/+\-][^{}]*\}|@\([^)]*\)|\[%[^%]*[*/+\-][^%]*%\]|<!--#(?:exec|include|echo|printenv|config)\b)RE",
         boost::regex::icase);
     return boost::regex_search(value, pattern);
 }
@@ -134,7 +134,7 @@ bool
 matchesNosqlExpression(const std::string &value)
 {
     static const boost::regex pattern(
-        R"RE(["'\s{,:](?:\$)(?:where|ne|gt|gte|lt|lte|regex|exists|in|nin|or|and|not|expr|function|accumulator|jsonSchema|mod|text)\b)RE",
+        R"RE(["'\s{,:](?:\$)(?:where|ne|gt|gte|lt|lte|regex|exists|in|nin|or|and|not|expr|function|accumulator|jsonSchema|mod|text)\b|\bdb\.[a-z_][a-z0-9_]*\.(?:insert|update|delete|find|remove|drop|aggregate)\s*\(|\bnew Date\(\)[^\n]{0,80}\bwhile\s*\()RE",
         boost::regex::icase);
     return boost::regex_search(value, pattern);
 }
@@ -152,7 +152,7 @@ bool
 matchesSmtpInjection(const std::string &value)
 {
     static const boost::regex pattern(
-        R"RE((?:\r|\n|%0d|%0a|\\r|\\n)+.{0,20}\b(?:rcpt\s+to|mail\s+from|data\s*:|quit|vrfy|expn|helo|ehlo|auth\s+(?:login|plain|cram))\b)RE",
+        R"RE((?:\r|\n|%0d|%0a|\\r|\\n)+.{0,20}\b(?:rcpt\s+to|mail\s+from|data\s*:|quit|vrfy|expn|helo|ehlo|auth\s+(?:login|plain|cram)|v\d{3}\s+(?:capability|fetch|authenticate))\b)RE",
         boost::regex::icase);
     return boost::regex_search(value, pattern);
 }
@@ -161,7 +161,7 @@ bool
 matchesCrlfInjection(const std::string &value)
 {
     static const boost::regex pattern(
-        R"RE((?:\r|\n|%0d|%0a|%250d|%250a)+.{0,30}(?:set-cookie\s*:|location\s*:|content-length\s*:|x-forwarded|http/))RE",
+        R"RE((?:\r|\n|%0d|%0a|%250d|%250a)+.{0,30}(?:set-cookie\s*:|location\s*:|content-length\s*:|x-forwarded|http/)|set-cookie\s*:)RE",
         boost::regex::icase);
     return boost::regex_search(value, pattern);
 }
@@ -181,12 +181,29 @@ matchesShellCommand(const std::string &value)
 }
 
 bool
+matchesSqlExpression(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE(\bunion\s+(?:all\s+)?select\b|\bjson_(?:extract|depth)\s*\(|\binformation_schema\b|\bxp_cmdshell\b|\bwaitfor\s+delay\b|\bload_file\s*\()RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+bool
 matchesXssExpression(const std::string &value)
 {
     static const boost::regex pattern(
-        R"RE(javascript\s*:\s*(?:(?:alert|prompt|confirm|eval|atob|document|window\.[a-z]+|location|fetch|import|xmlhttprequest)\b)|\bdata\s*:\s*text/html|\bon(?:error|load|click|mouseover|wheel|focus|input|submit|change|begin|pointerover|animationstart)\s*=\s*["']?[a-z_$]+\s*\(|document\s*\[\s*["']cookie["']\s*\]|\beval\s*\(\s*atob\s*\(|\batob\s*\(|\(\s*(?:alert|prompt|confirm)\s*\)\s*\(|\)\s*\(\s*(?:alert|prompt|confirm)\s*\))RE",
+        R"RE(<\s*/?\s*(?:script|iframe|object|embed|svg|img|body|video|audio|math|style)\b|javascript\s*:\s*(?:(?:alert|prompt|confirm|eval|atob|document|window\.[a-z]+|location|fetch|import|xmlhttprequest)\b)|\bdata\s*:\s*text/html|\bon(?:error|load|click|mouseover|wheel|focus|input|submit|change|begin|pointerover|animationstart)\s*=\s*["']?\s*(?:[a-z_$]+\s*)?(?:\(|&lpar;|\{)|document\s*\[\s*["']cookie["']\s*\]|\beval\s*\(\s*atob\s*\(|\batob\s*\(|\(\s*(?:alert|prompt|confirm)\s*\)\s*\(|\)\s*\(\s*(?:alert|prompt|confirm)\s*\))RE",
         boost::regex::icase);
     return boost::regex_search(value, pattern);
+}
+
+bool
+hasPatternFeature(const std::string &value)
+{
+    return matchesTemplateExpression(value) || matchesNosqlExpression(value) || matchesLdapExpression(value) ||
+        matchesSmtpInjection(value) || matchesCrlfInjection(value) || matchesShellCommand(value) ||
+        matchesSqlExpression(value) || matchesXssExpression(value);
 }
 
 void
@@ -212,6 +229,9 @@ addPatternFeatures(Waap::Keywords::KeywordsSet &keywordsSet, const std::string &
     }
     if (matchesShellCommand(value)) {
         keywordsSet.insert(Waap::ModelFeatures::PATTERN_SHELL);
+    }
+    if (matchesSqlExpression(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_SQL);
     }
     if (matchesXssExpression(value)) {
         keywordsSet.insert(Waap::ModelFeatures::PATTERN_XSS);
@@ -856,11 +876,13 @@ int Waap::Scanner::onKv(const char* k, size_t k_len, const char* v, size_t v_len
                 "' v='" << value << "'";
             m_transaction->addNote("sv:" + res.location + (res.param_name.empty() ? "" : "/" + res.param_name));
         }
-    } else if (hasBehaviorWord(m_transaction->getBehaviorIndicators(), dp.m_key.first())) {
-        // NginxionS: the signatures found nothing in the value, but the behavior of the client says something
-        // about it: the path of a scanner of the paths, the value of a fuzzer of a dictionary. The value is
-        // scored anyway: without it the word of the behavior never reaches the score, and the first requests of
-        // a list of a fuzzer went through.
+    } else if (hasBehaviorWord(m_transaction->getBehaviorIndicators(), dp.m_key.first()) ||
+        hasPatternFeature(unescape(value)))
+    {
+        // NginxionS: the signatures found nothing in the value, but the behavior of the client or a precise
+        // pattern of an attack (ModelFeatures.h) says something about it: the path of a scanner of the paths,
+        // the value of a fuzzer of a dictionary, a template expression, an LDAP filter, a shell command. The
+        // value is scored anyway: without it the word of the behavior or of the pattern never reaches the score.
         res.clear();
         res.location = dp.m_key.first();
         res.param_name = dp.m_key.str();

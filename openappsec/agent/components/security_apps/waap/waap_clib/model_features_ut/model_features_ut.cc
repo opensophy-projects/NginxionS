@@ -38,7 +38,7 @@ TEST(ModelFeatures, the_precise_patterns_of_attacks_are_added_by_the_agent)
     for (const char *name : {
         Waap::ModelFeatures::PATTERN_TEMPLATE, Waap::ModelFeatures::PATTERN_NOSQL, Waap::ModelFeatures::PATTERN_LDAP,
         Waap::ModelFeatures::PATTERN_SMTP, Waap::ModelFeatures::PATTERN_CRLF, Waap::ModelFeatures::PATTERN_SHELL,
-        Waap::ModelFeatures::PATTERN_XSS})
+        Waap::ModelFeatures::PATTERN_SQL, Waap::ModelFeatures::PATTERN_XSS})
     {
         EXPECT_TRUE(Waap::ModelFeatures::isAddedByAgent(name));
         EXPECT_TRUE(Waap::ModelFeatures::isPatternFeature(name));

@@ -52,6 +52,7 @@ extern const char PATTERN_LDAP[];
 extern const char PATTERN_SMTP[];
 extern const char PATTERN_CRLF[];
 extern const char PATTERN_SHELL[];
+extern const char PATTERN_SQL[];
 extern const char PATTERN_XSS[];
 
 }

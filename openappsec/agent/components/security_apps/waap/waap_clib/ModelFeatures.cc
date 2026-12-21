@@ -50,6 +50,7 @@ const char PATTERN_LDAP[] = "pat_ldap";
 const char PATTERN_SMTP[] = "pat_smtp";
 const char PATTERN_CRLF[] = "pat_crlf";
 const char PATTERN_SHELL[] = "pat_shell";
+const char PATTERN_SQL[] = "pat_sql";
 const char PATTERN_XSS[] = "pat_xss";
 // the weight of the pattern features: the patterns are narrow (they do not fire on the legitimate traffic of the
 // training set and on the false positives of GoTestWAF); they are decisions of the NGFW, so the agent lifts the
@@ -60,7 +61,8 @@ bool
 isPatternFeature(const std::string &name)
 {
     return name == PATTERN_TEMPLATE || name == PATTERN_NOSQL || name == PATTERN_LDAP ||
-        name == PATTERN_SMTP || name == PATTERN_CRLF || name == PATTERN_SHELL || name == PATTERN_XSS;
+        name == PATTERN_SMTP || name == PATTERN_CRLF || name == PATTERN_SHELL ||
+        name == PATTERN_SQL || name == PATTERN_XSS;
 }
 
 static bool
