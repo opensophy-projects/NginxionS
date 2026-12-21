@@ -2,6 +2,7 @@ import { IconFilter, IconX } from "@tabler/icons-react";
 
 import { useState, useRef, useEffect } from "react";
 
+import { useUser } from "src/hooks";
 import { HasPermission } from "src/components";
 import { T } from "src/locale";
 import { VIEW } from "src/modules/Permissions";
@@ -13,7 +14,7 @@ import hostStyles from "../Hosts/Hosts.module.css";
 import styles from "./Analytics.module.css";
 import { FILTER_KEYS, PERIODS, TABS, t, useTrafficParams } from "./common";
 import { LiveNow } from "./Live";
-import { Dashboard, cards, selectedCards } from "./Dashboard";
+import { Dashboard, cards, selectedCards, graphs, selectedGraphs } from "./Dashboard";
 
 const VIEWS = ["live", ...PERIODS] as const;
 
@@ -77,7 +78,15 @@ const groups: [string, (keyof TrafficFilters)[]][] = [
 ];
 const text = (key: string) => t(`nginxions.dashboard.${key}`);
 const viewLabel = (p: string) => t(p === "live" ? "nginxions.analytics.live" : `nginxions.events.period.${p}`);
-function Controls({ close }: { close: () => void }) {
+function Controls({
+	close,
+	remembered,
+	persist,
+}: {
+	close: () => void;
+	remembered: boolean;
+	persist?: (enabled: boolean) => void;
+}) {
 	const { tab, period, filters, live, params, set } = useTrafficParams();
 	const modal = useRef<HTMLDialogElement>(null);
 	useEffect(() => {
@@ -87,14 +96,23 @@ function Controls({ close }: { close: () => void }) {
 	}, []);
 	const [draft, update] = useState(filters);
 	const [view, changeView] = useState<string>(live ? "live" : period);
-	const [metrics, showMetrics] = useState(false);
+	const [pane, selectPane] = useState("conditions");
+	const metrics = pane === "metrics";
+	const charts = pane === "graphs";
+	const [pinned, pin] = useState(selectedGraphs(params.get("graphs")));
+	const [remember, keep] = useState(remembered);
 	const [chosen, choose] = useState(selectedCards(tab, params.get("cards")));
 	const [search, find] = useState("");
 	const defaults = selectedCards(tab, null);
+	const picked = charts ? pinned : chosen;
+	const changePicked = charts ? pin : choose;
+	const catalog = charts ? graphs : cards;
 	const apply = () => {
+		persist?.(remember);
 		const conditions = Object.fromEntries(FILTER_KEYS.map((key) => [key, draft[key]?.trim() || null]));
 		set({
 			...conditions,
+			graphs: pinned.length === graphs.length ? "all" : pinned.map((x) => x.id).join(","),
 			period: view === "24h" ? null : view,
 			cards:
 				chosen.map((c) => c.id).join(",") === defaults.map((c) => c.id).join(",")
@@ -121,8 +139,8 @@ function Controls({ close }: { close: () => void }) {
 					<button
 						type="button"
 						className="btn btn-sm"
-						aria-pressed={!metrics}
-						onClick={() => showMetrics(false)}
+						aria-pressed={pane === "conditions"}
+						onClick={() => selectPane("conditions")}
 					>
 						{text("conditions")}
 					</button>
@@ -130,14 +148,37 @@ function Controls({ close }: { close: () => void }) {
 						type="button"
 						className="btn btn-sm"
 						aria-pressed={metrics}
-						onClick={() => showMetrics(true)}
+						onClick={() => selectPane("metrics")}
 					>
 						{text("metrics")} · {chosen.length}/{cards.length}
 					</button>
+					<button
+						type="button"
+						className="btn btn-sm"
+						aria-pressed={charts}
+						onClick={() => selectPane("graphs")}
+					>
+						{text("graphs")} · {pinned.length}/{graphs.length}
+					</button>
 				</div>
-				<div className={styles.content} key={String(metrics)}>
-					{metrics ? (
+				<div className={styles.content} key={pane}>
+					{metrics || charts ? (
 						<>
+							<div className={styles.heading}>
+								<button type="button" className="btn btn-sm" onClick={() => changePicked(catalog)}>
+									{text("all")}
+								</button>
+								{charts && (
+									<button
+										type="button"
+										className="btn btn-sm"
+										aria-pressed={!pinned.length}
+										onClick={() => pin([])}
+									>
+										{text("compact")}
+									</button>
+								)}
+							</div>
 							<input
 								className="form-control"
 								type="search"
@@ -149,8 +190,29 @@ function Controls({ close }: { close: () => void }) {
 							<div className={styles.picker}>
 								{TABS.map((x) => (
 									<fieldset key={x}>
-										<legend>{t(`nginxions.traffic.tab.${x}`)}</legend>
-										{cards
+										<legend>
+											<button
+												type="button"
+												className="btn btn-sm"
+												onClick={() => {
+													const group = catalog.filter((c) => c.tab === x);
+													const other = picked.filter((c) => c.tab !== x);
+													changePicked(
+														group.every((c) => picked.includes(c))
+															? other.length || charts
+																? other
+																: defaults
+															: [...other, ...group],
+													);
+												}}
+												aria-pressed={catalog
+													.filter((c) => c.tab === x)
+													.every((c) => picked.includes(c))}
+											>
+												{t(`nginxions.traffic.tab.${x}`)}
+											</button>
+										</legend>
+										{catalog
 											.filter(
 												(c) =>
 													c.tab === x &&
@@ -162,13 +224,13 @@ function Controls({ close }: { close: () => void }) {
 												<label key={c.id}>
 													<input
 														type="checkbox"
-														checked={chosen.includes(c)}
-														disabled={chosen.includes(c) && chosen.length === 1}
+														checked={picked.includes(c)}
+														disabled={!charts && picked.includes(c) && picked.length === 1}
 														onChange={() =>
-															choose(
-																chosen.includes(c)
-																	? chosen.filter((y) => y !== c)
-																	: [...chosen, c],
+															changePicked(
+																picked.includes(c)
+																	? picked.filter((y) => y !== c)
+																	: [...picked, c],
 															)
 														}
 													/>
@@ -257,8 +319,8 @@ function Controls({ close }: { close: () => void }) {
 						className="btn btn-sm"
 						type="button"
 						onClick={() => {
-							if (metrics) {
-								choose(defaults);
+							if (metrics || charts) {
+								changePicked(charts ? [] : defaults);
 								find("");
 							} else {
 								update({});
@@ -268,6 +330,12 @@ function Controls({ close }: { close: () => void }) {
 					>
 						{text("reset")}
 					</button>
+					{persist && (
+						<label className={styles.remember}>
+							<input type="checkbox" checked={remember} onChange={(e) => keep(e.target.checked)} />
+							{text("personal")}
+						</label>
+					)}
 					<button className="btn btn-sm ms-auto" type="button" onClick={close}>
 						{t("cancel")}
 					</button>
@@ -315,9 +383,71 @@ export function FilterChips({
 	);
 }
 
+const viewKeys = [
+	...FILTER_KEYS,
+	"tab",
+	"period",
+	"cards",
+	"graphs",
+	"timeline",
+	"distribution",
+	"map",
+	"explorer",
+	"compare",
+	"earth",
+	"layer",
+	"trafficLayer",
+	"lines",
+	"stacks",
+];
+function viewParams(params: URLSearchParams) {
+	return new URLSearchParams([...params].filter(([key]) => viewKeys.includes(key)));
+}
 export function AnalyticsPage() {
-	const { live, period, filters, set } = useTrafficParams();
+	const { live, period, filters, set, params } = useTrafficParams();
+	const { data: me } = useUser("me");
+	const key = me?.id ? `nginxions.analytics.v1.${me.id}` : null;
 	const [open, toggle] = useState(false);
+	const [owner, enable] = useState<string | null>(null);
+	const [failed, fail] = useState(false);
+	const initialized = useRef<string | null>(null);
+	const query = viewParams(params).toString();
+	useEffect(() => {
+		if (!key || initialized.current === key) return;
+		const switched = initialized.current !== null;
+		initialized.current = key;
+		if (switched) toggle(false);
+		try {
+			const saved = localStorage.getItem(key);
+			enable(saved === null ? null : key);
+			if (switched || (!query && saved)) {
+				const restored = viewParams(new URLSearchParams(saved ?? ""));
+				set(Object.fromEntries(viewKeys.map((k) => [k, restored.get(k)])));
+			}
+		} catch {
+			fail(true);
+		}
+	}, [key, query, set]);
+	useEffect(() => {
+		if (!key || key !== owner) return;
+		try {
+			localStorage.setItem(key, query);
+		} catch {
+			fail(true);
+		}
+	}, [owner, key, query]);
+	const persist = (enabled: boolean) => {
+		if (!key) return;
+		fail(false);
+		enable(enabled ? key : null);
+		if (!enabled)
+			try {
+				localStorage.removeItem(key);
+			} catch {
+				fail(true);
+			}
+	};
+
 	const active = FILTER_KEYS.filter((k) => filters[k]);
 	return (
 		<div className={hostStyles.page}>
@@ -331,7 +461,14 @@ export function AnalyticsPage() {
 					{active.length > 0 && ` (${active.length})`}
 				</button>
 			</div>
-			{open && <Controls close={() => toggle(false)} />}
+			{failed && <p role="alert">{text("storageError")}</p>}
+			{open && (
+				<Controls
+					remembered={!!key && owner === key}
+					persist={key ? persist : undefined}
+					close={() => toggle(false)}
+				/>
+			)}
 			{active.length > 0 && (
 				<div className={styles.chips}>
 					{active.map((k) => (

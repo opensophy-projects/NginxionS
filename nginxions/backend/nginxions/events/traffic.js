@@ -11,7 +11,7 @@ import { ATTACK_KINDS, PERIODS } from "./analytics.js";
 import { EVENT_TABLE, oldestKeptDay, REQUEST_LOG_TABLE } from "./store.js";
 
 const HOUR = 3600 * 1000;
-const TOP = 10;
+const TOP = 100; // ten pages of ten ranked values
 const PAGE_MAX = 200;
 const KNOWN_TTL = 30 * 1000;
 

@@ -11,21 +11,6 @@
 .wide {
 	grid-column: 1 / -1;
 }
-/* a table at the bottom of a panel runs to its edges, as the tables of the other pages run to the edges of a card */
-.bleed {
-	margin: 0 -1.125rem -1rem;
-	border-bottom-left-radius: calc(var(--radius-lg) - 1px);
-	border-bottom-right-radius: calc(var(--radius-lg) - 1px);
-}
-.bleed tr > :first-child {
-	padding-left: 1.125rem;
-}
-.bleed tr > :last-child {
-	padding-right: 1.125rem;
-}
-.bleed tbody tr:last-child > td {
-	border-bottom: 0;
-}
 .panelHead {
 	display: flex;
 	align-items: center;
@@ -116,7 +101,7 @@
 	}
 }
 .geoList {
-	max-height: 34rem;
+	min-width:0;
 	overflow-y: auto;
 }
 
@@ -301,6 +286,7 @@
 	accent-color: var(--accent);
 }
 .plot {
+ margin-inline: -1rem;
 	height: clamp(320px,39vh,460px);
 	min-width: 0;
 }
@@ -320,7 +306,7 @@
 }
 .matrix {
 	overflow: auto;
-	max-height: 18rem;
+
 }
 .panel summary {
 	color: var(--foreground-muted);
@@ -337,52 +323,14 @@
 	.cards {
 		grid-template-columns: repeat(2,minmax(0,1fr));
 	}
-	.panel {
+	.plot {margin-inline:-.65rem;}
+ .panel {
 		padding: .75rem;
 	}
 	.panelHead {
 		flex-wrap: wrap;
 	}
-	.bleed {
-		margin: 0 -.75rem -.75rem;
-	}
 }
-.ranks {
-	width: 100%;
-	margin-top: .65rem;
-	font-variant-numeric: tabular-nums;
-	font-size: .86rem;
-}
-.ranks tr {
-	border-top: 1px solid var(--border);
-}
-.ranks td {
-	padding: .52rem .25rem;
-	overflow-wrap: anywhere;
-}
-.ranks td:last-child {
-	text-align: right;
-	white-space: nowrap;
-	width: 1%;
-	font-weight: 550;
-}
-.ranks button {
-	background: none;
-	border: none;
-	color: inherit;
-	padding: 0;
-	text-align: left;
-	overflow-wrap: anywhere;
-}
-.ranks button:hover {
-	color: var(--accent);
-	text-decoration: underline;
-}
-.ranks small {
-	color: var(--foreground-muted);
-}
-
-
 .dialog {
  width: min(94vw, 61rem);
  padding: 0;
@@ -407,10 +355,6 @@
 .geoTools input,.geoTools select {min-width:0; flex:1 1 7rem; font-size:.8rem; padding-left:.5rem;}
 .geoTools select {flex:1.35 1 8rem;}
 .geoTools button {flex:none; white-space:nowrap;}
-.actionBars {width:100%;margin-bottom:1rem;}
-.matrix th {position:sticky;top:0;background:var(--background-muted);z-index:1;}
-.matrix td,.matrix th {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.matrix td:first-child,.matrix th:first-child {text-align:left;}
 @media (max-width:740px) {
 .fields {grid-template-columns:repeat(2,minmax(0,1fr));}
 .dialog form > .heading,.content {padding:.75rem;}
@@ -420,3 +364,27 @@
 @media (max-width:410px) {
 .fields {grid-template-columns:minmax(0,1fr);}
 }
+
+.sheet {margin-top:.7rem; border:1px solid var(--border); border-radius:var(--radius-md);overflow:hidden;font-size:.86rem;font-variant-numeric:tabular-nums;}
+.sheet table {border-collapse:collapse; width:100%;color:inherit;}
+.sheet th,.sheet td {padding:.63rem .88rem; text-align:right;white-space:nowrap; border-bottom:1px solid var(--border);}
+.sheet th,.pager {background:var(--background-muted); color:var(--foreground-muted);font-weight:500;}
+.sheet th:first-child,.sheet td:first-child {text-align:left;white-space:normal;overflow-wrap:anywhere;}
+.sheet td+td,.sheet th+th {border-left:1px solid var(--border);}
+.sheet tbody tr:hover {background:var(--background-muted);}
+.sheet button {border:0;background:none;color:inherit;padding:0;text-align:inherit;}
+.sheet th button,.pager button {display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap;}
+.sheet th[aria-sort=ascending] svg,.sheet th[aria-sort=descending] svg {color:var(--accent);}
+.sheet td button:hover {text-decoration:underline;color:var(--accent);}
+.pager {display:flex;align-items:center;gap:.6rem;padding:.38rem .68rem;font-size:.78rem;}
+.pager button {padding:.3rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--background);}
+.pager button:first-child {margin-right:auto;}
+.pager button:disabled {opacity:.4;}
+.split {display:grid;grid-template-columns: minmax(0, 2fr) minmax(0,3fr);gap:1.2rem;align-items:center;}
+.pie {height:clamp(280px,32vw,420px);}
+.swatch {display:inline-block;width:.65rem;height:.65rem;border-radius:3px;margin-right:.55rem;}
+@media(max-width:780px){.split{grid-template-columns:minmax(0,1fr);}.sheet td,.sheet th{padding:.58rem .55rem;}}
+
+.remember {display:flex;align-items:center;gap:.45rem;font-size:.81rem;}
+.remember input {accent-color:var(--accent);}
+.content > .heading + input {margin-top:.7rem;}

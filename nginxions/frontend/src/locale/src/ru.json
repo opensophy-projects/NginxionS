@@ -2480,11 +2480,17 @@
 	"nginxions.dashboard.actions": {
 		"defaultMessage": "Действия защиты"
 	},
+	"nginxions.dashboard.all": {
+		"defaultMessage": "Выбрать все"
+	},
 	"nginxions.dashboard.any": {
 		"defaultMessage": "Все"
 	},
 	"nginxions.dashboard.bytes": {
 		"defaultMessage": "Б"
+	},
+	"nginxions.dashboard.category": {
+		"defaultMessage": "Категория"
 	},
 	"nginxions.dashboard.client": {
 		"defaultMessage": "Клиент"
@@ -2492,11 +2498,20 @@
 	"nginxions.dashboard.collapse": {
 		"defaultMessage": "Свернуть"
 	},
+	"nginxions.dashboard.compact": {
+		"defaultMessage": "По одному на блок"
+	},
 	"nginxions.dashboard.compare": {
 		"defaultMessage": "Сравнить"
 	},
 	"nginxions.dashboard.conditions": {
 		"defaultMessage": "Условия"
+	},
+	"nginxions.dashboard.copied": {
+		"defaultMessage": "Скопировано"
+	},
+	"nginxions.dashboard.copy": {
+		"defaultMessage": "Скопировать страницу в TSV"
 	},
 	"nginxions.dashboard.customize": {
 		"defaultMessage": "Настроить"
@@ -2507,11 +2522,17 @@
 	"nginxions.dashboard.distribution": {
 		"defaultMessage": "Распределение"
 	},
+	"nginxions.dashboard.events": {
+		"defaultMessage": "События"
+	},
 	"nginxions.dashboard.expand": {
 		"defaultMessage": "Развернуть"
 	},
 	"nginxions.dashboard.explorer": {
 		"defaultMessage": "Детализация"
+	},
+	"nginxions.dashboard.failed": {
+		"defaultMessage": "Не удалось скопировать"
 	},
 	"nginxions.dashboard.filters": {
 		"defaultMessage": "Фильтры"
@@ -2521,6 +2542,9 @@
 	},
 	"nginxions.dashboard.globe": {
 		"defaultMessage": "Глобус"
+	},
+	"nginxions.dashboard.graphs": {
+		"defaultMessage": "Графики"
 	},
 	"nginxions.dashboard.limits": {
 		"defaultMessage": "Объём и задержка"
@@ -2536,6 +2560,18 @@
 	},
 	"nginxions.dashboard.ms": {
 		"defaultMessage": "мс"
+	},
+	"nginxions.dashboard.next": {
+		"defaultMessage": "Следующая страница"
+	},
+	"nginxions.dashboard.personal": {
+		"defaultMessage": "Запоминать мою панель на этом устройстве"
+	},
+	"nginxions.dashboard.portion": {
+		"defaultMessage": "Доля"
+	},
+	"nginxions.dashboard.prev": {
+		"defaultMessage": "Предыдущая страница"
 	},
 	"nginxions.dashboard.remove": {
 		"defaultMessage": "Убрать сравнение"
@@ -2557,6 +2593,9 @@
 	},
 	"nginxions.dashboard.stack": {
 		"defaultMessage": "С накоплением"
+	},
+	"nginxions.dashboard.storageError": {
+		"defaultMessage": "Не удалось сохранить настройки панели"
 	},
 	"nginxions.dashboard.summary": {
 		"defaultMessage": "Сводка"
@@ -8578,9 +8617,6 @@
 	},
 	"nginxions.traffic.node.local": {
 		"defaultMessage": "Этот сервер"
-	},
-	"nginxions.traffic.note": {
-		"defaultMessage": "Запросы — журнал запросов nginx (интерфейс NginxionS не считается). Атаки — события open-appsec, CrowdSec и mTLS. Страны — база GeoIP NginxionS, без интернета."
 	},
 	"nginxions.traffic.origin-breakdown": {
 		"defaultMessage": "Из чего складывается ответ сервера"

@@ -1,18 +1,34 @@
 import { intl } from "src/locale";
-// Adapted from EvilCharts 4c2dd7c, registry/charts/echarts-{area,bar}-chart.
+// Adapted from EvilCharts 4c2dd7c, registry/charts/echarts-{area,bar,pie}-chart.
 // MIT notice in evilBrush.ts. Use local theme tokens, no Tailwind or motion runtime.
-import { LineChart, BarChart } from "echarts/charts";
-import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
+import { LineChart, PieChart, BarChart } from "echarts/charts";
+import {
+	GraphicComponent,
+	DataZoomComponent,
+	GridComponent,
+	LegendComponent,
+	TooltipComponent,
+} from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import type { AnalyticsPeriod, Bucket } from "../../api";
 import { formatCount } from "../../ui/charts/format";
-import { bucketLabel, bucketTitle, t } from "./common";
+import { useTrafficParams, DataTable, bucketLabel, bucketTitle, t } from "./common";
 import { buildBrushDataZoom, dotStyle, syncBrushOverlay, type BrushOverlayElements } from "./evilBrush";
 import styles from "./Analytics.module.css";
 
-echarts.use([CanvasRenderer, LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent]);
+echarts.use([
+	GraphicComponent,
+	CanvasRenderer,
+	LineChart,
+	PieChart,
+	BarChart,
+	GridComponent,
+	LegendComponent,
+	TooltipComponent,
+	DataZoomComponent,
+]);
 const palette = ["#10b981", "#f43f5e", "#60a5fa", "#eab308", "#a78bfa", "#22d3ee", "#fb923c"];
 type Chart = ReturnType<typeof echarts.init>;
 function useChart(draw: (chart: Chart, dark: boolean) => undefined | (() => void)) {
@@ -59,6 +75,7 @@ const fill = (color: string) =>
 		{ offset: 1, color: `${color}02` },
 	]);
 // Connect only charts in the same comparison, never KPI sparklines.
+export const ChartId = createContext("");
 export const Comparison = createContext<string | undefined>(undefined);
 export function useComparison(group: string | undefined) {
 	useEffect(() => {
@@ -88,8 +105,17 @@ export function EvilArea({
 	stacked?: boolean;
 	legendTotal?: "sum" | "none";
 }) {
-	const [stack, setStack] = useState(false);
-	const [columns, setColumns] = useState(bars);
+	const id = useContext(ChartId);
+	const { params, set } = useTrafficParams();
+	const lines = new Set(params.get("lines")?.split(","));
+	const stacks = new Set(params.get("stacks")?.split(","));
+	const stack = stacks.has(id);
+	const columns = bars && !lines.has(id);
+	const toggle = (key: string, ids: Set<string>) => {
+		if (ids.has(id)) ids.delete(id);
+		else ids.add(id);
+		set({ [key]: [...ids].join(",") });
+	};
 	const group = useContext(Comparison);
 	const previous = useRef<Chart | null>(null);
 	const overlay = useRef<{ brushOverlay: BrushOverlayElements | null }>({ brushOverlay: null });
@@ -166,7 +192,7 @@ export function EvilArea({
 					data: series.map((s) => s.label),
 				},
 				grid: [
-					{ left: 10, right: 10, top: 48, bottom: 108 },
+					{ left: 6, right: 6, outerBoundsMode: "none", top: 48, bottom: 108 },
 					{ left: 8, right: 8, ...geom },
 				],
 				xAxis: [
@@ -178,6 +204,8 @@ export function EvilArea({
 							color: tokens.mutedForeground,
 							fontSize: 11,
 							hideOverlap: true,
+							alignMinLabel: "left",
+							alignMaxLabel: "right",
 							formatter: (v: string) => bucketLabel(v, period),
 						},
 						axisLine: { show: false },
@@ -243,13 +271,18 @@ export function EvilArea({
 						type="button"
 						className="btn btn-sm"
 						aria-pressed={!columns}
-						onClick={() => setColumns(!columns)}
+						onClick={() => toggle("lines", lines)}
 					>
 						{t("nginxions.dashboard.lines")}
 					</button>
 				)}
 				{stacked && !columns && (
-					<button type="button" className="btn btn-sm" aria-pressed={stack} onClick={() => setStack(!stack)}>
+					<button
+						type="button"
+						className="btn btn-sm"
+						aria-pressed={stack}
+						onClick={() => toggle("stacks", stacks)}
+					>
 						{t("nginxions.dashboard.stack")}
 					</button>
 				)}
@@ -258,34 +291,23 @@ export function EvilArea({
 			{!data.some((b) => series.some((s) => b[s.key] != null)) && <p>{t("nginxions.traffic.no-data")}</p>}
 			<details>
 				<summary>{t("nginxions.dashboard.data")}</summary>
-				<div className={styles.matrix}>
-					<table className="table">
-						<thead>
-							<tr>
-								<th>{t("nginxions.dashboard.time")}</th>
-								{series.map((s) => (
-									<th key={s.key}>{s.label}</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{data.map((b) => (
-								<tr key={b.t}>
-									<td>{bucketTitle(b.t)}</td>
-									{series.map((s) => (
-										<td key={s.key}>
-											{b[s.key] == null
-												? "—"
-												: format === formatCount
-													? intl.formatNumber(Number(b[s.key]))
-													: format(Number(b[s.key]))}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
+				<DataTable
+					rows={data}
+					rowKey={(b) => b.t}
+					columns={[
+						{ label: t("nginxions.dashboard.time"), value: (b) => b.t, render: (b) => bucketTitle(b.t) },
+						...series.map((s) => ({
+							label: s.label,
+							value: (b: Bucket) => (b[s.key] == null ? null : Number(b[s.key])),
+							render: (b: Bucket) =>
+								b[s.key] == null
+									? "—"
+									: format === formatCount
+										? intl.formatNumber(Number(b[s.key]))
+										: format(Number(b[s.key])),
+						})),
+					]}
+				/>
 			</details>
 		</>
 	);
@@ -293,68 +315,55 @@ export function EvilArea({
 export function EvilActions({ actions }: { actions: { label: string; value: number; onClick: () => void }[] }) {
 	const ref = useChart((chart, dark) => {
 		const ink = dark ? "#ececf0" : "#232329";
-		const small = chart.getWidth() < 650;
+		const bg = dark ? "#0b0b0c" : "#fff";
 		chart.off("click");
 		chart.on("click", (event) => {
 			if (event.componentType === "series") actions[event.dataIndex]?.onClick();
 		});
+		const total = actions.reduce((sum, a) => sum + a.value, 0);
 		chart.setOption(
 			{
 				animation: false,
-				grid: { top: 4, bottom: 4, left: small ? 4 : 245, right: 85 },
-				xAxis: { type: "value", show: false },
-				yAxis: {
-					type: "category",
-					inverse: true,
-					data: actions.map((a) => a.label),
-					axisTick: { show: false },
-					axisLine: { show: false },
-					axisLabel: { show: !small, color: ink, fontSize: 13, width: 225, overflow: "truncate", margin: 18 },
-				},
+				tooltip: { trigger: "item", renderMode: "richText", formatter: "{b}\n{c} · {d}%" },
+
 				series: [
 					{
-						type: "bar",
-						barWidth: 15,
-						showBackground: true,
-						backgroundStyle: { color: dark ? "#ffffff0d" : "#0000000a", borderRadius: 4 },
-						label: {
-							show: true,
-							position: "right",
-							distance: 10,
-							color: ink,
-							fontWeight: 600,
-							formatter: ({ value }: { value: number }) => intl.formatNumber(value),
-						},
+						type: "pie",
+						radius: ["58%", "88%"],
+						center: ["50%", "50%"],
+						avoidLabelOverlap: true,
+						itemStyle: { borderRadius: 7, borderWidth: 3, borderColor: bg },
+						emphasis: { scaleSize: 6 },
+						label: { show: false },
 						data: actions.map((a, i) => ({
+							name: a.label,
 							value: a.value,
-							itemStyle: { color: palette[[1, 2, 4, 0, 3, 5, 6][i % 7]], borderRadius: 4 },
-							...(small
-								? {
-										label: {
-											position: "insideTopLeft",
-											offset: [-4, -23],
-											formatter: () => `${a.label} · ${intl.formatNumber(a.value)}`,
-											fontSize: 11,
-										},
-									}
-								: {}),
+							itemStyle: { color: actionColor(i) },
 						})),
+					},
+				],
+				graphic: [
+					{
+						type: "text",
+						left: "center",
+						top: "center",
+						silent: true,
+						style: {
+							text: `${intl.formatNumber(total)}\n${t("nginxions.dashboard.events")}`,
+							textAlign: "center",
+							fill: ink,
+							font: "600 18px system-ui",
+							lineHeight: 26,
+						},
 					},
 				],
 			},
 			true,
 		);
 	});
-	return (
-		<div
-			ref={ref}
-			className={styles.actionBars}
-			style={{ height: actions.length * 54 + 12 }}
-			role="img"
-			aria-label={t("nginxions.dashboard.actions")}
-		/>
-	);
+	return <div ref={ref} className={styles.pie} role="img" aria-label={t("nginxions.dashboard.actions")} />;
 }
+export const actionColor = (i: number) => palette[(i + 1) % palette.length];
 export function EvilSpark({ values, color }: { values: (number | null)[]; color?: string }) {
 	const ref = useChart((chart) => {
 		const tone = color?.includes("series-2") ? palette[1] : color?.includes("series-4") ? palette[2] : palette[0];

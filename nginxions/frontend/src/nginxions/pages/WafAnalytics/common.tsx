@@ -4,8 +4,8 @@ import cn from "classnames";
 import { useSearchParams } from "react-router-dom";
 import { intl } from "src/locale";
 import type { AnalyticsPeriod, TopRow, TrafficFilters, TrafficTab } from "../../api";
-import { useState } from "react";
-import { IconSortAscending, IconSortDescending } from "@tabler/icons-react";
+import { useState, useRef } from "react";
+import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck, IconSelector } from "@tabler/icons-react";
 import { CountryFlag } from "../../ui/charts/CountryFlag";
 import { countryName, formatCount } from "../../ui/charts/format";
 import { InfoTip, infoOfNode } from "../../ui/InfoTip";
@@ -114,17 +114,143 @@ export function Country({ code }: { code: string }) {
 
 type Labeler = (value: string) => React.ReactNode;
 
-/**
- * Searchable ranks with event links and click-to-filter values.
+const pageSize = 10;
+const caption = (key: string) => t(`nginxions.dashboard.${key}`);
+export function DataTable<R>({
+	rows,
+	columns,
+	rowKey,
+}: {
+	rows: R[];
+	rowKey: (row: R) => string;
+	columns: { label: string; value: (row: R) => number | string | null; render?: (row: R) => React.ReactNode }[];
+}) {
+	const [index, go] = useState(0);
+	const [sort, order] = useState<{ column: number; direction: number }>();
+	const [copyState, feedback] = useState("copy");
+	const table = useRef<HTMLTableElement>(null);
+	const page = Math.min(index, Math.max(0, Math.ceil(rows.length / pageSize) - 1));
+	const start = page * pageSize;
+	const sorted =
+		sort && columns[sort.column]
+			? [...rows].sort((a, b) => {
+					const get = columns[sort.column].value;
+					const x = get(a);
+					const y = get(b);
+					if (x === null || y === null) return Number(x === null) - Number(y === null);
+					return (
+						sort.direction *
+						(typeof x === "number" && typeof y === "number"
+							? x - y
+							: String(x).localeCompare(String(y), undefined, { numeric: true }))
+					);
+				})
+			: rows;
+	const copy = async () => {
+		if (!table.current) return;
+		const text = Array.from(table.current.rows, (r) =>
+			Array.from(r.cells, (c) => c.innerText.trim().replace(/[\t\n]+/g, " ")).join("\t"),
+		).join("\n");
+		try {
+			await navigator.clipboard.writeText(text);
+			feedback("copied");
+		} catch {
+			feedback("failed");
+		}
+		window.setTimeout(() => feedback("copy"), 1800);
+	};
+	return (
+		<div className={styles.sheet}>
+			<div className={styles.matrix}>
+				<table ref={table}>
+					<thead>
+						<tr>
+							{columns.map(({ label }, i) => {
+								const direction = sort?.column === i ? sort.direction : 0;
+								return (
+									<th
+										key={label}
+										scope="col"
+										aria-sort={
+											direction === 1 ? "ascending" : direction === -1 ? "descending" : "none"
+										}
+									>
+										<button
+											type="button"
+											onClick={() => {
+												order(
+													direction === -1
+														? undefined
+														: { column: i, direction: direction === 1 ? -1 : 1 },
+												);
+												go(0);
+											}}
+										>
+											{label}
+											<IconSelector size={14} />
+										</button>
+									</th>
+								);
+							})}
+						</tr>
+					</thead>
+					<tbody>
+						{sorted.slice(start, start + pageSize).map((row) => (
+							<tr key={rowKey(row)}>
+								{columns.map((c) => (
+									<td key={c.label}>{c.render ? c.render(row) : c.value(row)}</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+			<div className={styles.pager}>
+				<button type="button" title={caption(copyState)} aria-label={caption(copyState)} onClick={copy}>
+					{copyState === "copied" ? <IconCheck size={15} /> : <IconCopy size={15} />}
+					{copyState === "failed" && caption(copyState)}
+				</button>
+				<span aria-live="polite">
+					{rows.length ? start + 1 : 0}–{Math.min(rows.length, start + pageSize)} / {rows.length}
+				</span>
+				{rows.length > pageSize && (
+					<>
+						<button
+							type="button"
+							disabled={!page}
+							aria-label={caption("prev")}
+							onClick={() => go(page - 1)}
+						>
+							<IconChevronLeft size={16} />
+						</button>
+						<button
+							type="button"
+							disabled={start + pageSize >= rows.length}
+							aria-label={caption("next")}
+							onClick={() => go(page + 1)}
+						>
+							<IconChevronRight size={16} />
+						</button>
+					</>
+				)}
+			</div>
+		</div>
+	);
+}
 
- */
 export function Rankings({
 	items,
 	tools,
+	dimension = caption("category"),
+	unit = caption("events"),
+	share = false,
 	emptyText,
 	format = formatCount,
 }: {
 	tools?: React.ReactNode;
+	dimension?: string;
+	unit?: string;
+	share?: boolean;
 	items: {
 		key: string;
 		label: React.ReactNode;
@@ -137,7 +263,7 @@ export function Rankings({
 	format?: (n: number) => string;
 }) {
 	const [query, search] = useState("");
-	const [ascending, sort] = useState(false);
+	const total = items.reduce((sum, r) => sum + r.value, 0);
 	if (!items.length && !tools) return <p className={styles.note}>{emptyText}</p>;
 	const visible = items
 		.filter((row) =>
@@ -146,7 +272,7 @@ export function Rankings({
 				.toLowerCase()
 				.includes(query.trim().toLowerCase()),
 		)
-		.sort((a, b) => (ascending ? a.value - b.value : b.value - a.value));
+		.sort((a, b) => b.value - a.value);
 	return (
 		<>
 			<div className={tools ? styles.geoTools : styles.heading}>
@@ -159,35 +285,48 @@ export function Rankings({
 					value={query}
 					onChange={(event) => search(event.target.value)}
 				/>
-				<button
-					type="button"
-					className="btn btn-sm ms-auto"
-					aria-label={t("nginxions.dashboard.sort")}
-					aria-pressed={ascending}
-					onClick={() => sort(!ascending)}
-				>
-					{ascending ? <IconSortAscending size={16} /> : <IconSortDescending size={16} />}
-				</button>
 			</div>
-			<table className={styles.ranks}>
-				<tbody>
-					{visible.map((row) => (
-						<tr key={row.key} title={row.title}>
-							<td>
-								{row.onClick ? (
-									<button type="button" onClick={row.onClick}>
-										{row.label}
+			<DataTable
+				key={query}
+				rows={visible}
+				rowKey={(r) => r.key}
+				columns={[
+					{
+						label: dimension,
+						value: (r) => r.title ?? (typeof r.label === "string" ? r.label : r.key),
+						render: (r) => (
+							<>
+								{r.onClick ? (
+									<button type="button" title={r.title} onClick={r.onClick}>
+										{r.label}
 									</button>
 								) : (
-									row.label
+									r.label
 								)}{" "}
-								{row.sub && <small>{row.sub}</small>}
-							</td>
-							<td>{format(row.value)}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+								{r.sub && <small>{r.sub}</small>}
+							</>
+						),
+					},
+					{
+						label: unit,
+						value: (r) => r.value,
+						render: (r) => (format === formatCount ? intl.formatNumber(r.value) : format(r.value)),
+					},
+					...(share
+						? [
+								{
+									label: caption("portion"),
+									value: (r: (typeof items)[number]) => r.value,
+									render: (r: (typeof items)[number]) =>
+										intl.formatNumber(total ? r.value / total : 0, {
+											style: "percent",
+											maximumFractionDigits: 1,
+										}),
+								},
+							]
+						: []),
+				]}
+			/>
 			{!visible.length && <p>{items.length ? t("nginxions.traffic.no-data") : emptyText}</p>}
 		</>
 	);
@@ -199,7 +338,7 @@ export function TopList({
 	metric = "requests",
 	format,
 	sub,
-	limit = 10,
+	dimension,
 }: {
 	rows: TopRow[] | undefined;
 	label?: Labeler;
@@ -208,13 +347,19 @@ export function TopList({
 	metric?: "requests" | "bytes" | "mitigated" | "pageviews" | "p95";
 	format?: (n: number) => string;
 	sub?: (row: TopRow) => React.ReactNode;
-	limit?: number;
+	dimension?: string;
 }) {
 	return (
 		<Rankings
 			emptyText={t("nginxions.traffic.no-data")}
+			dimension={dimension}
+			unit={
+				metric === "p95"
+					? "p95"
+					: t(`nginxions.traffic.${metric === "requests" ? "endpoints.requests" : `kpi.${metric}`}`)
+			}
 			format={format ?? formatCount}
-			items={(rows ?? []).slice(0, limit).map((r) => ({
+			items={(rows ?? []).map((r) => ({
 				key: r.value,
 				label: label(r.value),
 				title: r.value,

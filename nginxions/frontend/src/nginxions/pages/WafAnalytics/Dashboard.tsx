@@ -1,9 +1,9 @@
-import { Comparison, useComparison } from "./EvilCharts";
+import { ChartId, Comparison, useComparison } from "./EvilCharts";
 import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
 import { useQueries } from "@tanstack/react-query";
 import { useState, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";
-import { T } from "src/locale";
+
 import { getTraffic, type TrafficTab, type TrafficFilters } from "../../api";
 import { dateTime } from "../../ui/time";
 import { TABS, t, useTrafficParams } from "./common";
@@ -21,7 +21,12 @@ export function selectedCards(tab: TrafficTab, ids: string | null) {
 	const pinned = (ids ?? "").split(",").flatMap((id) => cards.filter((c) => c.id === id));
 	return pinned.length ? [...new Set(pinned)] : cards.filter((c) => c.tab === tab);
 }
-const panes = blocks.map((block) => ({ block, list: options(block) }));
+export const panes = blocks.map((block) => ({ block, list: options(block) }));
+export const graphs = panes.flatMap((p) => p.list);
+export function selectedGraphs(raw: string | null) {
+	const ids = new Set(raw?.split(","));
+	return graphs.filter((g) => raw === "all" || ids.has(g.id));
+}
 const defaults: Partial<Record<TrafficTab, Partial<Record<Block, string>>>> = {
 	requests: { distribution: "security:security-actions" },
 	security: { distribution: "security:security-actions" },
@@ -50,8 +55,14 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 		return () => window.removeEventListener("keydown", close);
 	}, [full]);
 	const mapOf = params.get("layer") === "mitigated" ? "mitigated" : "attacks";
-	const selected = profile(tab, params);
-	const compare = panes[0].list.find((x) => x.id === params.get("compare"));
+	const pinned = selectedGraphs(params.get("graphs"));
+	const many = pinned.length > 0;
+	const selected = many
+		? panes.flatMap(({ block, list }) =>
+				list.filter((item) => pinned.includes(item)).map((item) => ({ block, list, item })),
+			)
+		: profile(tab, params);
+	const compare = many ? undefined : panes[0].list.find((x) => x.id === params.get("compare"));
 	useComparison(compare ? id : undefined);
 	const summary = selectedCards(tab, params.get("cards"));
 	const active = TABS.filter(
@@ -128,20 +139,24 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 				))}
 			</div>
 			{selected.map(({ item, list, block }) => (
-				<Comparison.Provider key={block} value={block === "timeline" && compare ? id : undefined}>
-					<section className={full === block ? styles.expanded : styles.block}>
+				<Comparison.Provider key={item.id} value={block === "timeline" && compare ? id : undefined}>
+					<section className={full === item.id ? styles.expanded : styles.block}>
 						<div className={styles.heading}>
 							<h2>{text(block)}</h2>
 							<small>{label(`tab.${item.tab}`)}</small>
-							<select
-								className="form-select ms-auto"
-								aria-label={text(block)}
-								value={item.id}
-								onChange={(e) => set({ [block]: e.target.value })}
-							>
-								{choices(list)}
-							</select>
-							{block === "timeline" && (
+							{many ? (
+								<strong className="ms-auto">{label(item.key)}</strong>
+							) : (
+								<select
+									className="form-select ms-auto"
+									aria-label={text(block)}
+									value={item.id}
+									onChange={(e) => set({ [block]: e.target.value })}
+								>
+									{choices(list)}
+								</select>
+							)}
+							{!many && block === "timeline" && (
 								<button
 									type="button"
 									className="btn btn-sm"
@@ -157,13 +172,15 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 							<button
 								type="button"
 								className="btn btn-sm"
-								aria-label={text(full === block ? "collapse" : "expand")}
-								onClick={() => setFull(full === block ? "" : block)}
+								aria-label={text(full === item.id ? "collapse" : "expand")}
+								onClick={() => setFull(full === item.id ? "" : item.id)}
 							>
-								{full === block ? <IconArrowsMinimize size={16} /> : <IconArrowsMaximize size={16} />}
+								{full === item.id ? <IconArrowsMinimize size={16} /> : <IconArrowsMaximize size={16} />}
 							</button>
 						</div>
-						<div key={item.id}>{render(item)}</div>
+						<ChartId.Provider value={item.id}>
+							<div key={item.id}>{render(item)}</div>
+						</ChartId.Provider>
 						{block === "timeline" && compare && (
 							<div key={`compare${compare.id}`}>
 								<select
@@ -174,13 +191,12 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 								>
 									{choices(list)}
 								</select>
-								{render(compare)}
+								<ChartId.Provider value={compare.id}>{render(compare)}</ChartId.Provider>
 							</div>
 						)}
 					</section>
 				</Comparison.Provider>
 			))}
-			<T id="nginxions.traffic.note" />
 		</>
 	);
 }

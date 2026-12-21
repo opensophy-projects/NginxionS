@@ -1,12 +1,12 @@
 // Metric builders for the shared dashboard. Each profile keeps its own API semantics.
-import cn from "classnames";
+
 import { useState } from "react";
 import { Link, type useNavigate } from "react-router-dom";
 import { T } from "src/locale";
 import type { AnalyticsPeriod, Bucket, EventRow, OriginEndpoint, TopRow, Traffic, TrafficFilters } from "../../api";
 import { Admonition } from "../../ui/Admonition";
 
-import { EvilArea, EvilActions } from "./EvilCharts";
+import { EvilArea, EvilActions, actionColor } from "./EvilCharts";
 import type { AreaSeries } from "../../ui/charts/AreaChart";
 import {
 	countryCode,
@@ -19,9 +19,9 @@ import {
 } from "../../ui/charts/format";
 import { Kpi } from "../../ui/charts/Kpi";
 import { WorldMap } from "../../ui/charts/WorldMap";
-import hostStyles from "../Hosts/Hosts.module.css";
+
 import styles from "./Analytics.module.css";
-import { Country, Panel, TopList, t, Rankings, useTrafficParams } from "./common";
+import { DataTable, Country, Panel, TopList, t, Rankings, useTrafficParams } from "./common";
 
 interface TabProps {
 	navigate: ReturnType<typeof useNavigate>;
@@ -102,7 +102,7 @@ function Geography({
 			<div className={styles.geo}>
 				<WorldMap
 					values={values}
-					color={globe ? "var(--foreground)" : color}
+					color={color}
 					globe={globe}
 					format={format}
 					unit={
@@ -119,6 +119,14 @@ function Geography({
 				/>
 				<div className={styles.geoList}>
 					<Rankings
+						dimension={t("nginxions.traffic.filter.country")}
+						unit={
+							layer === "bytes"
+								? t("nginxions.traffic.kpi.bytes")
+								: layer === "passed"
+									? t("nginxions.traffic.series.passed")
+									: unit
+						}
 						tools={
 							<>
 								{action}
@@ -341,7 +349,11 @@ function RequestsTab({ data, period, filter }: TabProps) {
 		),
 		"top.paths": (
 			<Panel title={<T id="nginxions.traffic.top.paths" />}>
-				<TopList rows={rows(data, "paths")} filter={(v) => filter("path", v)} />
+				<TopList
+					dimension={t("nginxions.traffic.endpoints.path")}
+					rows={rows(data, "paths")}
+					filter={(v) => filter("path", v)}
+				/>
 			</Panel>
 		),
 		"top.ips": (
@@ -461,7 +473,11 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 		),
 		"top.paths": (
 			<Panel title={<T id="nginxions.traffic.top.paths" />}>
-				<TopList rows={rows(data, "paths")} filter={(v) => filter("path", v)} />
+				<TopList
+					dimension={t("nginxions.traffic.endpoints.path")}
+					rows={rows(data, "paths")}
+					filter={(v) => filter("path", v)}
+				/>
 			</Panel>
 		),
 		"top.hosts": (
@@ -741,8 +757,26 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		),
 		"security-actions": (
 			<Panel title={<T id="nginxions.traffic.security-actions" />}>
-				{!!actions.length && <EvilActions actions={actions} />}
-				<Rankings emptyText={t("nginxions.traffic.no-attacks")} items={actions} />
+				<div className={actions.length ? styles.split : undefined}>
+					{!!actions.length && <EvilActions actions={actions} />}
+					<div>
+						<Rankings
+							share
+							dimension={t("nginxions.dashboard.actions")}
+							emptyText={t("nginxions.traffic.no-attacks")}
+							items={actions.map((a, i) => ({
+								...a,
+								title: a.label,
+								label: (
+									<>
+										<span className={styles.swatch} style={{ background: actionColor(i) }} />
+										{a.label}
+									</>
+								),
+							}))}
+						/>
+					</div>
+				</div>
 			</Panel>
 		),
 		"attack-map": (
@@ -814,7 +848,11 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		),
 		"top.mitigated-paths": (
 			<Panel title={<T id="nginxions.traffic.top.mitigated-paths" />}>
-				<TopList rows={rows(data, "paths")} filter={(v) => filter("path", v)} />
+				<TopList
+					dimension={t("nginxions.traffic.endpoints.path")}
+					rows={rows(data, "paths")}
+					filter={(v) => filter("path", v)}
+				/>
 			</Panel>
 		),
 		"top.mitigated-ips": (
@@ -976,58 +1014,29 @@ function Endpoints({ rows: list, filter }: { rows: OriginEndpoint[]; filter: Tab
 				value={q}
 				onChange={(e) => setQ(e.target.value)}
 			/>
-			<div className={cn(hostStyles.scroller, styles.bleed)}>
-				<table className={cn("table table-vcenter card-table", hostStyles.table)}>
-					<thead>
-						<tr>
-							<th>
-								<T id="nginxions.traffic.endpoints.path" />
-							</th>
-							<th>
-								<T id="nginxions.traffic.endpoints.host" />
-							</th>
-							<th className="text-end">p95</th>
-							<th className="text-end">4xx</th>
-							<th className="text-end">5xx</th>
-							<th className="text-end">
-								<T id="nginxions.traffic.endpoints.failed" />
-							</th>
-							<th className="text-end">
-								<T id="nginxions.traffic.endpoints.requests" />
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{shown.length === 0 ? (
-							<tr>
-								<td colSpan={7} className="text-secondary text-center small">
-									<T id="nginxions.traffic.no-data" />
-								</td>
-							</tr>
-						) : (
-							shown.map((r) => (
-								<tr key={`${r.host} ${r.path}`}>
-									<td className="text-truncate" style={{ maxWidth: "20rem" }}>
-										<button
-											type="button"
-											className={styles.linkButton}
-											onClick={() => filter("path", r.path)}
-										>
-											{r.path}
-										</button>
-									</td>
-									<td>{r.host}</td>
-									<td className="text-end">{formatMs(r.p95)}</td>
-									<td className="text-end">{formatPercent(r.rate4xx, 1)}</td>
-									<td className="text-end">{formatPercent(r.rate5xx, 1)}</td>
-									<td className="text-end">{formatCount(r.failed)}</td>
-									<td className="text-end">{formatCount(r.requests)}</td>
-								</tr>
-							))
-						)}
-					</tbody>
-				</table>
-			</div>
+			<DataTable
+				key={q}
+				rows={shown}
+				rowKey={(r) => `${r.host} ${r.path}`}
+				columns={[
+					{
+						label: t("nginxions.traffic.endpoints.path"),
+						value: (r) => r.path,
+						render: (r) => (
+							<button type="button" onClick={() => filter("path", r.path)}>
+								{r.path}
+							</button>
+						),
+					},
+					{ label: t("nginxions.traffic.endpoints.host"), value: (r) => r.host },
+					{ label: "p95", value: (r) => r.p95, render: (r) => formatMs(r.p95) },
+					{ label: "4xx", value: (r) => r.rate4xx, render: (r) => formatPercent(r.rate4xx, 1) },
+					{ label: "5xx", value: (r) => r.rate5xx, render: (r) => formatPercent(r.rate5xx, 1) },
+					{ label: t("nginxions.traffic.endpoints.failed"), value: (r) => r.failed },
+					{ label: t("nginxions.traffic.endpoints.requests"), value: (r) => r.requests },
+				]}
+			/>
+			{!shown.length && <T id="nginxions.traffic.no-data" />}
 		</>
 	);
 }
@@ -1144,7 +1153,11 @@ function OriginTab({ data, period, filter }: TabProps) {
 		),
 		"top.origin-paths": (
 			<Panel title={<T id="nginxions.traffic.top.origin-paths" />}>
-				<TopList rows={rows(data, "paths")} filter={(v) => filter("path", v)} />
+				<TopList
+					dimension={t("nginxions.traffic.endpoints.path")}
+					rows={rows(data, "paths")}
+					filter={(v) => filter("path", v)}
+				/>
 			</Panel>
 		),
 		"top.origin-statuses": (

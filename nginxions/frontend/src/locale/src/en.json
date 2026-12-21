@@ -2480,11 +2480,17 @@
 	"nginxions.dashboard.actions": {
 		"defaultMessage": "Security actions"
 	},
+	"nginxions.dashboard.all": {
+		"defaultMessage": "Select all"
+	},
 	"nginxions.dashboard.any": {
 		"defaultMessage": "All"
 	},
 	"nginxions.dashboard.bytes": {
 		"defaultMessage": "B"
+	},
+	"nginxions.dashboard.category": {
+		"defaultMessage": "Category"
 	},
 	"nginxions.dashboard.client": {
 		"defaultMessage": "Client"
@@ -2492,11 +2498,20 @@
 	"nginxions.dashboard.collapse": {
 		"defaultMessage": "Collapse"
 	},
+	"nginxions.dashboard.compact": {
+		"defaultMessage": "One per block"
+	},
 	"nginxions.dashboard.compare": {
 		"defaultMessage": "Compare"
 	},
 	"nginxions.dashboard.conditions": {
 		"defaultMessage": "Conditions"
+	},
+	"nginxions.dashboard.copied": {
+		"defaultMessage": "Copied"
+	},
+	"nginxions.dashboard.copy": {
+		"defaultMessage": "Copy page as TSV"
 	},
 	"nginxions.dashboard.customize": {
 		"defaultMessage": "Customize"
@@ -2507,11 +2522,17 @@
 	"nginxions.dashboard.distribution": {
 		"defaultMessage": "Distribution"
 	},
+	"nginxions.dashboard.events": {
+		"defaultMessage": "Events"
+	},
 	"nginxions.dashboard.expand": {
 		"defaultMessage": "Expand"
 	},
 	"nginxions.dashboard.explorer": {
 		"defaultMessage": "Explorer"
+	},
+	"nginxions.dashboard.failed": {
+		"defaultMessage": "Copy failed"
 	},
 	"nginxions.dashboard.filters": {
 		"defaultMessage": "Filters"
@@ -2521,6 +2542,9 @@
 	},
 	"nginxions.dashboard.globe": {
 		"defaultMessage": "Globe"
+	},
+	"nginxions.dashboard.graphs": {
+		"defaultMessage": "Charts"
 	},
 	"nginxions.dashboard.limits": {
 		"defaultMessage": "Size and latency"
@@ -2536,6 +2560,18 @@
 	},
 	"nginxions.dashboard.ms": {
 		"defaultMessage": "ms"
+	},
+	"nginxions.dashboard.next": {
+		"defaultMessage": "Next page"
+	},
+	"nginxions.dashboard.personal": {
+		"defaultMessage": "Remember my dashboard on this device"
+	},
+	"nginxions.dashboard.portion": {
+		"defaultMessage": "Share"
+	},
+	"nginxions.dashboard.prev": {
+		"defaultMessage": "Previous page"
 	},
 	"nginxions.dashboard.remove": {
 		"defaultMessage": "Remove comparison"
@@ -2557,6 +2593,9 @@
 	},
 	"nginxions.dashboard.stack": {
 		"defaultMessage": "Stacked"
+	},
+	"nginxions.dashboard.storageError": {
+		"defaultMessage": "Could not save dashboard settings"
 	},
 	"nginxions.dashboard.summary": {
 		"defaultMessage": "Summary"
@@ -8578,9 +8617,6 @@
 	},
 	"nginxions.traffic.node.local": {
 		"defaultMessage": "This server"
-	},
-	"nginxions.traffic.note": {
-		"defaultMessage": "Requests: the request log of nginx (the interface of NginxionS is not counted). Attacks: events of open-appsec, CrowdSec and mTLS. Countries: the GeoIP database of NginxionS, offline."
 	},
 	"nginxions.traffic.origin-breakdown": {
 		"defaultMessage": "Origin connection breakdown"

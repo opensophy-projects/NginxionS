@@ -209,6 +209,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
 	HostsCard: { data: f.pkiOverview, certs: [f.pkiCert], refresh: noop, filter: noop },
 	TemplatesTab: { data: f.pkiOverview, refresh: noop },
 	"pages/Crowdsec/Settings.tsx SettingsTab": { data: f.crowdsecSettings, refresh: noop },
+	DataTable: { rows: [], columns: [], rowKey: noop },
 	Rankings: { items: [{ key: "DE", label: "Germany", value: 3 }], emptyText: "none" },
 	UnknownHosts: { data: f.traffic },
 	EvilActions: { actions: [{ label: "Prevent", value: 4, onClick: noop }] },

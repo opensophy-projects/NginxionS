@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { traffic } from "../../test/fixtures";
 import { mockApi, renderApp, settle } from "../../test/harness";
 import type { Traffic } from "../../api";
-import { TABS, t } from "./common";
+import { TABS, t, TopList } from "./common";
 import { METRICS, TAB_VIEWS } from "./tabs";
 import { Dashboard, profile } from "./Dashboard";
 beforeAll(mockApi);
@@ -54,6 +54,32 @@ describe("traffic dashboard", () => {
 		fireEvent.click(screen.getByText(t("nginxions.dashboard.compare")));
 		expect(screen.getAllByRole("combobox", { name: t("nginxions.dashboard.compare") })).toHaveLength(1);
 	});
+	it("pages through ranks and sorts the entire result before pagination", async () => {
+		const rows = Array.from({ length: 23 }, (_, i) => ({ value: `/page-${i}`, requests: i + 1, bytes: 0 }));
+		await renderApp(<TopList rows={rows} />);
+		expect(screen.getAllByRole("row")).toHaveLength(11);
+		fireEvent.click(screen.getByRole("button", { name: t("nginxions.dashboard.next") }));
+		expect(screen.getByText("/page-12")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: t("nginxions.traffic.endpoints.requests") }));
+		expect(screen.getByText("/page-0")).toBeInTheDocument();
+		fireEvent.change(screen.getByRole("searchbox"), { target: { value: "/page-22" } });
+		expect(screen.getAllByRole("row")).toHaveLength(2);
+	});
+	it("selects all views or just the security group", async () => {
+		await renderApp(<AnalyticsPage />);
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(t("nginxions.dashboard.filters")) }));
+		fireEvent.click(screen.getByText(/\/57/));
+		fireEvent.click(screen.getByText(t("nginxions.dashboard.all")));
+		const checked = () => document.querySelectorAll("fieldset input:checked").length;
+		expect(checked()).toBe(57);
+		fireEvent.click(screen.getByText(t("nginxions.dashboard.compact")));
+		fireEvent.click(screen.getByRole("button", { name: t("nginxions.traffic.tab.security") }));
+		expect(checked()).toBe(10);
+		fireEvent.click(screen.getByText(t("nginxions.traffic.filter.apply")));
+		await settle();
+		expect(document.querySelectorAll("section > div > h2")).toHaveLength(10);
+	});
 	it("edits all 29 cards and batches traffic filters in one dialog", async () => {
 		await renderApp(<AnalyticsPage />);
 		await settle();
@@ -61,7 +87,7 @@ describe("traffic dashboard", () => {
 		const host = screen.getByPlaceholderText("example.com");
 		fireEvent.change(host, { target: { value: "cdn.example.com" } });
 		fireEvent.click(screen.getByText(/\/29/));
-		const boxes = screen.getAllByRole("checkbox");
+		const boxes = screen.getAllByRole("checkbox").filter((box) => box.closest("fieldset"));
 		expect(boxes).toHaveLength(29);
 		fireEvent.click(boxes[5]);
 		await settle();

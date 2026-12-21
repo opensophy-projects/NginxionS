@@ -70,7 +70,7 @@ describe("analytics on PostgreSQL", { skip: !postgres && "no test database (test
 		knex = await freshDatabase("events");
 		dir = await fs.mkdtemp(path.join(os.tmpdir(), "nginxions-requests-"));
 		const lines = [];
-		for (let i = 0; i < 30; i++) lines.push(line(5 + i));
+		for (let i = 0; i < 30; i++) lines.push(line(5 + i, { u: `/page/${i}` }));
 		for (let i = 0; i < 5; i++) lines.push(line(10 + i, { s: 404, u: `/missing/${i}`, ct: "text/plain" }));
 		for (let i = 0; i < 3; i++)
 			lines.push(line(20 + i, { s: 502, us: "502", h: "api.example.com", u: "/v1/items" }));
@@ -116,6 +116,7 @@ describe("analytics on PostgreSQL", { skip: !postgres && "no test database (test
 		const r = await traffic.get(admin, { period: "24h", tab: "requests" }, NOW);
 		const total = r.timeline.reduce((n, b) => n + Number(b.requests ?? 0), 0);
 		assert.equal(total, 40);
+		assert.equal(r.top.paths.length, 38, "rankings include paths beyond the first ten rows");
 	});
 
 	test("filters narrow the tabs and the log", async () => {
