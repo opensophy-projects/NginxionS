@@ -1,5 +1,5 @@
 // Search field of NginxionS: "frame" above a table, "inset" inside a card, a table or a modal (SearchField.module.css).
-import { IconSearch } from "@tabler/icons-react";
+import { IconSearch } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { forwardRef } from "react";
 import styles from "./SearchField.module.css";

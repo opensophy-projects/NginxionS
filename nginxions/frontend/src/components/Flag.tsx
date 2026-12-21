@@ -1,4 +1,4 @@
-import { IconWorld } from "@tabler/icons-react";
+import { IconWorld } from "src/nginxions/ui/icons";
 import { hasFlag } from "country-flag-icons";
 // @ts-expect-error Creating a typing for a subfolder is not easily possible
 import Flags from "country-flag-icons/react/3x2";
@@ -10,7 +10,7 @@ interface FlagProps {
 function Flag({ className, countryCode }: FlagProps) {
 	countryCode = countryCode.toUpperCase();
 	if (countryCode === "EN") {
-		return <IconWorld className={className} width={20} />;
+		return <IconWorld className={className} size={20} />;
 	}
 
 	if (hasFlag(countryCode)) {

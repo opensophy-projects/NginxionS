@@ -1,6 +1,6 @@
 // Toolbar of the hosts table as in the Cloudflare DNS page: search, filters (field, operator,
 // value), display options, export/import, "Add", active filters and bulk actions.
-import { IconCheck, IconDownload, IconFilter, IconPlus, IconTrash, IconUpload, IconX } from "@tabler/icons-react";
+import { IconCheck, IconDownload, IconFilter, IconPlus, IconTrash, IconUpload, IconX } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { forwardRef, useState } from "react";
 import type { AccessList, Certificate } from "src/api/backend";

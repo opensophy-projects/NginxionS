@@ -1,7 +1,7 @@
 // Certificates (one page, pages/Certificates): the blocks of the PKI. The CAs (roots, trust domains, external ones)
 // as a table of their own, and in the settings window of the page the templates of certificates and the settings
 // (public address for CRLs and links, lifetimes, key type). ADR-0009.
-import { IconDots, IconPlus } from "@tabler/icons-react";
+import { IconDots, IconPlus } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useState } from "react";
 import { useLocaleState } from "src/context";

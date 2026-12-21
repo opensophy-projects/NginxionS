@@ -15,7 +15,7 @@ import {
 	IconShieldCheck,
 	IconUser,
 	IconUsersGroup,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import cn from "classnames";
 import type { AuditLog } from "src/api/backend";
 import { useLocaleState } from "src/context";

@@ -1,4 +1,4 @@
-import { IconFilter, IconX } from "@tabler/icons-react";
+import { IconFilter, IconX } from "src/nginxions/ui/icons";
 
 import { useState, useRef, useEffect } from "react";
 

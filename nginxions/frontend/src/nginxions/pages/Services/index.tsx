@@ -1,5 +1,5 @@
 // System → Services: containers of the NginxionS stack (through nginxions-control)
-import { IconFileZip, IconRefresh, IconReload } from "@tabler/icons-react";
+import { IconFileZip, IconRefresh, IconReload } from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import Alert from "react-bootstrap/Alert";

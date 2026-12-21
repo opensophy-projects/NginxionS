@@ -1,6 +1,6 @@
 // Recommendations above the hosts table (as in the Cloudflare DNS page) shown as notice blocks of
 // opensophy.com; each one has a link that filters the table to the affected hosts.
-import { IconChevronDown } from "@tabler/icons-react";
+import { IconChevronDown } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useState } from "react";
 import { T } from "src/locale";

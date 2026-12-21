@@ -8,7 +8,7 @@ import {
 	IconShield,
 	IconShieldCheck,
 	IconUser,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import cn from "classnames";
 import React from "react";
 import { HasPermission, NavLink } from "src/components";
@@ -137,7 +137,7 @@ const getMenuItem = (item: MenuItem, onClick?: () => void) => {
 			<li className="nav-item">
 				<NavLink to={item.to} onClick={onClick}>
 					<span className="nav-link-icon d-md-none d-lg-inline-block">
-						{item.icon && React.createElement(item.icon, { height: 24, width: 24 })}
+						{item.icon && React.createElement(item.icon, { size: 24 })}
 					</span>
 					<span className="nav-link-title">
 						<T id={item.label} />
@@ -168,7 +168,7 @@ const getMenuDropown = (item: MenuItem, onClick?: () => void) => {
 				>
 					<span className="nav-link-icon d-md-none d-lg-inline-block">
 						{/* NginxionS: dropdowns other than Hosts (WAF) have their own icon */}
-						{React.createElement(item.icon || IconDeviceDesktop, { height: 24, width: 24 })}
+						{React.createElement(item.icon || IconDeviceDesktop, { size: 24 })}
 					</span>
 					<span className="nav-link-title">
 						<T id={item.label} />

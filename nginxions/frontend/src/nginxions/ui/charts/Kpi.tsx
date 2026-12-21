@@ -1,4 +1,4 @@
-import { IconArrowUpRight, IconArrowDownRight } from "@tabler/icons-react";
+import { IconArrowUpRight, IconArrowDownRight } from "src/nginxions/ui/icons";
 // A KPI card of Analytics: label, value, change against the previous period of the same length, a sparkline of the
 // period at the bottom (the cards of the Cloudflare dashboard, in the card style of NginxionS).
 import cn from "classnames";

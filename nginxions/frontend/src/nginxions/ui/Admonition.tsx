@@ -1,21 +1,14 @@
 // Notice block in the highlight box of opensophy.com (HighlightBox.svelte, .os-highlight in tokens.css): an outer
 // frame tinted with the tone of the notice and a surface inside it with the icon, title and text. The tone follows
 // the meaning: red alerts, orange warnings, yellow cautions, green success, blue tips, the accent for notes.
-import {
-	IconAlertOctagon,
-	IconAlertTriangle,
-	IconBulb,
-	IconCircleCheck,
-	IconInfoCircle,
-	type TablerIcon,
-} from "@tabler/icons-react";
+import { IconAlertOctagon, IconAlertTriangle, IconBulb, IconCircleCheck, IconInfoCircle } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import type { ReactNode } from "react";
 import styles from "./Admonition.module.css";
 
 export type AdmonitionVariant = "note" | "tip" | "success" | "warning" | "caution" | "alert";
 
-const ICON: Record<AdmonitionVariant, TablerIcon> = {
+const ICON: Record<AdmonitionVariant, typeof IconInfoCircle> = {
 	note: IconInfoCircle,
 	tip: IconBulb,
 	success: IconCircleCheck,
@@ -49,7 +42,7 @@ export function Admonition({ variant = "note", title, children, compact, classNa
 	const Icon = ICON[variant];
 	return (
 		<div className={cn("os-highlight", TONE[variant], styles.box, compact && styles.compact, className)}>
-			<Icon className={cn("os-highlight-icon", styles.icon)} size={compact ? 18 : 20} stroke={1.75} />
+			<Icon className={cn("os-highlight-icon", styles.icon)} size={compact ? 18 : 20} />
 			<div className={styles.body}>
 				<div className={cn("os-highlight-title", styles.title)}>{title}</div>
 				{children && <div className={styles.text}>{children}</div>}

@@ -1,6 +1,6 @@
 // Analytics → Audit log: pages from the server like the events (the upstream page showed the last 100 entries),
 // search over the whole log, period, filters by action, object and user kept in the URL, export CSV/JSON.
-import { IconFilter, IconX } from "@tabler/icons-react";
+import { IconFilter, IconX } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useEffect, useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";

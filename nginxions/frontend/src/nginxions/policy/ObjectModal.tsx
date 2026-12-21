@@ -1,6 +1,6 @@
 // An object of the policy (WAF → Policy): a form by kind (fields.ts), then what local_policy.yaml
 // becomes (Review), then save: applied at once and kept as a version.
-import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTrash } from "src/nginxions/ui/icons";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
 import { useState } from "react";
 import Alert from "react-bootstrap/Alert";

@@ -12,7 +12,7 @@ import {
 	IconPlugConnected,
 	IconSettings,
 	IconTrash,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import cn from "classnames";
 import type { AccessList, Certificate } from "src/api/backend";
 import { intl, T } from "src/locale";

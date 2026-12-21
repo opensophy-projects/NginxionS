@@ -400,7 +400,8 @@ it("traps focus in the mobile menu and closes it on navigation, Escape, backdrop
 	expect(last).toHaveFocus();
 	fireEvent.keyDown(last, { key: "Tab" });
 	expect(close).toHaveFocus();
-	fireEvent.click(within(panel).getByRole("link", { name: "Hosts" }));
+	fireEvent.click(await within(panel).findByRole("button", { name: "Hosts" }));
+	fireEvent.click(within(panel).getByRole("link", { name: "All hosts" }));
 	closed();
 	expect(screen.getByTestId("page")).toHaveTextContent("/hosts");
 	expect(scroll).toHaveBeenCalledWith({ top: 0 });
@@ -424,10 +425,23 @@ it("traps focus in the mobile menu and closes it on navigation, Escape, backdrop
 	expect(screen.getByTestId("page").textContent).toBe("/");
 });
 
-it("marks the active section and tab and changes theme and language without leaving the page", async () => {
+it("searches visible sidebar pages and opens their group after navigation", async () => {
+	await renderShell();
+	const sidebar = within(screen.getByRole("complementary", { name: "Navigation" }));
+	const field = sidebar.getByRole("searchbox");
+	fireEvent.change(field, { target: { value: "zzzz" } });
+	expect(sidebar.getByRole("status")).toBeInTheDocument();
+	fireEvent.change(field, { target: { value: "ROLEs" } });
+	fireEvent.click(await sidebar.findByRole("link", { name: "Roles" }));
+	expect(field).toHaveValue("");
+	expect(sidebar.getByRole("button", { name: "Administration" })).toHaveAttribute("aria-expanded", "true");
+	expect(sidebar.getByRole("link", { name: "Roles" })).toHaveAttribute("aria-current", "page");
+	expect(within(screen.getByRole("main")).queryByRole("navigation")).toBeNull();
+});
+it("expands sidebar groups, marks the active link and changes theme and language without leaving the page", async () => {
 	await renderShell();
 	const navigation = screen.getByRole("navigation", { name: "Navigation" });
-	const admin = within(navigation).getByRole("link", { name: "Administration" });
+	const admin = await within(navigation).findByRole("button", { name: "Administration" });
 	expect(admin).not.toHaveAttribute("aria-current");
 	fireEvent.mouseEnter(admin);
 	expect(navigation.style.getPropertyValue("--hover-opacity")).toBe("1");
@@ -438,14 +452,14 @@ it("marks the active section and tab and changes theme and language without leav
 	act(() => screen.getByRole("link", { name: "Skip to content" }).focus());
 	expect(navigation.style.getPropertyValue("--hover-opacity")).toBe("0");
 	fireEvent.click(admin);
-	const tabs = within(screen.getByRole("navigation", { name: "Administration" }));
-	const users = tabs.getByRole("link", { name: "Users" });
-	const roles = tabs.getByRole("link", { name: "Roles" });
+	const users = within(navigation).getByRole("link", { name: "Users" });
+	const roles = within(navigation).getByRole("link", { name: "Roles" });
+	fireEvent.click(users);
 	expect(users).toHaveAttribute("aria-current", "page");
 	fireEvent.click(roles);
 	expect(screen.getByTestId("page")).toHaveTextContent("/roles");
 	expect(roles).toHaveAttribute("aria-current", "page");
-	expect(admin).toHaveAttribute("aria-current", "page");
+	expect(admin).toHaveAttribute("aria-expanded", "true");
 	fireEvent.click(screen.getByRole("button", { name: "Go back" }));
 	expect(users).toHaveAttribute("aria-current", "page");
 

@@ -1,7 +1,7 @@
 // CrowdSec → Settings: the bouncer of NginxionS, sources of logs, the rule "blocked by open-appsec N
 // times → ban", CrowdSec AppSec, profiles, the allowlist and the rest. Saving writes the files of
 // CrowdSec and restarts it; if it does not start, the previous files come back.
-import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconArrowDown, IconArrowUp, IconPencil, IconPlus, IconTrash } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";

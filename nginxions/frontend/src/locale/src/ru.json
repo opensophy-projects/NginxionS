@@ -4766,6 +4766,9 @@
 	"nginxions.nav.all-certs": {
 		"defaultMessage": "Все сертификаты"
 	},
+	"nginxions.nav.all-hosts": {
+		"defaultMessage": "Все хосты"
+	},
 	"nginxions.nav.analytics": {
 		"defaultMessage": "Аналитика"
 	},
@@ -4774,6 +4777,9 @@
 	},
 	"nginxions.nav.close-menu": {
 		"defaultMessage": "Закрыть меню"
+	},
+	"nginxions.nav.dashboard": {
+		"defaultMessage": "Сводка"
 	},
 	"nginxions.nav.hosts": {
 		"defaultMessage": "Хосты"
@@ -4799,8 +4805,14 @@
 	"nginxions.nav.overview": {
 		"defaultMessage": "Обзор"
 	},
+	"nginxions.nav.search": {
+		"defaultMessage": "Поиск по меню"
+	},
 	"nginxions.nav.skip": {
 		"defaultMessage": "Перейти к содержимому"
+	},
+	"nginxions.nav.system": {
+		"defaultMessage": "Система"
 	},
 	"nginxions.nav.theme-dark": {
 		"defaultMessage": "Тёмная тема"

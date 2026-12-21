@@ -1,5 +1,14 @@
+import {
+	IconLock,
+	IconLogout,
+	IconMoon,
+	IconSelector,
+	IconShieldLock,
+	IconSun,
+	IconUser,
+} from "src/nginxions/ui/icons";
 // Theme toggle, language and user menu of the sidebar.
-import { IconLock, IconLogout, IconMoon, IconSelector, IconShieldLock, IconSun, IconUser } from "@tabler/icons-react";
+
 import cn from "classnames";
 import { useAuthState, useLocaleState } from "src/context";
 import { useTheme, useUser } from "src/hooks";

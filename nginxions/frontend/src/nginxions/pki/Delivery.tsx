@@ -1,6 +1,6 @@
 // What an issued certificate is handed out as: .p12 with its password, PEM files, a one-time link
 // with a QR code. Shown once: the key of the client is not kept unless asked.
-import { IconCopy, IconDownload } from "@tabler/icons-react";
+import { IconCopy, IconDownload } from "src/nginxions/ui/icons";
 import { QRCodeSVG } from "qrcode.react";
 import Alert from "react-bootstrap/Alert";
 import { useLocaleState } from "src/context";

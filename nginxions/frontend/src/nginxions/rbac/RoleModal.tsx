@@ -1,7 +1,7 @@
 // Create or edit a role (Administration → Roles): name, description, template and scope at the
 // top, below a card per resource with a switch per action. Built-in roles are read-only except
 // their OIDC groups; "Duplicate" starts a new role from them.
-import { IconCopy } from "@tabler/icons-react";
+import { IconCopy } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
 import { useMemo, useState } from "react";

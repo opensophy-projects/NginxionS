@@ -1,9 +1,33 @@
 // Sidebar of opensophy.com/docs (content/ContentSidebar): brand, user menu, collapsible groups with a guide line, a hover highlight sliding between items and an accent
 // line next to the active page; theme and language at the bottom.
-import { IconChevronRight } from "@tabler/icons-react";
+import { WidgetIcon } from "@solar-icons/react/bold-duotone/widget";
+import { HomeIcon } from "@solar-icons/react/bold-duotone/home";
+import { ServerCogIcon } from "@solar-icons/react/bold-duotone/server-cog";
+import { GlobalIcon } from "@solar-icons/react/bold-duotone/global";
+import { ServerIcon } from "@solar-icons/react/bold-duotone/server";
+import { KeyIcon } from "@solar-icons/react/bold-duotone/key";
+import { ChartSquareIcon } from "@solar-icons/react/bold-duotone/chart-square";
+import { GraphUpIcon } from "@solar-icons/react/bold-duotone/graph-up";
+import { PulseIcon } from "@solar-icons/react/bold-duotone/pulse";
+import { ForbiddenCircleIcon } from "@solar-icons/react/bold-duotone/forbidden-circle";
+import { HistoryIcon } from "@solar-icons/react/bold-duotone/history";
+import { DiplomaVerifiedIcon } from "@solar-icons/react/bold-duotone/diploma-verified";
+import { ShieldIcon } from "@solar-icons/react/bold-duotone/shield";
+import { ShieldCheckIcon } from "@solar-icons/react/bold-duotone/shield-check";
+import { RadarIcon } from "@solar-icons/react/bold-duotone/radar";
+import { WindowFrameIcon } from "@solar-icons/react/bold-duotone/window-frame";
+import { RoutingIcon } from "@solar-icons/react/bold-duotone/routing";
+import { SettingsIcon } from "@solar-icons/react/bold-duotone/settings";
+import { UsersGroupRoundedIcon } from "@solar-icons/react/bold-duotone/users-group-rounded";
+import { ShieldUserIcon } from "@solar-icons/react/bold-duotone/shield-user";
+import { BellIcon } from "@solar-icons/react/bold-duotone/bell";
+import { TuningIcon } from "@solar-icons/react/bold-duotone/tuning";
+import { MagnifierIcon } from "@solar-icons/react/bold-duotone/magnifier";
+import { AltArrowRightIcon } from "@solar-icons/react/bold-duotone/alt-arrow-right";
+
 import cn from "classnames";
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useUser } from "src/hooks";
 import { intl, T } from "src/locale";
 import { useCan } from "../rbac/hooks";
@@ -12,16 +36,38 @@ import { containsActive, isActivePath, type NavItem, navigation, visibleItems } 
 import { ReleaseInfo, ReleaseVersion } from "./ReleaseInfo";
 import styles from "./Shell.module.css";
 
-/** how long the active line follows a group that opens or closes (the panel transition) */
-const FOLLOW_MS = 260;
-
+// Solar Icons by 480 Design, CC BY 4.0. See public/solar-icons.txt.
+const icons: Record<string, typeof WidgetIcon> = {
+	overview: WidgetIcon,
+	"overview-status": HomeIcon,
+	services: ServerCogIcon,
+	hosts: GlobalIcon,
+	"hosts-list": ServerIcon,
+	access: KeyIcon,
+	analytics: ChartSquareIcon,
+	"waf-analytics": GraphUpIcon,
+	"waf-events": PulseIcon,
+	blocks: ForbiddenCircleIcon,
+	audit: HistoryIcon,
+	certificates: DiplomaVerifiedIcon,
+	agents: ShieldIcon,
+	"agent-openappsec": ShieldCheckIcon,
+	crowdsec: RadarIcon,
+	"block-page": WindowFrameIcon,
+	nodes: RoutingIcon,
+	administration: SettingsIcon,
+	users: UsersGroupRoundedIcon,
+	roles: ShieldUserIcon,
+	notifications: BellIcon,
+	settings: TuningIcon,
+};
 interface Indicator {
 	top: number;
 	height: number;
-	left?: number;
+
 	visible: boolean;
 }
-const hidden: Indicator = { top: 0, height: 0, left: 0, visible: false };
+const hidden: Indicator = { top: 0, height: 0, visible: false };
 
 interface Props {
 	/** closes the mobile drawer when opening a page or an account dialog */
@@ -30,12 +76,10 @@ interface Props {
 
 export function Sidebar({ onLeave }: Props) {
 	const { pathname } = useLocation();
-	const navigate = useNavigate();
+	const [search, setSearch] = useState("");
 	const { data: me } = useUser("me");
 	const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 	const [hover, setHover] = useState<Indicator>(hidden);
-	const [active, setActive] = useState<Indicator>(hidden);
-	const [follow, setFollow] = useState(false);
 	const nav = useRef<HTMLElement>(null);
 
 	const can = useCan();
@@ -56,56 +100,13 @@ export function Sidebar({ onLeave }: Props) {
 		setExpanded((prev) => ({ ...prev, ...open }));
 	}, [pathname]);
 
-	const measureActive = useCallback(() => {
-		const root = nav.current;
-		const node = root?.querySelector<HTMLElement>("[data-active='true']");
-		if (!root || !node) {
-			setActive(hidden);
-			return;
-		}
-		const navRect = root.getBoundingClientRect();
-		const rect = node.getBoundingClientRect();
-		// clip by the panels of closing groups
-		let top = rect.top;
-		let bottom = rect.bottom;
-		for (
-			let p = node.closest<HTMLElement>("[data-panel]");
-			p;
-			p = p.parentElement?.closest("[data-panel]") ?? null
-		) {
-			const clip = p.getBoundingClientRect();
-			top = Math.max(top, clip.top);
-			bottom = Math.min(bottom, clip.bottom);
-		}
-		const height = Math.max(0, bottom - top);
-		setActive({ left: rect.left - navRect.left - 8, top: top - navRect.top, height, visible: height > 0 });
-	}, []);
-
-	// the line jumps without animation while a group opens or closes, then animates again
-	const followLayout = useCallback(() => {
-		setFollow(true);
-		const start = performance.now();
-		let frame = 0;
-		const step = (now: number) => {
-			measureActive();
-			if (now - start < FOLLOW_MS) {
-				frame = requestAnimationFrame(step);
-			} else {
-				setFollow(false);
-			}
-		};
-		frame = requestAnimationFrame(step);
-		return () => cancelAnimationFrame(frame);
-	}, [measureActive]);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the page, the menu or a group changes
-	useLayoutEffect(() => followLayout(), [pathname, items, expanded, followLayout]);
-
-	useEffect(() => {
-		window.addEventListener("resize", measureActive);
-		return () => window.removeEventListener("resize", measureActive);
-	}, [measureActive]);
-
+	const query = search.trim().toLocaleLowerCase();
+	const matches = (item: NavItem) => intl.formatMessage({ id: item.label }).toLocaleLowerCase().includes(query);
+	const results = items.flatMap((item) => {
+		const links = item.items ?? [item];
+		if (query) return matches(item) ? links : links.filter(matches);
+		return links.length === 1 ? links : [item];
+	});
 	const showHover = (node: HTMLElement) => {
 		if (!nav.current) return;
 		const navRect = nav.current.getBoundingClientRect();
@@ -114,14 +115,15 @@ export function Sidebar({ onLeave }: Props) {
 	};
 	const hideHover = () => setHover((h) => ({ ...h, visible: false }));
 
-	const go = (to: string) => {
-		navigate(to);
+	const leave = () => {
+		setSearch("");
+		hideHover();
 		onLeave?.();
 	};
-
 	const isOpen = (item: NavItem) => expanded[item.id] ?? containsActive(item, pathname);
 
 	const renderItem = (item: NavItem, depth: number) => {
+		const Icon = icons[item.id] ?? WidgetIcon;
 		const hoverHandlers = {
 			onMouseEnter: (e: React.MouseEvent<HTMLElement>) => showHover(e.currentTarget),
 			onFocus: (e: React.FocusEvent<HTMLElement>) => showHover(e.currentTarget),
@@ -132,15 +134,20 @@ export function Sidebar({ onLeave }: Props) {
 				<div key={item.id} style={{ display: "flex", flexDirection: "column" }}>
 					<button
 						type="button"
-						className={cn(styles.item, open && styles.itemOpen)}
+						className={cn(
+							styles.item,
+							open && styles.itemOpen,
+							!open && containsActive(item, pathname) && styles.itemActive,
+						)}
 						aria-expanded={open}
 						onClick={() => setExpanded((prev) => ({ ...prev, [item.id]: !open }))}
 						{...hoverHandlers}
 					>
+						<Icon size={depth ? 16 : 18} aria-hidden="true" />
 						<T id={item.label} />
-						<IconChevronRight size={16} className={styles.chevron} />
+						<AltArrowRightIcon aria-hidden="true" size={16} className={styles.chevron} />
 					</button>
-					<div data-panel className={cn(styles.panel, open && styles.panelOpen)}>
+					<div className={cn(styles.panel, open && styles.panelOpen)}>
 						<div className={styles.panelInner} inert={!open}>
 							<div className={cn(styles.children, depth > 0 && styles.childrenNested)}>
 								{item.items.map((child) => renderItem(child, depth + 1))}
@@ -151,47 +158,57 @@ export function Sidebar({ onLeave }: Props) {
 			);
 		}
 		const to = item.to as string;
-		const current = item.tabs ? containsActive(item, pathname) : isActivePath(to, pathname);
+		const current = isActivePath(to, pathname);
 		return (
-			<a
+			<Link
 				key={item.id}
-				href={to}
+				to={to}
 				data-active={current}
 				aria-current={current ? "page" : undefined}
 				className={cn(styles.item, current && styles.itemActive)}
 				style={{ justifyContent: "flex-start" }}
-				onClick={(e) => {
-					e.preventDefault();
-					go(to);
-				}}
+				onClick={leave}
 				{...hoverHandlers}
 			>
+				<Icon size={depth ? 16 : 18} aria-hidden="true" />
 				<T id={item.label} />
-			</a>
+			</Link>
 		);
 	};
 
 	return (
 		<aside className={styles.aside} aria-label={intl.formatMessage({ id: "nginxions.nav.menu" })}>
-			<a
-				href="/"
-				className={styles.brand}
-				onClick={(e) => {
-					e.preventDefault();
-					go("/");
-				}}
-			>
+			<Link to="/" className={styles.brand} onClick={leave}>
 				<Brand />
-			</a>
+			</Link>
 
 			<div className={styles.controls}>
 				<UserMenu onAction={onLeave} />
+				<label className={styles.search}>
+					<MagnifierIcon size={17} aria-hidden="true" />
+					<input
+						type="search"
+						value={search}
+						aria-label={intl.formatMessage({ id: "nginxions.nav.search" })}
+						placeholder={intl.formatMessage({ id: "nginxions.nav.search" })}
+						onChange={(e) => {
+							setSearch(e.target.value);
+							hideHover();
+						}}
+						onKeyDown={(e) => {
+							if (e.key === "Escape" && search) {
+								e.preventDefault();
+								setSearch("");
+							}
+						}}
+					/>
+				</label>
 			</div>
 
 			<div className={styles.navScroll}>
 				<nav
 					ref={nav}
-					className={cn(styles.nav, follow && styles.navFollow)}
+					className={styles.nav}
 					aria-label={intl.formatMessage({ id: "nginxions.nav.menu" })}
 					onMouseLeave={hideHover}
 					onBlur={(e) => {
@@ -202,14 +219,15 @@ export function Sidebar({ onLeave }: Props) {
 							"--hover-top": `${hover.top}px`,
 							"--hover-height": `${hover.height}px`,
 							"--hover-opacity": hover.visible ? 1 : 0,
-							"--active-left": `${active.left}px`,
-							"--active-top": `${active.top}px`,
-							"--active-height": `${active.height}px`,
-							"--active-opacity": active.visible ? 1 : 0,
 						} as CSSProperties
 					}
 				>
-					{items.map((item) => renderItem(item, 0))}
+					{results.map((item) => renderItem(item, 0))}
+					{!results.length && (
+						<span role="status" className={styles.empty}>
+							<T id="empty-search" />
+						</span>
+					)}
 				</nav>
 			</div>
 

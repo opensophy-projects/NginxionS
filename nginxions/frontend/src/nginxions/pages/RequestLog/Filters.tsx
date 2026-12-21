@@ -1,6 +1,6 @@
 // "Filters" of Events → Requests: every field of the request log (as the filter panel of the other kinds of Events).
 // Values are comma-separated in the address, as in Analytics; the chips under the toolbar show and remove them.
-import { IconFilter } from "@tabler/icons-react";
+import { IconFilter } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useState } from "react";
 import { T } from "src/locale";

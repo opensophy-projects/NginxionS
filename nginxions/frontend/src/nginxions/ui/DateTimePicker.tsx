@@ -1,6 +1,6 @@
 // A date and time field in the look of NginxionS (the system picker of the browser looks different in every browser
 // and theme): a button with the value, a month calendar and the time in a popover. Values are ISO strings.
-import { IconCalendar, IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconCalendar, IconChevronLeft, IconChevronRight } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useState } from "react";
 import { intl, T } from "src/locale";

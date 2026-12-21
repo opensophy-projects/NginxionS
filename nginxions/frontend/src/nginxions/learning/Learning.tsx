@@ -1,6 +1,12 @@
 // Agents → open-appsec → Learning: readiness of the hosts, the queue of what the agent is not sure about (and the
 // suggestions of the tuning service), the history of labels with undo.
-import { IconCheck, IconChevronLeft, IconChevronRight, IconPlayerSkipForward, IconShieldX } from "@tabler/icons-react";
+import {
+	IconCheck,
+	IconChevronLeft,
+	IconChevronRight,
+	IconPlayerSkipForward,
+	IconShieldX,
+} from "src/nginxions/ui/icons";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import { useEffect, useState } from "react";

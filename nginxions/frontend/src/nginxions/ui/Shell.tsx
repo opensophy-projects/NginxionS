@@ -1,12 +1,13 @@
+import { IconLayoutSidebarLeftExpand, IconCloseCircle } from "src/nginxions/ui/icons";
 // Application shell in the look of opensophy.com/docs (content/ContentSectionLayout): the sidebar
 // on the left, the page in an inset panel that scrolls on its own; on narrow screens a top bar
 // and the sidebar as a drawer from the left. Replaces the upstream header, top menu and footer.
-import { IconLayoutSidebarLeftExpand, IconX } from "@tabler/icons-react";
+
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { intl, T } from "src/locale";
 import { useCloseLabels } from "./closeLabels";
-import { SectionTabs } from "./SectionTabs";
+
 import styles from "./Shell.module.css";
 import { Sidebar } from "./Sidebar";
 
@@ -86,7 +87,9 @@ function MobileDrawer() {
 				onKeyDown={(event) => {
 					if (event.key !== "Tab" || event.defaultPrevented) return;
 					const buttons = Array.from(
-						event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]"),
+						event.currentTarget.querySelectorAll<HTMLElement>(
+							"button:not(:disabled), input:not(:disabled), a[href]",
+						),
 					).filter((node) => !node.closest("[inert]") && node.getClientRects().length > 0);
 					const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
 					if (document.activeElement === edge) {
@@ -102,7 +105,7 @@ function MobileDrawer() {
 					aria-label={intl.formatMessage({ id: "nginxions.nav.close-menu" })}
 					onClick={close}
 				>
-					<IconX size={24} />
+					<IconCloseCircle size={24} />
 				</button>
 				<Sidebar onLeave={close} />
 			</dialog>
@@ -135,7 +138,6 @@ export function Shell({ children }: { children: ReactNode }) {
 						<div className={styles.content}>
 							<div id={SCROLL_ID} className={styles.scroll}>
 								<main id={MAIN_ID} tabIndex={-1} className={styles.page}>
-									<SectionTabs />
 									{children}
 								</main>
 							</div>

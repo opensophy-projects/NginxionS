@@ -1,5 +1,5 @@
 // NginxionS: plain text in <option> (a <span> there is invalid HTML and logs an error)
-import { IconX } from "@tabler/icons-react";
+import { IconX } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useFormikContext } from "formik";
 import { useState } from "react";

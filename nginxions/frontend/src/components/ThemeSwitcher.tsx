@@ -1,4 +1,4 @@
-import { IconMoon, IconSun } from "@tabler/icons-react";
+import { IconMoon, IconSun } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { Button } from "src/components";
 import { useTheme } from "src/hooks";
@@ -21,7 +21,7 @@ function ThemeSwitcher({ className }: Props) {
 				data-bs-original-title="Enable dark mode"
 				onClick={() => setTheme("dark")}
 			>
-				<IconMoon width={24} />
+				<IconMoon size={24} />
 			</Button>
 			<Button
 				size="sm"
@@ -32,7 +32,7 @@ function ThemeSwitcher({ className }: Props) {
 				data-bs-original-title="Enable dark mode"
 				onClick={() => setTheme("light")}
 			>
-				<IconSun width={24} />
+				<IconSun size={24} />
 			</Button>
 		</div>
 	);

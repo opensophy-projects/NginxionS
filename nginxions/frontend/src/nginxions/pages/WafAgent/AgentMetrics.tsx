@@ -1,4 +1,4 @@
-import { IconActivity, IconCpu, IconDeviceSdCard, IconShield } from "@tabler/icons-react";
+import { IconActivity, IconCpu, IconDeviceSdCard, IconShield } from "src/nginxions/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import Alert from "react-bootstrap/Alert";

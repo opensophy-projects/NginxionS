@@ -1,4 +1,4 @@
-import { IconLock, IconLogout, IconShieldLock, IconUser } from "@tabler/icons-react";
+import { IconLayoutSidebarLeftExpand, IconLock, IconLogout, IconShieldLock, IconUser } from "src/nginxions/ui/icons";
 import { LocalePicker, NavLink, ThemeSwitcher } from "src/components";
 import { useAuthState } from "src/context";
 import { useUser } from "src/hooks";
@@ -23,7 +23,7 @@ export function SiteHeader() {
 					aria-expanded="false"
 					aria-label="Toggle navigation"
 				>
-					<span className="navbar-toggler-icon" />
+					<IconLayoutSidebarLeftExpand size={24} />
 				</button>
 				<div className="navbar-brand navbar-brand-autodark pe-0 pe-md-3">
 					<NavLink to="/">
@@ -97,7 +97,7 @@ export function SiteHeader() {
 										showUserModal("me");
 									}}
 								>
-									<IconUser width={18} />
+									<IconUser size={18} />
 									<T id="user.edit-profile" />
 								</a>
 								<a
@@ -108,7 +108,7 @@ export function SiteHeader() {
 										showChangePasswordModal("me");
 									}}
 								>
-									<IconLock width={18} />
+									<IconLock size={18} />
 									<T id="user.change-password" />
 								</a>
 								<a
@@ -119,7 +119,7 @@ export function SiteHeader() {
 										showTwoFactorModal("me");
 									}}
 								>
-									<IconShieldLock width={18} />
+									<IconShieldLock size={18} />
 									<T id="user.two-factor" />
 								</a>
 								<div className="dropdown-divider" />
@@ -131,7 +131,7 @@ export function SiteHeader() {
 										logout();
 									}}
 								>
-									<IconLogout width={18} />
+									<IconLogout size={18} />
 									<T id="user.logout" />
 								</a>
 							</div>

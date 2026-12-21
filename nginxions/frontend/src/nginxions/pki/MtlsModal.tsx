@@ -1,6 +1,6 @@
 // mTLS of a proxy host or stream: trusted CAs (trust domains), required everywhere or on chosen
 // locations, rules on fields of the client certificate, X-Client-* headers to the upstream.
-import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconPlus, IconTrash } from "src/nginxions/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";
 import { useState } from "react";

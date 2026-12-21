@@ -10,7 +10,7 @@ import {
 	IconServer,
 	IconTrash,
 	IconUnlink,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import Alert from "react-bootstrap/Alert";

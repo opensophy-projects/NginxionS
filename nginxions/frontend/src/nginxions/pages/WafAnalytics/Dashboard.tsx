@@ -1,5 +1,5 @@
 import { ChartId, Comparison, useComparison } from "./EvilCharts";
-import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconArrowsMinimize } from "src/nginxions/ui/icons";
 import { useQueries } from "@tanstack/react-query";
 import { useState, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";

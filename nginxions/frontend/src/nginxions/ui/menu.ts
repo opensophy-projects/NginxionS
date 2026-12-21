@@ -1,4 +1,4 @@
-// Sidebar navigation: sections with their pages as tabs (SectionTabs). Only pages that exist are listed.
+// Sidebar navigation: collapsible groups of pages. Only pages that exist are listed.
 // Items of NginxionS sections are shown by the roles of the user (`rbac`: resource whose "view" opens it).
 import {
 	ACCESS_LISTS,
@@ -20,8 +20,6 @@ export interface NavItem {
 	label: string;
 	to?: string;
 	items?: NavItem[];
-	/** pages of a section: one item in the sidebar, tabs above the page (SectionTabs) */
-	tabs?: NavItem[];
 	section?: Section;
 	/** visible when any of these sections is visible */
 	anyOf?: Section[];
@@ -32,13 +30,11 @@ export interface NavItem {
 	orRbac?: string;
 }
 
-// Six sections, each a set of pages shown as tabs: few items in the sidebar, related pages next to
-// each other. The addresses of the pages stay as they were (links and bookmarks keep working).
 export const navigation: NavItem[] = [
 	{
 		id: "overview",
-		label: "nginxions.nav.overview",
-		tabs: [
+		label: "nginxions.nav.system",
+		items: [
 			{ id: "overview-status", label: "nginxions.nav.overview", to: "/" },
 			{ id: "services", label: "nginxions.services", to: "/system/services", rbac: "services" },
 		],
@@ -46,11 +42,11 @@ export const navigation: NavItem[] = [
 	{
 		id: "hosts",
 		label: "nginxions.nav.hosts",
-		tabs: [
+		items: [
 			// proxy, redirection, stream and 404 hosts in one table (src/nginxions/pages/Hosts)
 			{
 				id: "hosts-list",
-				label: "nginxions.nav.hosts",
+				label: "nginxions.nav.all-hosts",
 				to: "/hosts",
 				anyOf: [PROXY_HOSTS, REDIRECTION_HOSTS, STREAMS, DEAD_HOSTS],
 			},
@@ -60,8 +56,8 @@ export const navigation: NavItem[] = [
 	{
 		id: "analytics",
 		label: "nginxions.nav.analytics",
-		tabs: [
-			{ id: "waf-analytics", label: "nginxions.analytics", to: "/waf/analytics", rbac: "analytics" },
+		items: [
+			{ id: "waf-analytics", label: "nginxions.nav.dashboard", to: "/waf/analytics", rbac: "analytics" },
 			{ id: "waf-events", label: "nginxions.waf.events", to: "/waf/events", rbac: "waf_events" },
 			{ id: "blocks", label: "nginxions.nav.blocks", to: "/analytics/blocks", rbac: "crowdsec" },
 			{ id: "audit", label: "auditlogs", to: "/audit-log", rbac: "audit_log" },
@@ -72,7 +68,7 @@ export const navigation: NavItem[] = [
 	{
 		id: "agents",
 		label: "nginxions.nav.agents",
-		tabs: [
+		items: [
 			// one page per agent: its policies (GUI or code) and the agent itself
 			{
 				id: "agent-openappsec",
@@ -96,7 +92,7 @@ export const navigation: NavItem[] = [
 	{
 		id: "administration",
 		label: "nginxions.nav.administration",
-		tabs: [
+		items: [
 			{ id: "users", label: "users", to: "/users", rbac: "users" },
 			{ id: "roles", label: "nginxions.rbac.roles", to: "/roles", rbac: "roles" },
 			{
@@ -119,11 +115,6 @@ export const visibleItems = (items: NavItem[], me: Me, can: (resource: string) =
 			const children = visibleItems(item.items, me, can);
 			return children.length ? [{ ...item, items: children }] : [];
 		}
-		if (item.tabs) {
-			// the section opens on its first page the user may see
-			const tabs = visibleItems(item.tabs, me, can);
-			return tabs.length ? [{ ...item, tabs, to: tabs[0].to }] : [];
-		}
 		const allowed = (section: Section) =>
 			hasPermission(section, item.permission || VIEW, me?.permissions, me?.roles);
 		if (item.section && !allowed(item.section) && !(item.orRbac && can(item.orRbac))) {
@@ -142,12 +133,4 @@ export const isActivePath = (to: string, pathname: string) =>
 	to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
 
 export const containsActive = (item: NavItem, pathname: string): boolean =>
-	item.tabs
-		? item.tabs.some((c) => containsActive(c, pathname))
-		: item.to
-			? isActivePath(item.to, pathname)
-			: (item.items?.some((c) => containsActive(c, pathname)) ?? false);
-
-/** the section (of the visible ones) the page belongs to */
-export const sectionOf = (items: NavItem[], pathname: string): NavItem | undefined =>
-	items.find((item) => item.tabs && containsActive(item, pathname));
+	item.to ? isActivePath(item.to, pathname) : (item.items?.some((c) => containsActive(c, pathname)) ?? false);

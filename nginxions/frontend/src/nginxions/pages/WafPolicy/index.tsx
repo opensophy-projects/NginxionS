@@ -2,7 +2,7 @@
 // practices, access control (rate limits), log triggers, responses, exceptions, trusted sources —
 // and the default policy. Hosts take a template or own objects in their WAF settings. Every change
 // is shown as the diff of local_policy.yaml first, applied at once and kept as a version.
-import { IconCopy, IconDownload, IconEye, IconPencil, IconPlus, IconTrash, IconUpload } from "@tabler/icons-react";
+import { IconCopy, IconDownload, IconEye, IconPencil, IconPlus, IconTrash, IconUpload } from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import { useEffect, useState } from "react";

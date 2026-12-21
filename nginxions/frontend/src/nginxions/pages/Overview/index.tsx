@@ -1,7 +1,7 @@
 // Overview: first what needs the administrator (notices), then the hosts by type, the traffic of the last 24 h,
 // and short panels of the system, the agents (open-appsec and CrowdSec), the certificates and the events.
 // Replaces the upstream dashboard.
-import { IconArrowRight } from "@tabler/icons-react";
+import { IconArrowRight } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";

@@ -10,7 +10,7 @@ import {
 	IconTrash,
 	IconWand,
 	IconWebhook,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import Alert from "react-bootstrap/Alert";

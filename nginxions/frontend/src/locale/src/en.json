@@ -4766,6 +4766,9 @@
 	"nginxions.nav.all-certs": {
 		"defaultMessage": "All certificates"
 	},
+	"nginxions.nav.all-hosts": {
+		"defaultMessage": "All hosts"
+	},
 	"nginxions.nav.analytics": {
 		"defaultMessage": "Analytics"
 	},
@@ -4774,6 +4777,9 @@
 	},
 	"nginxions.nav.close-menu": {
 		"defaultMessage": "Close menu"
+	},
+	"nginxions.nav.dashboard": {
+		"defaultMessage": "Dashboard"
 	},
 	"nginxions.nav.hosts": {
 		"defaultMessage": "Hosts"
@@ -4799,8 +4805,14 @@
 	"nginxions.nav.overview": {
 		"defaultMessage": "Overview"
 	},
+	"nginxions.nav.search": {
+		"defaultMessage": "Search menu"
+	},
 	"nginxions.nav.skip": {
 		"defaultMessage": "Skip to content"
+	},
+	"nginxions.nav.system": {
+		"defaultMessage": "System"
 	},
 	"nginxions.nav.theme-dark": {
 		"defaultMessage": "Dark theme"

@@ -1,5 +1,5 @@
 // How long security events are kept (setting events.retention), next to the events they apply to.
-import { IconDatabase } from "@tabler/icons-react";
+import { IconDatabase } from "src/nginxions/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "src/components";

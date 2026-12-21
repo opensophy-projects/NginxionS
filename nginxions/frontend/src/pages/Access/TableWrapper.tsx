@@ -1,5 +1,5 @@
 // NginxionS: hardcoded strings moved to the locale (en, ru)
-import { IconHelp } from "@tabler/icons-react";
+import { IconHelp } from "src/nginxions/ui/icons";
 import { useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import { deleteAccessList } from "src/api/backend";

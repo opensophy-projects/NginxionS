@@ -1,7 +1,7 @@
 // A "?" (the icon of help, as on the Access lists page) next to a column, a chart or a number: what it shows, on hover, focus or a tap (phones have no hover).
 // The text is the message `<id>.info`: a Label, or a panel or a KPI titled with a T element, gets its
 // explanation by adding that message, nothing else changes. Drawn in a portal: tables and scroll areas do not clip it.
-import { IconQuestionMark } from "@tabler/icons-react";
+import { IconQuestionMark } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { isValidElement, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";

@@ -1,7 +1,7 @@
 // mTLS → the access certificates of one host (the menu of a host in Hosts): a host may have many,
 // so one is chosen first — by name, note or email, with the valid ones shown first — and then
 // downloaded, opened in detail, renewed, revoked or deleted. A new one is issued from here too.
-import { IconDots, IconDownload, IconKey, IconPlus } from "@tabler/icons-react";
+import { IconDots, IconDownload, IconKey, IconPlus } from "src/nginxions/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";

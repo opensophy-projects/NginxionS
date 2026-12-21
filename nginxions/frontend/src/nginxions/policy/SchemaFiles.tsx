@@ -1,6 +1,6 @@
 // OpenAPI files of schemaValidation of a practice (WAF -> Policy): the files of NginxionS to choose from, an upload of
 // a new one (chosen at once), the download and deletion of a file no practice names.
-import { IconDownload, IconTrash, IconUpload } from "@tabler/icons-react";
+import { IconDownload, IconTrash, IconUpload } from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { intl, T } from "src/locale";

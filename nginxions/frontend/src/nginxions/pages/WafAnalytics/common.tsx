@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { intl } from "src/locale";
 import type { TrafficPeriod, TopRow, TrafficFilters, TrafficTab } from "../../api";
 import { useState, useRef } from "react";
-import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck } from "src/nginxions/ui/icons";
 import { CountryFlag } from "../../ui/charts/CountryFlag";
 import { countryName, formatCount } from "../../ui/charts/format";
 

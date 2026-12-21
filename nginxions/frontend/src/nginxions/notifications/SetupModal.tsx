@@ -1,7 +1,7 @@
 // Notifications → quick setup: three steps instead of a channel and six rules by hand. 1. where to send (the
 // channels there are, or a new one), 2. what to send (a preset: recommended, failures only, attacks,
 // certificates; each rule can still be ticked off), 3. the rules to create, with the defaults of each type.
-import { IconMail, IconSend, IconWebhook } from "@tabler/icons-react";
+import { IconMail, IconSend, IconWebhook } from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";

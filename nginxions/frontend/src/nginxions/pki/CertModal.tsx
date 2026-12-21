@@ -1,7 +1,7 @@
 // mTLS → a certificate in detail: who it is for, the hosts it opens, its fields, files and one-time
 // links, notes; renewal, revocation and deletion. Opened from the mTLS page and from the menu of a
 // host (Details).
-import { IconDownload, IconExternalLink, IconTrash } from "@tabler/icons-react";
+import { IconDownload, IconExternalLink, IconTrash } from "src/nginxions/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import EasyModal, { type InnerModalProps } from "ez-modal-react";

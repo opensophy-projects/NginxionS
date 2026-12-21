@@ -1,4 +1,4 @@
-import { IconShield } from "@tabler/icons-react";
+import { IconShield } from "src/nginxions/ui/icons";
 import { Field, useFormikContext } from "formik";
 import Select, { type ActionMeta, components, type OptionProps } from "react-select";
 import type { Certificate } from "src/api/backend";

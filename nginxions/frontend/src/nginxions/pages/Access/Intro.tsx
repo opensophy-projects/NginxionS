@@ -1,6 +1,6 @@
 // Hosts → Access lists: what an access list is for, its two kinds of rules and where it is applied, above the
 // table of NPMplus (the upstream page had a title and a help button only).
-import { IconKey, IconNetwork, IconPlugConnected } from "@tabler/icons-react";
+import { IconKey, IconNetwork, IconPlugConnected } from "src/nginxions/ui/icons";
 import { T } from "src/locale";
 import hostStyles from "../Hosts/Hosts.module.css";
 import styles from "./Intro.module.css";

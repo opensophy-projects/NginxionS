@@ -1,5 +1,5 @@
 // NginxionS: hardcoded strings moved to the locale (en, ru)
-import { IconArrowDown, IconWorld, IconLock, IconLockOpen2, IconArrowUp, IconX } from "@tabler/icons-react";
+import { IconArrowDown, IconWorld, IconLock, IconLockOpen2, IconArrowUp, IconX } from "src/nginxions/ui/icons";
 import { useFormikContext } from "formik";
 import { useState, type ReactNode } from "react";
 import Select, { components, type OptionProps } from "react-select";

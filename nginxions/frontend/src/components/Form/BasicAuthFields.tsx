@@ -1,4 +1,4 @@
-import { IconX } from "@tabler/icons-react";
+import { IconX } from "src/nginxions/ui/icons";
 import { useFormikContext } from "formik";
 import { useState } from "react";
 import type { AccessListItem } from "src/api/backend";

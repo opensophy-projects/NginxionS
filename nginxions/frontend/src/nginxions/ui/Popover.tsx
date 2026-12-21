@@ -1,6 +1,6 @@
 // A panel that opens under its button (filters and display options of tables, as in the
 // Cloudflare dashboard). Positioned against the viewport, so tables and scroll areas do not clip it.
-import { IconX } from "@tabler/icons-react";
+import { IconX } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { intl } from "src/locale";

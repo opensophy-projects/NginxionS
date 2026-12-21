@@ -1,4 +1,5 @@
-import { IconDownload, IconRefresh } from "@tabler/icons-react";
+import { IconDownload, IconRefresh } from "src/nginxions/ui/icons";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useHealth } from "src/hooks";
@@ -120,7 +121,7 @@ export function ReleaseInfo() {
 			{canManage && compatible && tag && settings.data?.canInstall && !blocked && !busy && (
 				<>
 					<button className="btn btn-primary btn-sm w-100" type="button" onClick={() => install.mutate(tag)}>
-						<IconDownload width={16} />
+						<IconDownload size={16} />
 						<T id="nginxions.release.install" data={{ version: tag }} />
 					</button>
 					<small>
@@ -180,14 +181,14 @@ export function ReleaseInfo() {
 				onToggle={setOpen}
 				trigger={
 					<span className={styles.releaseIcon}>
-						<IconRefresh width={16} />
+						<IconRefresh size={16} />
 					</span>
 				}
 				items={[
 					{
 						key: "check",
 						label: <T id="nginxions.release.check" />,
-						icon: <IconRefresh width={16} />,
+						icon: <IconRefresh size={16} />,
 						disabled: check.isPending || busy,
 						// the menu stays open: the answer of the check is in it
 						keepOpen: true,

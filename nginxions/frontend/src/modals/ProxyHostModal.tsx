@@ -1,5 +1,5 @@
 // NginxionS: hardcoded strings moved to the locale (en, ru)
-import { IconSettings } from "@tabler/icons-react";
+import { IconSettings } from "src/nginxions/ui/icons";
 // NginxionS: invalidates the WAF queries after saving
 import { useQueryClient } from "@tanstack/react-query";
 import CodeEditor from "@uiw/react-textarea-code-editor";

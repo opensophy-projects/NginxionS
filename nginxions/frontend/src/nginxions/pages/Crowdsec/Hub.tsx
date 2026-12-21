@@ -1,7 +1,7 @@
 // CrowdSec → Hub: collections, parsers, scenarios and the rest of the hub snapshot on this node;
 // install and remove (CrowdSec restarts), upgrade to the snapshot, upload a new snapshot, or take
 // the index from the CrowdSec CDN when online hub updates are allowed.
-import { IconUpload } from "@tabler/icons-react";
+import { IconUpload } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useRef, useState } from "react";
 import { T } from "src/locale";

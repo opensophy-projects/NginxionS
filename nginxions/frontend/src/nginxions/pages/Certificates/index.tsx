@@ -12,7 +12,7 @@ import {
 	IconPlus,
 	IconSettings,
 	IconSortDescending,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import cn from "classnames";
 import { type ReactNode, useEffect, useState } from "react";

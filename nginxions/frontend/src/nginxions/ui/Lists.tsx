@@ -1,6 +1,6 @@
 // Parts of the toolbars and footers of the long lists (Events, Requests, Audit log): one export menu, one pager, one
 // custom period, so that the lists behave alike.
-import { IconChevronLeft, IconChevronRight, IconDownload } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconDownload } from "src/nginxions/ui/icons";
 import type { ReactNode } from "react";
 import { intl, T } from "src/locale";
 import hostStyles from "../pages/Hosts/Hosts.module.css";

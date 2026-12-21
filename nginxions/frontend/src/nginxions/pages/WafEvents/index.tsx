@@ -1,7 +1,7 @@
 // WAF → Events: security events of the open-appsec agent stored by NginxionS (docs/ROADMAP.md, phase 4):
 // period, search, filters (host, IP, action, severity, attack type, score) kept in the URL, pages
 // from the server, the event card, export CSV/JSON.
-import { IconFilter, IconX } from "@tabler/icons-react";
+import { IconFilter, IconX } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useEffect, useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";

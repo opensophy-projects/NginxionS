@@ -1,7 +1,7 @@
 // Certificates (one page, pages/Certificates): the hosts protected by client certificates (mTLS) and the switch that
 // protects another one in one step (its own trust domain is created when needed). Their access certificates are rows
 // of the table of all certificates.
-import { IconDots, IconLock } from "@tabler/icons-react";
+import { IconDots, IconLock } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { type ReactNode, useMemo } from "react";
 import { useProxyHosts, useStreams } from "src/hooks";

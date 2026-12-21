@@ -1,6 +1,6 @@
 // Administration → Roles: roles with their permissions, who has them, OIDC groups → roles
 // (docs/ROADMAP.md, phase 3). The role editor: ../../rbac/RoleModal.tsx.
-import { IconCopy, IconDots, IconEye, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconCopy, IconDots, IconEye, IconPencil, IconPlus, IconTrash } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useEffect, useState } from "react";
 import Alert from "react-bootstrap/Alert";

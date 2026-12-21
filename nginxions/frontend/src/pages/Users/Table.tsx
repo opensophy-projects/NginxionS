@@ -7,7 +7,7 @@ import {
 	IconPower,
 	IconShield,
 	IconTrash,
-} from "@tabler/icons-react";
+} from "src/nginxions/ui/icons";
 import { createColumnHelper, getCoreRowModel, getSortedRowModel, useReactTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import type { User } from "src/api/backend";

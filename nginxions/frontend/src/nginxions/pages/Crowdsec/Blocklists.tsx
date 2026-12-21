@@ -1,6 +1,6 @@
 // CrowdSec → Blocklists: optional community blocklist, local lists (a file or a URL) and the
 // export of this node's decisions that other NginxionS nodes subscribe to.
-import { IconDots, IconPlus, IconTrash } from "@tabler/icons-react";
+import { IconDots, IconPlus, IconTrash } from "src/nginxions/ui/icons";
 import cn from "classnames";
 import { useState } from "react";
 import { LoadingPage } from "src/components";
