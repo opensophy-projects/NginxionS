@@ -5,10 +5,12 @@ import { useSearchParams } from "react-router-dom";
 import { intl } from "src/locale";
 import type { AnalyticsPeriod, TopRow, TrafficFilters, TrafficTab } from "../../api";
 import { useState, useRef } from "react";
-import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck, IconSelector } from "@tabler/icons-react";
+import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck } from "@tabler/icons-react";
 import { CountryFlag } from "../../ui/charts/CountryFlag";
 import { countryName, formatCount } from "../../ui/charts/format";
 import { InfoTip, infoOfNode } from "../../ui/InfoTip";
+import { SearchField } from "../../ui/SearchField";
+import hosts from "../Hosts/Hosts.module.css";
 import styles from "./Analytics.module.css";
 
 export const t = (id: string, values?: Record<string, any>) => intl.formatMessage({ id }, values);
@@ -148,9 +150,12 @@ export function DataTable<R>({
 			: rows;
 	const copy = async () => {
 		if (!table.current) return;
-		const text = Array.from(table.current.rows, (r) =>
-			Array.from(r.cells, (c) => c.innerText.trim().replace(/[\t\n]+/g, " ")).join("\t"),
-		).join("\n");
+		const text = [
+			columns.map((c) => c.label).join("\t"),
+			...Array.from(table.current.tBodies[0].rows, (r) =>
+				Array.from(r.cells, (c) => c.innerText.trim().replace(/[\t\n]+/g, " ")).join("\t"),
+			),
+		].join("\n");
 		try {
 			await navigator.clipboard.writeText(text);
 			feedback("copied");
@@ -160,9 +165,49 @@ export function DataTable<R>({
 		window.setTimeout(() => feedback("copy"), 1800);
 	};
 	return (
-		<div className={styles.sheet}>
-			<div className={styles.matrix}>
-				<table ref={table}>
+		<div className={cn("card mt-2", hosts.tableCard)}>
+			<div className={hosts.summary}>
+				<span aria-live="polite">
+					{rows.length ? start + 1 : 0}–{Math.min(rows.length, start + pageSize)} / {rows.length}
+				</span>
+				<div className="ms-auto d-flex gap-2">
+					<button
+						className={cn(hosts.tool, styles.pageButton)}
+						type="button"
+						title={caption(copyState)}
+						aria-label={caption(copyState)}
+						onClick={copy}
+					>
+						{copyState === "copied" ? <IconCheck size={15} /> : <IconCopy size={15} />}
+						{copyState === "failed" && caption(copyState)}
+					</button>
+
+					{rows.length > pageSize && (
+						<>
+							<button
+								className={cn(hosts.tool, styles.pageButton)}
+								type="button"
+								disabled={!page}
+								aria-label={caption("prev")}
+								onClick={() => go(page - 1)}
+							>
+								<IconChevronLeft size={16} />
+							</button>
+							<button
+								className={cn(hosts.tool, styles.pageButton)}
+								type="button"
+								disabled={start + pageSize >= rows.length}
+								aria-label={caption("next")}
+								onClick={() => go(page + 1)}
+							>
+								<IconChevronRight size={16} />
+							</button>
+						</>
+					)}
+				</div>
+			</div>
+			<div className={hosts.scroller}>
+				<table ref={table} className={cn("table table-vcenter card-table", hosts.table)}>
 					<thead>
 						<tr>
 							{columns.map(({ label }, i) => {
@@ -171,11 +216,13 @@ export function DataTable<R>({
 									<th
 										key={label}
 										scope="col"
+										className={i ? "text-end" : undefined}
 										aria-sort={
 											direction === 1 ? "ascending" : direction === -1 ? "descending" : "none"
 										}
 									>
 										<button
+											className={cn(hosts.sort, direction !== 0 && hosts.sortOn)}
 											type="button"
 											onClick={() => {
 												order(
@@ -187,7 +234,9 @@ export function DataTable<R>({
 											}}
 										>
 											{label}
-											<IconSelector size={14} />
+											<span aria-hidden="true" className={hosts.sortArrow}>
+												{direction === 1 ? "↑" : direction === -1 ? "↓" : "↕"}
+											</span>
 										</button>
 									</th>
 								);
@@ -197,42 +246,15 @@ export function DataTable<R>({
 					<tbody>
 						{sorted.slice(start, start + pageSize).map((row) => (
 							<tr key={rowKey(row)}>
-								{columns.map((c) => (
-									<td key={c.label}>{c.render ? c.render(row) : c.value(row)}</td>
+								{columns.map((c, i) => (
+									<td className={i ? "text-end" : undefined} key={c.label}>
+										{c.render ? c.render(row) : c.value(row)}
+									</td>
 								))}
 							</tr>
 						))}
 					</tbody>
 				</table>
-			</div>
-			<div className={styles.pager}>
-				<button type="button" title={caption(copyState)} aria-label={caption(copyState)} onClick={copy}>
-					{copyState === "copied" ? <IconCheck size={15} /> : <IconCopy size={15} />}
-					{copyState === "failed" && caption(copyState)}
-				</button>
-				<span aria-live="polite">
-					{rows.length ? start + 1 : 0}–{Math.min(rows.length, start + pageSize)} / {rows.length}
-				</span>
-				{rows.length > pageSize && (
-					<>
-						<button
-							type="button"
-							disabled={!page}
-							aria-label={caption("prev")}
-							onClick={() => go(page - 1)}
-						>
-							<IconChevronLeft size={16} />
-						</button>
-						<button
-							type="button"
-							disabled={start + pageSize >= rows.length}
-							aria-label={caption("next")}
-							onClick={() => go(page + 1)}
-						>
-							<IconChevronRight size={16} />
-						</button>
-					</>
-				)}
 			</div>
 		</div>
 	);
@@ -277,14 +299,7 @@ export function Rankings({
 		<>
 			<div className={tools ? styles.geoTools : styles.heading}>
 				{tools}
-				<input
-					type="search"
-					className="form-control"
-					placeholder={t("nginxions.dashboard.search")}
-					aria-label={t("nginxions.dashboard.search")}
-					value={query}
-					onChange={(event) => search(event.target.value)}
-				/>
+				<SearchField placeholder={caption("search")} value={query} onChange={search} />
 			</div>
 			<DataTable
 				key={query}
@@ -297,7 +312,12 @@ export function Rankings({
 						render: (r) => (
 							<>
 								{r.onClick ? (
-									<button type="button" title={r.title} onClick={r.onClick}>
+									<button
+										className={hosts.nameLink}
+										type="button"
+										title={r.title ?? r.key}
+										onClick={r.onClick}
+									>
 										{r.label}
 									</button>
 								) : (

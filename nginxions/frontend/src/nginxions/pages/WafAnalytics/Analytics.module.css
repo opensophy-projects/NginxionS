@@ -248,7 +248,7 @@
 	color: var(--foreground-muted);
 	font-size: .77rem;
 }
-.heading select,.heading input {
+.heading select {
 	width: auto;
 	max-width: min(100%,24rem);
 	font-size: .85rem;
@@ -304,10 +304,6 @@
 .chartTools button[aria-pressed=true] {
 	color: var(--accent);
 }
-.matrix {
-	overflow: auto;
-
-}
 .panel summary {
 	color: var(--foreground-muted);
 	font-size: .78rem;
@@ -352,7 +348,7 @@
 .fields label {font-size:.8rem; color:var(--foreground-muted);}
 .fields input,.fields select {margin-top:.25rem; font-size:.85rem;}
 .geoTools {display:flex; align-items:center; gap:.35rem; position:sticky; top:0; padding-bottom:.4rem; background:var(--background); z-index:1;}
-.geoTools input,.geoTools select {min-width:0; flex:1 1 7rem; font-size:.8rem; padding-left:.5rem;}
+.geoTools select {min-width:0; flex:1 1 7rem; font-size:.8rem; padding-left:.5rem;}
 .geoTools select {flex:1.35 1 8rem;}
 .geoTools button {flex:none; white-space:nowrap;}
 @media (max-width:740px) {
@@ -365,25 +361,17 @@
 .fields {grid-template-columns:minmax(0,1fr);}
 }
 
-.sheet {margin-top:.7rem; border:1px solid var(--border); border-radius:var(--radius-md);overflow:hidden;font-size:.86rem;font-variant-numeric:tabular-nums;}
-.sheet table {border-collapse:collapse; width:100%;color:inherit;}
-.sheet th,.sheet td {padding:.63rem .88rem; text-align:right;white-space:nowrap; border-bottom:1px solid var(--border);}
-.sheet th,.pager {background:var(--background-muted); color:var(--foreground-muted);font-weight:500;}
-.sheet th:first-child,.sheet td:first-child {text-align:left;white-space:normal;overflow-wrap:anywhere;}
-.sheet td+td,.sheet th+th {border-left:1px solid var(--border);}
-.sheet tbody tr:hover {background:var(--background-muted);}
-.sheet button {border:0;background:none;color:inherit;padding:0;text-align:inherit;}
-.sheet th button,.pager button {display:inline-flex;align-items:center;gap:.45rem;white-space:nowrap;}
-.sheet th[aria-sort=ascending] svg,.sheet th[aria-sort=descending] svg {color:var(--accent);}
-.sheet td button:hover {text-decoration:underline;color:var(--accent);}
-.pager {display:flex;align-items:center;gap:.6rem;padding:.38rem .68rem;font-size:.78rem;}
-.pager button {padding:.3rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--background);}
-.pager button:first-child {margin-right:auto;}
-.pager button:disabled {opacity:.4;}
+.pageButton.pageButton {
+ height: 1.875rem;
+ padding: 0 .45rem;
+}
+.pageButton:disabled {
+ opacity: .4;
+}
 .split {display:grid;grid-template-columns: minmax(0, 2fr) minmax(0,3fr);gap:1.2rem;align-items:center;}
 .pie {height:clamp(280px,32vw,420px);}
 .swatch {display:inline-block;width:.65rem;height:.65rem;border-radius:3px;margin-right:.55rem;}
-@media(max-width:780px){.split{grid-template-columns:minmax(0,1fr);}.sheet td,.sheet th{padding:.58rem .55rem;}}
+@media(max-width:780px){.split{grid-template-columns:minmax(0,1fr);}}
 
 .remember {display:flex;align-items:center;gap:.45rem;font-size:.81rem;}
 .remember input {accent-color:var(--accent);}

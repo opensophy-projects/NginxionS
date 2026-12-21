@@ -1,3 +1,5 @@
+import { SearchField } from "../../ui/SearchField";
+import hosts from "../Hosts/Hosts.module.css";
 // Metric builders for the shared dashboard. Each profile keeps its own API semantics.
 
 import { useState } from "react";
@@ -1006,14 +1008,7 @@ function Endpoints({ rows: list, filter }: { rows: OriginEndpoint[]; filter: Tab
 	const shown = list.filter((r) => !q || `${r.host}${r.path}`.toLowerCase().includes(q.toLowerCase()));
 	return (
 		<>
-			<input
-				type="search"
-				className="form-control form-control-sm mb-2"
-				placeholder={t("nginxions.traffic.endpoints.search")}
-				aria-label={t("nginxions.traffic.endpoints.search")}
-				value={q}
-				onChange={(e) => setQ(e.target.value)}
-			/>
+			<SearchField placeholder={t("nginxions.traffic.endpoints.search")} value={q} onChange={setQ} />
 			<DataTable
 				key={q}
 				rows={shown}
@@ -1023,7 +1018,12 @@ function Endpoints({ rows: list, filter }: { rows: OriginEndpoint[]; filter: Tab
 						label: t("nginxions.traffic.endpoints.path"),
 						value: (r) => r.path,
 						render: (r) => (
-							<button type="button" onClick={() => filter("path", r.path)}>
+							<button
+								type="button"
+								title={r.path}
+								className={hosts.nameLink}
+								onClick={() => filter("path", r.path)}
+							>
 								{r.path}
 							</button>
 						),
