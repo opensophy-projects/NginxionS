@@ -189,8 +189,8 @@ flowchart LR
   - `workflows/upstream-issues.yml` — каждый час: issue openappsec (5 репозиториев агента) копируются сюда как issue, закрытые вручную копии остаются закрытыми (`scripts/upstream-issues.mjs`)
   - `workflows/training.yml` — обучение модели WAF: ветки `training/**`, `[train]` в коммите или кнопка; модель,
     её карточка и сравнение со штатной — в артефакте `waf-model` (`docs/MODEL.md`)
-  - `workflows/model-benchmark.yml` — бенчмарк поколений модели WAF (`benchmark/**` или кнопка): сравнение gen-2 и
-    gen-3, параметров, ворот на отложенной выборке и ресурсов обучения (отчёт в Summary и артефакт `model-benchmark`)
+  - `workflows/model-benchmark.yml` — бенчмарк модели WAF (`benchmark/**` или кнопка): базовая модель образа,
+    gen-2 и gen-3, исторический прогон 17 декабря, ворота на отложенной выборке, production GoTestWAF и ресурсы обучения (Summary и артефакт `model-benchmark`)
   - `workflows/security.yml` — DevSecOps: SAST, секреты, SCA и SBOM исходников, IaC, workflow, качество кода;
     в еженедельном прогоне — ещё и опубликованные образы (`docs/DEVSECOPS.md`)
   - `workflows/offline-bundle.yml` — сборка офлайн-бандла, установка и проверка на отдельном раннере
@@ -335,8 +335,8 @@ flowchart LR
 - `check-i18n.mjs` — проверка CI: у каждой строки `en` есть `ru`, в разметке нет текста мимо переводов
 - `crowdsec-hub-snapshot.sh` — снимок hub CrowdSec для серверов без интернета
 - `gen-world-map.mjs` — генерация `worldMap.json` (контуры стран для карты Аналитики)
-- `model-benchmark.py` — бенчмарк поколений модели WAF (`benchmark/gen2-3`): параметры моделей, различия весов,
-  прямое сравнение на отложенной выборке (артефакты Training) и ресурсы обучения; отчёт в `reports/model-benchmark`
+- `model-benchmark.py` — бенчмарк модели WAF (`benchmark/gen2-3`): базовая модель образа, gen-2 и gen-3, параметры,
+  различия весов, исторический прогон 17 декабря, сравнение на отложенной выборке и production GoTestWAF, ресурсы обучения; отчёт в `reports/model-benchmark`
 - `check-tree.mjs` — проверка CI, что файлы в перечисленных выше каталогах указаны в разделе 4
 - `check-codeql-cpp.mjs` — проверяет по SARIF, что CodeQL извлёк файлы C/C++ и разрешил цели вызовов перед публикацией анализа
 - `scan-images.sh` — скан образов: уязвимости и секреты (Trivy), SBOM (Syft), второе мнение (Grype), CIS (Dockle)
