@@ -110,6 +110,21 @@ describe("traffic dashboard", () => {
 		await settle();
 		expect(document.querySelectorAll("section > div > h2")).toHaveLength(10);
 	});
+	it("starts in live mode and keeps an explicit 24h selection separate", async () => {
+		await renderApp(<AnalyticsPage />);
+		await settle();
+		const open = () =>
+			fireEvent.click(screen.getByRole("button", { name: new RegExp(t("nginxions.dashboard.filters")) }));
+		const period = (id: string) => screen.getByRole("button", { name: t(id) });
+		open();
+		expect(period("nginxions.analytics.live")).toHaveAttribute("aria-pressed", "true");
+		fireEvent.click(period("nginxions.events.period.24h"));
+		fireEvent.click(period("nginxions.traffic.filter.apply"));
+		await settle();
+		expect(screen.getByText(t("nginxions.dashboard.autoRefresh"))).toBeInTheDocument();
+		open();
+		expect(period("nginxions.events.period.24h")).toHaveAttribute("aria-pressed", "true");
+	});
 	it("edits all 29 cards and batches traffic filters in one dialog", async () => {
 		await renderApp(<AnalyticsPage />);
 		await settle();

@@ -3,7 +3,7 @@
 import cn from "classnames";
 import { useSearchParams } from "react-router-dom";
 import { intl } from "src/locale";
-import type { AnalyticsPeriod, TopRow, TrafficFilters, TrafficTab } from "../../api";
+import type { TrafficPeriod, TopRow, TrafficFilters, TrafficTab } from "../../api";
 import { useState, useRef } from "react";
 import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck } from "@tabler/icons-react";
 import { CountryFlag } from "../../ui/charts/CountryFlag";
@@ -15,7 +15,7 @@ import styles from "./Analytics.module.css";
 
 export const t = (id: string, values?: Record<string, any>) => intl.formatMessage({ id }, values);
 
-export const PERIODS: AnalyticsPeriod[] = ["1h", "24h", "7d", "30d"];
+export const PERIODS: TrafficPeriod[] = ["1h", "24h", "7d", "30d"];
 export const TABS: TrafficTab[] = ["requests", "visitors", "performance", "security", "cache", "origin"];
 export const FILTER_KEYS: (keyof TrafficFilters)[] = [
 	"host",
@@ -49,8 +49,8 @@ export const FILTER_KEYS: (keyof TrafficFilters)[] = [
 /** tab, period and filters of the address */
 export function useTrafficParams() {
 	const [params, setParams] = useSearchParams();
-	const live = params.get("period") === "live";
-	const period: AnalyticsPeriod = live ? "1h" : (PERIODS.find((p) => p === params.get("period")) ?? "24h");
+	const period: TrafficPeriod = PERIODS.find((p) => p === params.get("period")) ?? "live";
+	const live = period === "live";
 	const tab: TrafficTab = TABS.find((x) => x === params.get("tab")) ?? "requests";
 	const filters: TrafficFilters = {};
 	for (const key of FILTER_KEYS) {
@@ -69,14 +69,17 @@ export function useTrafficParams() {
 }
 
 /** a bucket on the axis: time of day for a day or less, the date for longer periods */
-export const bucketLabel = (iso: string, period: AnalyticsPeriod) =>
-	period === "1h" || period === "24h"
-		? intl.formatTime(iso, { hour: "2-digit", minute: "2-digit" })
-		: period === "7d"
-			? intl.formatDate(iso, { day: "numeric", month: "short", hour: "2-digit" })
-			: intl.formatDate(iso, { day: "numeric", month: "short" });
+export const bucketLabel = (iso: string, period: TrafficPeriod) =>
+	period === "live"
+		? intl.formatTime(iso, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+		: period === "1h" || period === "24h"
+			? intl.formatTime(iso, { hour: "2-digit", minute: "2-digit" })
+			: period === "7d"
+				? intl.formatDate(iso, { day: "numeric", month: "short", hour: "2-digit" })
+				: intl.formatDate(iso, { day: "numeric", month: "short" });
 
-export const bucketTitle = (iso: string) => intl.formatDate(iso, { dateStyle: "medium", timeStyle: "short" });
+export const bucketTitle = (iso: string, period: TrafficPeriod) =>
+	intl.formatDate(iso, { dateStyle: "medium", timeStyle: period === "live" ? "medium" : "short" });
 
 export function Panel({
 	title,

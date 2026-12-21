@@ -2486,6 +2486,9 @@
 	"nginxions.dashboard.any": {
 		"defaultMessage": "All"
 	},
+	"nginxions.dashboard.autoRefresh": {
+		"defaultMessage": "Refreshes every 30 s"
+	},
 	"nginxions.dashboard.bytes": {
 		"defaultMessage": "B"
 	},
@@ -2519,11 +2522,17 @@
 	"nginxions.dashboard.data": {
 		"defaultMessage": "Data"
 	},
+	"nginxions.dashboard.delayed": {
+		"defaultMessage": "Updates delayed"
+	},
 	"nginxions.dashboard.distribution": {
 		"defaultMessage": "Distribution"
 	},
 	"nginxions.dashboard.events": {
 		"defaultMessage": "Events"
+	},
+	"nginxions.dashboard.eventsUnavailable": {
+		"defaultMessage": "Could not refresh events"
 	},
 	"nginxions.dashboard.expand": {
 		"defaultMessage": "Expand"
@@ -2599,6 +2608,9 @@
 	},
 	"nginxions.dashboard.summary": {
 		"defaultMessage": "Summary"
+	},
+	"nginxions.dashboard.through": {
+		"defaultMessage": "Data through {time}"
 	},
 	"nginxions.dashboard.time": {
 		"defaultMessage": "Time"

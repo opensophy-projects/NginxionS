@@ -376,3 +376,13 @@
 .remember {display:flex;align-items:center;gap:.45rem;font-size:.81rem;}
 .remember input {accent-color:var(--accent);}
 .content > .heading + input {margin-top:.7rem;}
+
+.freshness {
+ display:flex;
+ flex-wrap:wrap;
+ gap:.25rem .55rem;
+ align-items:center;
+ color:var(--foreground-muted);
+ font-size:.8rem;
+}
+.freshness time {font-variant-numeric:tabular-nums;}

@@ -13,6 +13,7 @@ import hostStyles from "../Hosts/Hosts.module.css";
 
 import styles from "./Analytics.module.css";
 import { FILTER_KEYS, PERIODS, TABS, t, useTrafficParams } from "./common";
+import { useCan } from "../../rbac/hooks";
 import { LiveNow } from "./Live";
 import { Dashboard, cards, selectedCards, graphs, selectedGraphs } from "./Dashboard";
 
@@ -87,7 +88,7 @@ function Controls({
 	remembered: boolean;
 	persist?: (enabled: boolean) => void;
 }) {
-	const { tab, period, filters, live, params, set } = useTrafficParams();
+	const { tab, period, filters, params, set } = useTrafficParams();
 	const modal = useRef<HTMLDialogElement>(null);
 	useEffect(() => {
 		const node = modal.current;
@@ -95,7 +96,7 @@ function Controls({
 		return () => node?.close();
 	}, []);
 	const [draft, update] = useState(filters);
-	const [view, changeView] = useState<string>(live ? "live" : period);
+	const [view, changeView] = useState<string>(period);
 	const [pane, selectPane] = useState("conditions");
 	const metrics = pane === "metrics";
 	const charts = pane === "graphs";
@@ -113,7 +114,7 @@ function Controls({
 		set({
 			...conditions,
 			graphs: pinned.length === graphs.length ? "all" : pinned.map((x) => x.id).join(","),
-			period: view === "24h" ? null : view,
+			period: view,
 			cards:
 				chosen.map((c) => c.id).join(",") === defaults.map((c) => c.id).join(",")
 					? null
@@ -324,7 +325,7 @@ function Controls({
 								find("");
 							} else {
 								update({});
-								changeView("24h");
+								changeView("live");
 							}
 						}}
 					>
@@ -405,6 +406,7 @@ function viewParams(params: URLSearchParams) {
 }
 export function AnalyticsPage() {
 	const { live, period, filters, set, params } = useTrafficParams();
+	const can = useCan();
 	const { data: me } = useUser("me");
 	const key = me?.id ? `nginxions.analytics.v1.${me.id}` : null;
 	const [open, toggle] = useState(false);
@@ -420,8 +422,10 @@ export function AnalyticsPage() {
 		try {
 			const saved = localStorage.getItem(key);
 			enable(saved === null ? null : key);
-			if (switched || (!query && saved)) {
+			if (switched || (!query && saved !== null)) {
 				const restored = viewParams(new URLSearchParams(saved ?? ""));
+				// Older saved dashboards omitted the default 24h period.
+				if (saved !== null && !restored.has("period")) restored.set("period", "24h");
 				set(Object.fromEntries(viewKeys.map((k) => [k, restored.get(k)])));
 			}
 		} catch {
@@ -431,11 +435,13 @@ export function AnalyticsPage() {
 	useEffect(() => {
 		if (!key || key !== owner) return;
 		try {
-			localStorage.setItem(key, query);
+			const snapshot = new URLSearchParams(query);
+			snapshot.set("period", period);
+			localStorage.setItem(key, snapshot.toString());
 		} catch {
 			fail(true);
 		}
-	}, [owner, key, query]);
+	}, [owner, key, query, period]);
 	const persist = (enabled: boolean) => {
 		if (!key) return;
 		fail(false);
@@ -457,7 +463,7 @@ export function AnalyticsPage() {
 				</h1>
 				<button type="button" aria-haspopup="dialog" className="btn ms-auto" onClick={() => toggle(true)}>
 					<IconFilter size={17} />
-					{text("filters")} · {viewLabel(live ? "live" : period)}
+					{text("filters")} · {viewLabel(period)}
 					{active.length > 0 && ` (${active.length})`}
 				</button>
 			</div>
@@ -479,8 +485,9 @@ export function AnalyticsPage() {
 					))}
 				</div>
 			)}
-			{live && <LiveNow host={filters.host ?? ""} />}
+
 			<Dashboard filter={(key, value) => set({ [key]: value })} />
+			{live && can("waf_events") && <LiveNow host={filters.host ?? ""} />}
 		</div>
 	);
 }

@@ -105,7 +105,7 @@ describe("analytics on PostgreSQL", { skip: !postgres && "no test database (test
 
 	test("every tab of Analytics answers, for every period", async () => {
 		const traffic = (await import("./traffic.js")).default;
-		for (const period of ["1h", "24h", "7d", "30d"]) {
+		for (const period of ["live", "1h", "24h", "7d", "30d"]) {
 			for (const tab of ["requests", "visitors", "performance", "security", "cache", "origin"]) {
 				const r = await traffic.get(admin, { period, tab }, NOW);
 				assert.equal(r.tab, tab, `${period} ${tab}`);
@@ -158,5 +158,31 @@ describe("analytics on PostgreSQL", { skip: !postgres && "no test database (test
 		assert.ok(a.traffic.requests >= 40);
 		const host = await analytics.get(admin, { period: "24h", host: "app.example.com" }, NOW);
 		assert.equal(host.host, "app.example.com");
+	});
+	test("live traffic follows new log entries and expires old buckets", async () => {
+		const traffic = (await import("./traffic.js")).default;
+		const { pollOnce } = await import("./requests.js");
+		const file = path.join(dir, "requests.log");
+		const end = Math.floor(NOW.getTime() / 5000) * 5000;
+		const read = (offset) =>
+			traffic.get(admin, { period: "live", tab: "requests", host: "live.example.com" }, new Date(end + offset));
+		const before = await read(0);
+		assert.equal(before.timeline.length, 60);
+		assert.equal(before.bucket, 5);
+		assert.equal(before.kpi.requests.value, 0);
+		const writes = [-300001, -300000, -1, 0].map((offset) =>
+			line(0, { h: "live.example.com", t: ((end + offset) / 1000).toFixed(3) }),
+		);
+		await fs.appendFile(file, `${writes.join("\n")}\n`);
+		await pollOnce({ file });
+		const fresh = await read(1000);
+		assert.equal(fresh.timeline[0].requests, 1);
+		assert.equal(fresh.timeline.at(-1).requests, 1);
+		assert.equal(fresh.kpi.requests.value, 2);
+		assert.equal(fresh.top.paths[0].requests, 2);
+		const next = await read(5000);
+		assert.equal(next.timeline.at(-1).requests, 1);
+		assert.equal(next.kpi.requests.value, 2);
+		assert.equal((await read(305000)).kpi.requests.value, 0);
 	});
 });

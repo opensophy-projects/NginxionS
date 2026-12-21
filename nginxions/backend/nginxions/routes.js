@@ -1154,7 +1154,7 @@ router
 	.get(handle((req, res) => internalAnalytics.get(res.locals.access, req.query)));
 
 /**
- * GET /api/nginxions/analytics/traffic?tab=requests|visitors|performance|security|cache|origin&period=1h|24h|7d|30d
+ * GET /api/nginxions/analytics/traffic?tab=requests|visitors|performance|security|cache|origin&period=live|1h|24h|7d|30d
  *   &host,country,ip,method,browser,os,device,protocol,tls,cache,content_type,origin (comma-separated, exact)
  *   &referer,port&status=404,4xx&originStatus=502,5xx&path=<start>&q=<part of host, path, IP, agent, referer>
  *   &minMs,maxMs,minBytes,maxBytes&unknown=1 (hosts not in NginxionS)&mitigated=1|0 — one tab of Analytics
@@ -1163,7 +1163,12 @@ router
 	.route("/analytics/traffic")
 	.options((_, res) => res.sendStatus(204))
 	.all(panelLimiter, serviceAuth)
-	.get(handle((req, res) => internalTraffic.get(res.locals.access, req.query)));
+	.get(
+		handle((req, res) => {
+			res.set("Cache-Control", "private, no-store");
+			return internalTraffic.get(res.locals.access, req.query);
+		}),
+	);
 
 /**
  * GET /api/nginxions/analytics/requests?from,to (ISO, default the last 24 h)&limit (≤ 200)&before=<cursor>&<filters of

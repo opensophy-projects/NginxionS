@@ -1,5 +1,5 @@
 // Analytics -> Live: what is happening now. The last five minutes of events (how many, how many refused) and the
-// newest of them, every five seconds; the charts of the page follow the last hour at the same pace.
+// newest of them, every five seconds; the charts of the page follow the same five minutes at the same pace.
 import { useQuery } from "@tanstack/react-query";
 import cn from "classnames";
 import { Link } from "react-router-dom";
@@ -13,7 +13,7 @@ export const LIVE_MS = 5000;
 const WINDOW_MS = 5 * 60 * 1000;
 
 export function LiveNow({ host }: { host: string }) {
-	const { data } = useQuery({
+	const { data, isError, isPaused, isPending } = useQuery({
 		queryKey: ["nginxions-analytics-live", host],
 		queryFn: () =>
 			getEvents({
@@ -22,8 +22,16 @@ export function LiveNow({ host }: { host: string }) {
 				...(host ? { host } : {}),
 			}),
 		refetchInterval: LIVE_MS,
-		placeholderData: (previous) => previous,
+		refetchOnWindowFocus: "always",
+		refetchOnReconnect: "always",
 	});
+	if (isError || isPaused)
+		return (
+			<p role="status">
+				<T id="nginxions.dashboard.eventsUnavailable" />
+			</p>
+		);
+	if (isPending) return <span className="spinner-border spinner-border-sm" />;
 	const events = data?.events ?? [];
 	const refused = events.filter((e) => ["Prevent", "ban", "captcha", "denied"].includes(e.action)).length;
 	const sources = new Set(events.map((e) => e.sourceIp).filter(Boolean)).size;

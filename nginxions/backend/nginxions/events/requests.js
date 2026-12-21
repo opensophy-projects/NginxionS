@@ -14,7 +14,7 @@ import { parseUserAgent } from "./useragent.js";
 
 export const LOG_FILE = process.env.NGINXIONS_REQUEST_LOG || "/data/nginx/logs/nginxions-requests.log";
 const CURSOR = "nginx:requests";
-const INTERVAL_MS = 5000;
+const INTERVAL_MS = 2000;
 const MAX_BYTES = 4 * 1024 * 1024;
 const HEAD_BYTES = 64;
 const HOUR = 3600 * 1000;

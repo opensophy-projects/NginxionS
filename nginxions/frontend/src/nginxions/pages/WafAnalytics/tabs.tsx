@@ -5,7 +5,7 @@ import hosts from "../Hosts/Hosts.module.css";
 import { useState } from "react";
 import { Link, type useNavigate } from "react-router-dom";
 import { T } from "src/locale";
-import type { AnalyticsPeriod, Bucket, EventRow, OriginEndpoint, TopRow, Traffic, TrafficFilters } from "../../api";
+import type { TrafficPeriod, Bucket, EventRow, OriginEndpoint, TopRow, Traffic, TrafficFilters } from "../../api";
 import { Admonition } from "../../ui/Admonition";
 
 import { EvilArea, EvilActions, actionColor } from "./EvilCharts";
@@ -30,7 +30,7 @@ interface TabProps {
 	mapOf: "attacks" | "mitigated";
 	setMapOf: (v: "attacks" | "mitigated") => void;
 	data: Traffic;
-	period: AnalyticsPeriod;
+	period: TrafficPeriod;
 	filter: (key: keyof TrafficFilters, value: string) => void;
 }
 
@@ -38,7 +38,7 @@ type Row = Bucket;
 
 const area = (
 	data: Row[],
-	period: AnalyticsPeriod,
+	period: TrafficPeriod,
 	series: AreaSeries<Row>[],
 	options: {
 		stacked?: boolean;
@@ -50,7 +50,7 @@ const area = (
 ) => <EvilArea data={data} period={period} series={series} {...options} />;
 const bars = (
 	data: Row[],
-	period: AnalyticsPeriod,
+	period: TrafficPeriod,
 	series: { key: string; label: string; color: string }[],
 	aria: string,
 ) => <EvilArea data={data} period={period} series={series} aria={aria} bars />;
@@ -627,7 +627,9 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		mitigated: r.events,
 	}));
 	const events = (filters: Record<string, string>) =>
-		navigate(`/waf/events?${new URLSearchParams({ period, kind: "agents", ...filters })}`);
+		navigate(
+			`/waf/events?${new URLSearchParams({ ...(period === "live" ? { period: "custom", from: data.from, to: data.to } : { period }), kind: "agents", ...filters })}`,
+		);
 	const actions = (data.actions ?? [])
 		.map((a) => {
 			const id = ACTION_LABEL[`${a.kind}:${a.action.toLowerCase()}`];

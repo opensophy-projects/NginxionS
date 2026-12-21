@@ -12,7 +12,7 @@ import {
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { createContext, useContext, useEffect, useRef } from "react";
-import type { AnalyticsPeriod, Bucket } from "../../api";
+import type { TrafficPeriod, Bucket } from "../../api";
 import { formatCount } from "../../ui/charts/format";
 import { useTrafficParams, DataTable, bucketLabel, bucketTitle, t } from "./common";
 import { buildBrushDataZoom, dotStyle, syncBrushOverlay, type BrushOverlayElements } from "./evilBrush";
@@ -147,7 +147,7 @@ export function EvilArea({
 	legendTotal = "sum",
 }: {
 	data: Bucket[];
-	period: AnalyticsPeriod;
+	period: TrafficPeriod;
 	series: { key: string; label: string }[];
 	aria: string;
 	format?: (v: number) => string;
@@ -265,7 +265,7 @@ export function EvilArea({
 					textStyle: { color: tokens.foreground },
 					axisPointer: {
 						type: columns ? "shadow" : "line",
-						label: { formatter: ({ value }: { value: string }) => bucketTitle(value) },
+						label: { formatter: ({ value }: { value: string }) => bucketTitle(value, period) },
 					},
 					valueFormatter: (v: number) => (v == null ? "—" : format(v)),
 				},
@@ -313,10 +313,14 @@ export function EvilArea({
 			<details>
 				<summary>{t("nginxions.dashboard.data")}</summary>
 				<DataTable
-					rows={data}
+					rows={period === "live" ? [...data].reverse() : data}
 					rowKey={(b) => b.t}
 					columns={[
-						{ label: t("nginxions.dashboard.time"), value: (b) => b.t, render: (b) => bucketTitle(b.t) },
+						{
+							label: t("nginxions.dashboard.time"),
+							value: (b) => b.t,
+							render: (b) => bucketTitle(b.t, period),
+						},
 						...series.map((s) => ({
 							label: s.label,
 							value: (b: Bucket) => (b[s.key] == null ? null : Number(b[s.key])),

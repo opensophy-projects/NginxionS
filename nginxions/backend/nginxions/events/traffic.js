@@ -11,6 +11,7 @@ import { ATTACK_KINDS, PERIODS } from "./analytics.js";
 import { EVENT_TABLE, oldestKeptDay, REQUEST_LOG_TABLE } from "./store.js";
 
 const HOUR = 3600 * 1000;
+const LIVE = { length: 5 * 60 * 1000, bucket: 5000 };
 const TOP = 100; // ten pages of ten ranked values
 const PAGE_MAX = 200;
 const KNOWN_TTL = 30 * 1000;
@@ -210,10 +211,13 @@ const change = (now, before) => (before === null || before === undefined || !bef
  * @returns {Promise<object>}
  */
 const context = async (query, now) => {
-	const period = Object.hasOwn(PERIODS, query.period) ? query.period : "24h";
-	const { length, bucket } = PERIODS[period];
-	const to = now;
-	const from = new Date(Math.floor((to.getTime() - length) / bucket) * bucket);
+	const live = query.period === "live";
+	const period = live || Object.hasOwn(PERIODS, query.period) ? query.period : "24h";
+	const { length, bucket } = live ? LIVE : PERIODS[period];
+	// All tabs use the same completed five-second intervals. The SQL upper bound is inclusive.
+	const end = Math.floor(now.getTime() / bucket) * bucket;
+	const to = live ? new Date(end - 1) : now;
+	const from = new Date(end - length);
 	const prevFrom = new Date(from.getTime() - length);
 	const retention = await getSetting("events.retention");
 	const logFrom = oldestKeptDay(retention.requestDays ?? 7, now);

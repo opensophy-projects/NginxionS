@@ -441,9 +441,10 @@ export interface TrafficFilters {
 	node?: string;
 }
 
+export type TrafficPeriod = AnalyticsPeriod | "live";
 export interface Traffic {
 	tab: TrafficTab;
-	period: AnalyticsPeriod;
+	period: TrafficPeriod;
 	from: string;
 	to: string;
 	bucket: number;
@@ -473,7 +474,7 @@ export interface OriginEndpoint {
 	failed: number;
 }
 
-export const getTraffic = (tab: TrafficTab, period: AnalyticsPeriod, filters: TrafficFilters) =>
+export const getTraffic = (tab: TrafficTab, period: TrafficPeriod, filters: TrafficFilters) =>
 	api.get({ url: "/nginxions/analytics/traffic", params: { tab, period, ...filters } }) as Promise<Traffic>;
 
 export interface RequestLogRow {

@@ -2486,6 +2486,9 @@
 	"nginxions.dashboard.any": {
 		"defaultMessage": "Все"
 	},
+	"nginxions.dashboard.autoRefresh": {
+		"defaultMessage": "Обновление каждые 30 с"
+	},
 	"nginxions.dashboard.bytes": {
 		"defaultMessage": "Б"
 	},
@@ -2519,11 +2522,17 @@
 	"nginxions.dashboard.data": {
 		"defaultMessage": "Данные"
 	},
+	"nginxions.dashboard.delayed": {
+		"defaultMessage": "Обновление задерживается"
+	},
 	"nginxions.dashboard.distribution": {
 		"defaultMessage": "Распределение"
 	},
 	"nginxions.dashboard.events": {
 		"defaultMessage": "События"
+	},
+	"nginxions.dashboard.eventsUnavailable": {
+		"defaultMessage": "Не удалось обновить события"
 	},
 	"nginxions.dashboard.expand": {
 		"defaultMessage": "Развернуть"
@@ -2599,6 +2608,9 @@
 	},
 	"nginxions.dashboard.summary": {
 		"defaultMessage": "Сводка"
+	},
+	"nginxions.dashboard.through": {
+		"defaultMessage": "Данные по {time}"
 	},
 	"nginxions.dashboard.time": {
 		"defaultMessage": "Время"

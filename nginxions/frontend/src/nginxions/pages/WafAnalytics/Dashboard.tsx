@@ -5,6 +5,8 @@ import { useState, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { getTraffic, type TrafficTab, type TrafficFilters } from "../../api";
+import cn from "classnames";
+import { intl } from "src/locale";
 import { dateTime } from "../../ui/time";
 import { TABS, t, useTrafficParams } from "./common";
 import { LIVE_MS } from "./Live";
@@ -41,6 +43,38 @@ export const profile = (tab: TrafficTab, params: URLSearchParams) =>
 			list[0];
 		return { block, list, item };
 	});
+function Freshness({
+	live,
+	through,
+	received,
+	failed,
+}: {
+	live: boolean;
+	through: number;
+	received: number;
+	failed: boolean;
+}) {
+	const [now, tick] = useState(Date.now);
+	const interval = live ? LIVE_MS : 30000;
+	useEffect(() => {
+		const timer = window.setInterval(() => tick(Date.now()), interval);
+		return () => window.clearInterval(timer);
+	}, [interval]);
+	const stale = failed || (received > 0 && now - received > interval * 2);
+	return (
+		<div className={cn(styles.freshness, stale && "text-warning")}>
+			{live && !stale && received > 0 && <span className={styles.pulse} aria-hidden="true" />}
+			{stale ? text("delayed") : live ? t("nginxions.analytics.live.window") : text("autoRefresh")}
+			{received > 0 && Number.isFinite(through) && (
+				<time dateTime={new Date(through).toISOString()}>
+					{t("nginxions.dashboard.through", {
+						time: intl.formatTime(through, { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+					})}
+				</time>
+			)}
+		</div>
+	);
+}
 export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, value: string) => void }) {
 	const { tab, period, filters, live, params, set } = useTrafficParams();
 	const navigate = useNavigate();
@@ -77,6 +111,8 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 			queryKey: ["nginxions-traffic", source, period, filters],
 			queryFn: () => getTraffic(source, period, filters),
 			refetchInterval: live ? LIVE_MS : 30000,
+			refetchOnWindowFocus: "always" as const,
+			refetchOnReconnect: "always" as const,
 			retry: 1,
 		})),
 	});
@@ -128,6 +164,12 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 			{req && !req.unsupported && <UnknownHosts data={req} />}
 			<div className={styles.heading}>
 				<h2>{text("summary")}</h2>
+				<Freshness
+					live={live}
+					through={Math.min(...queries.map((q) => Date.parse(q.data?.to ?? "")))}
+					received={Math.min(...queries.map((q) => q.dataUpdatedAt))}
+					failed={queries.some((q) => q.isError || q.isPaused || !!q.data?.unsupported)}
+				/>
 				{queries.some((q) => q.isFetching) && <span className="spinner-border spinner-border-sm" />}
 			</div>
 			<div className={styles.cards}>
