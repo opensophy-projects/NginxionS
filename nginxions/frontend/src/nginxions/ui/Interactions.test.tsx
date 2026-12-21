@@ -231,6 +231,30 @@ it("opens a floating menu on an enabled choice and skips disabled choices with t
 	expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
+it("keeps Edit available on a delayed table scroll but closes when the trigger moves", () => {
+	let top = 120;
+	vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => new DOMRect(100, top, 32, 32));
+	const edit = vi.fn();
+	const { container } = render(
+		<Dropdown
+			floating
+			ariaLabel="Actions"
+			trigger="Open"
+			items={[{ key: "edit", label: "Edit", onSelect: edit }]}
+		/>,
+	);
+	const trigger = screen.getByRole("button", { name: "Actions" });
+	fireEvent.click(trigger);
+	fireEvent.scroll(container);
+	fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+	expect(edit).toHaveBeenCalledOnce();
+	fireEvent.click(trigger);
+	expect(screen.getByRole("menu")).toBeInTheDocument();
+	top -= 40;
+	fireEvent.scroll(container);
+	expect(screen.queryByRole("menu")).toBeNull();
+});
+
 it("closes an open menu on Tab, outside pointer input, resize or page scroll", async () => {
 	render(
 		<Dropdown

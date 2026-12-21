@@ -124,7 +124,8 @@ export function Dropdown({
 				const target = e.target;
 				if (target instanceof Node && (box.current?.contains(target) || menu.current?.contains(target))) return;
 				const doc = document;
-				const page = target === window || target === doc || target === doc.documentElement || target === doc.body;
+				const page =
+					target === window || target === doc || target === doc.documentElement || target === doc.body;
 				if (!page) {
 					// a scroll of an unrelated area does not move the trigger
 					if (!(target instanceof Node && box.current && target.contains(box.current))) return;
