@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 #include <string>
+#include <boost/regex.hpp>
 #include "debug.h"
 #include "reputation_features_events.h"
 #include <boost/algorithm/string.hpp>
@@ -114,6 +115,107 @@ isMethodCallKeyword(const std::string &keyword)
         }
     }
     return true;
+}
+
+// NginxionS: the precise patterns of common classes of attacks in a value (ModelFeatures.h): they are not words
+// of the dictionary of the signatures and the model of a site sees too few examples of their class. The agent
+// adds the word of the pattern (WaapScores.cc weighs it itself, 16): the patterns are narrow (none fires on the
+// legitimate traffic of the training set and on the legitimate requests of GoTestWAF).
+bool
+matchesTemplateExpression(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE(\{\{[^{}]*[*/+\-][^{}]*\}\}|#\{[^{}]*[*/+\-][^{}]*\}|\$\{[^{}]*[*/+\-][^{}]*\}|<%=[^%]*%>|\*\{[^{}]*[*/+\-][^{}]*\}|@\([^)]*\)|\[%[^%]*[*/+\-][^%]*%\])RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+bool
+matchesNosqlExpression(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE(["'\s{,:](?:\$)(?:where|ne|gt|gte|lt|lte|regex|exists|in|nin|or|and|not|expr|function|accumulator|jsonSchema|mod|text)\b)RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+bool
+matchesLdapExpression(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE(\(\s*[&|]\s*\(|\(\s*(?:uid|cn|sn|mail|userpassword|objectclass|member|distinguishedname|givenname|ou|dc)\s*[=~]|\*\s*\)\s*\(|userpassword|objectclass|\)\s*\(\s*[&|!]\s*\()RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+bool
+matchesSmtpInjection(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE((?:\r|\n|%0d|%0a|\\r|\\n)+.{0,20}\b(?:rcpt\s+to|mail\s+from|data\s*:|quit|vrfy|expn|helo|ehlo|auth\s+(?:login|plain|cram))\b)RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+bool
+matchesCrlfInjection(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE((?:\r|\n|%0d|%0a|%250d|%250a)+.{0,30}(?:set-cookie\s*:|location\s*:|content-length\s*:|x-forwarded|http/))RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+bool
+matchesShellCommand(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE((?:[;|`]|\$\(|\$\{ifs\}|\$ifs|\|\s*)\s*(?:/usr/bin/|/bin/)?(?:cat|id|whoami|uname|wget|curl|getent|echo|set\s+/a|ls|pwd|sh|bash|nc|ncat|ping|sleep|python[0-9.]?|perl|php|busybox)(?=[\s;|&()<>'"`/]|$)|\$\{ifs\}|\$ifs\$)RE",
+        boost::regex::icase);
+    if (!boost::regex_search(value, pattern)) {
+        return false;
+    }
+    // the command is a shell injection only in a value with a shell-like context: a space (arguments), a
+    // variable, a backtick or a pipe. A URL query that ends with ";cat" is a tracking parameter, not a command.
+    return value.find_first_of(" \t\r\n$`|") != std::string::npos;
+}
+
+bool
+matchesXssExpression(const std::string &value)
+{
+    static const boost::regex pattern(
+        R"RE(javascript\s*:\s*(?:(?:alert|prompt|confirm|eval|atob|document|window\.[a-z]+|location|fetch|import|xmlhttprequest)\b)|\bdata\s*:\s*text/html|\bon(?:error|load|click|mouseover|wheel|focus|input|submit|change|begin|pointerover|animationstart)\s*=\s*["']?[a-z_$]+\s*\(|document\s*\[\s*["']cookie["']\s*\]|\beval\s*\(\s*atob\s*\(|\batob\s*\(|\(\s*(?:alert|prompt|confirm)\s*\)\s*\(|\)\s*\(\s*(?:alert|prompt|confirm)\s*\))RE",
+        boost::regex::icase);
+    return boost::regex_search(value, pattern);
+}
+
+void
+addPatternFeatures(Waap::Keywords::KeywordsSet &keywordsSet, const std::string &value)
+{
+    if (value.empty()) {
+        return;
+    }
+    if (matchesTemplateExpression(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_TEMPLATE);
+    }
+    if (matchesNosqlExpression(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_NOSQL);
+    }
+    if (matchesLdapExpression(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_LDAP);
+    }
+    if (matchesSmtpInjection(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_SMTP);
+    }
+    if (matchesCrlfInjection(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_CRLF);
+    }
+    if (matchesShellCommand(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_SHELL);
+    }
+    if (matchesXssExpression(value)) {
+        keywordsSet.insert(Waap::ModelFeatures::PATTERN_XSS);
+    }
 }
 
 bool
@@ -313,6 +415,10 @@ double Waap::Scanner::getScoreData(Waf2ScanResult& res, const std::string &poolN
     if (holdsCallOfFunction(keywordsSet, m_transaction->getAssetState()->scoreBuilder, poolName)) {
         keywordsSet.insert(Waap::ModelFeatures::CODE_CALL);
     }
+
+    // NginxionS: the precise patterns of common classes of attacks (template, NoSQL, LDAP, SMTP/CRLF injection,
+    // shell, scripts) are features of the agent (WaapScores.cc weighs them itself).
+    addPatternFeatures(keywordsSet, res.unescaped_line);
 
     if (applyLearning) {
         std::string param_name = IndicatorsFiltersManager::generateKey(res.location, res.param_name, m_transaction);

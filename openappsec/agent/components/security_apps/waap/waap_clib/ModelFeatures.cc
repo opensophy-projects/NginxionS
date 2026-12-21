@@ -43,6 +43,26 @@ const double ONE_ENDPOINT_COEF = 12.6;
 // threshold by itself.
 const double SCANNER_VALUES_COEF = 16.0;
 
+// NginxionS: the precise patterns of common classes of attacks in a value (WaapScanner.cc).
+const char PATTERN_TEMPLATE[] = "pat_template";
+const char PATTERN_NOSQL[] = "pat_nosql";
+const char PATTERN_LDAP[] = "pat_ldap";
+const char PATTERN_SMTP[] = "pat_smtp";
+const char PATTERN_CRLF[] = "pat_crlf";
+const char PATTERN_SHELL[] = "pat_shell";
+const char PATTERN_XSS[] = "pat_xss";
+// the weight of the pattern features: the patterns are narrow (they do not fire on the legitimate traffic of the
+// training set and on the false positives of GoTestWAF); they are decisions of the NGFW, so the agent lifts the
+// value over the threshold itself, whatever the weights of the model and of the numerical features are.
+const double PATTERN_COEF = 16.0;
+
+bool
+isPatternFeature(const std::string &name)
+{
+    return name == PATTERN_TEMPLATE || name == PATTERN_NOSQL || name == PATTERN_LDAP ||
+        name == PATTERN_SMTP || name == PATTERN_CRLF || name == PATTERN_SHELL || name == PATTERN_XSS;
+}
+
 static bool
 startsWith(const std::string &name, const char *prefix)
 {
@@ -67,6 +87,9 @@ isAddedByAgent(const std::string &name)
 
     // the feature of a call of a function (the value holds code, not a word of a dictionary)
     if (name == CODE_CALL) return true;
+
+    // the precise patterns of attacks (WaapScanner.cc)
+    if (isPatternFeature(name)) return true;
 
     // the numerical features of a value: the kind of the feature, the bucket and the separator at the end
     // (len_16_, words_8_, specials_50_, entropy_12_, run_32_, digits_30_)

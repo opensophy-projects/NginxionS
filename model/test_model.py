@@ -65,6 +65,10 @@ class WaapModelTest(unittest.TestCase):
         # the agent weighs a call of a function itself (WaapScores.cc, ModelFeatures.cc)
         self.assertEqual(waapmodel.agent_weight("code_call"), 16.0)
         self.assertEqual(Model({"code_call": kd(1, 0.14)}, {}).coef("code_call", False), 16.0)
+        for feature in waapmodel.PATTERN_FEATURES:
+            self.assertTrue(waapmodel.is_added_by_agent(feature))
+            self.assertEqual(waapmodel.agent_weight(feature), 16.0)
+            self.assertEqual(Model({feature: kd(1, 0.14)}, {}).coef(feature, False), 16.0)
         self.assertFalse(waapmodel.is_added_by_agent("probing"))
         # the bucket is a number and the name ends with the separator
         self.assertFalse(waapmodel.is_added_by_agent("len_"))

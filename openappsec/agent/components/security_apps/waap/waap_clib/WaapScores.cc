@@ -109,6 +109,11 @@ addKeywordScore(
     if (keyword == Waap::ModelFeatures::CODE_CALL) {
         coef = Waap::ModelFeatures::CODE_CALL_COEF;
     }
+    // NginxionS: the precise patterns of the common classes of attacks (WaapScanner.cc) are a decision of the
+    // agent: they lift the value over the threshold by themselves.
+    if (Waap::ModelFeatures::isPatternFeature(keyword)) {
+        coef = Waap::ModelFeatures::PATTERN_COEF;
+    }
     dbgDebug(D_WAAP_SCORE_BUILDER)
         << "Adding score: "
         << score

@@ -39,6 +39,21 @@ extern const double ONE_ENDPOINT_COEF;
 extern const char SCANNER_VALUES[];
 extern const double SCANNER_VALUES_COEF;
 
+// NginxionS: the precise patterns of common classes of attacks in a value (WaapScanner.cc): a template
+// expression, a NoSQL operator, an LDAP filter, an SMTP command after a line break, a header after a line break,
+// a shell command after a separator, a browser script. Their weight is set by the agent (WaapScores.cc): the
+// patterns are decisions of the NGFW, not words the model learns (a model learned on the traffic of a site does
+// not see enough of them).
+bool isPatternFeature(const std::string &name);
+extern const double PATTERN_COEF;
+extern const char PATTERN_TEMPLATE[];
+extern const char PATTERN_NOSQL[];
+extern const char PATTERN_LDAP[];
+extern const char PATTERN_SMTP[];
+extern const char PATTERN_CRLF[];
+extern const char PATTERN_SHELL[];
+extern const char PATTERN_XSS[];
+
 }
 }
 

@@ -39,6 +39,11 @@ SCAN_PATHS_FEATURE = "bhw_scan"
 SCANNER_VALUES_FEATURE = "bhw_scanner_values"
 # the word of the scanner of one endpoint (one path, a new value of it on every request)
 ONE_ENDPOINT_FEATURE = "bhw_one_endpoint"
+# NginxionS: the precise patterns of common classes of attacks in a value (WaapScanner.cc): template expression,
+# NoSQL operator, LDAP filter, SMTP command, CRLF header, shell command, browser script.
+PATTERN_FEATURES = (
+    "pat_template", "pat_nosql", "pat_ldap", "pat_smtp", "pat_crlf", "pat_shell", "pat_xss",
+)
 # The weights the agent sets for these words itself (ModelFeatures.cc of the agent, WaapScores.cc): they are decisions
 # of the agent, not words the model learns. The trainer weighs them the same way, and treats them as fixed offsets
 # instead of fitting their coefficients (a feature the trainer fits and then overwrites distorts the weights of the
@@ -48,6 +53,7 @@ AGENT_WEIGHTS = {
     SCANNER_VALUES_FEATURE: 16.0,
     ONE_ENDPOINT_FEATURE: 12.6,
     CODE_CALL_FEATURE: 16.0,
+    **{feature: 16.0 for feature in PATTERN_FEATURES},
 }
 # the words of the signatures that are a call of a function ("call(", "apply(") or a method of an object
 # (".call"): the name of the function is short and of letters, so the noise of a payload ("[4(", "/z(",
@@ -58,7 +64,7 @@ CALL_KEYWORD = re.compile(r"^([a-z_][a-z0-9_]{0,11}\(|\.[a-z_][a-z0-9_]{0,11})$"
 def is_added_by_agent(feature):
     """a feature the agent adds itself, not a word of the signatures (ModelFeatures.h of the agent)"""
     return bool(NUMERIC_FEATURE.match(feature) or BEHAVIOR_FEATURE.match(feature)
-                or feature == CODE_CALL_FEATURE)
+                or feature == CODE_CALL_FEATURE or feature in PATTERN_FEATURES)
 
 
 def agent_weight(feature):
