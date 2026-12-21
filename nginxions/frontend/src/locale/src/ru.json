@@ -2618,6 +2618,9 @@
 	"nginxions.dashboard.timeline": {
 		"defaultMessage": "Динамика"
 	},
+	"nginxions.dashboard.total": {
+		"defaultMessage": "Всего"
+	},
 	"nginxions.dashboard.unknown": {
 		"defaultMessage": "Неизвестный хост"
 	},
@@ -8337,7 +8340,7 @@
 		"defaultMessage": "Значение"
 	},
 	"nginxions.traffic.geography": {
-		"defaultMessage": "География"
+		"defaultMessage": "По странам"
 	},
 	"nginxions.traffic.geography.info": {
 		"defaultMessage": "Запросы по стране клиента (GeoIP). Клик по стране фильтрует страницу."

@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { getTraffic, type TrafficTab, type TrafficFilters } from "../../api";
 import cn from "classnames";
 import { intl } from "src/locale";
+import { InfoTip } from "../../ui/InfoTip";
 import { dateTime } from "../../ui/time";
 import { TABS, t, useTrafficParams } from "./common";
 import { LIVE_MS } from "./Live";
@@ -25,6 +26,15 @@ export function selectedCards(tab: TrafficTab, ids: string | null) {
 }
 export const panes = blocks.map((block) => ({ block, list: options(block) }));
 export const graphs = panes.flatMap((p) => p.list);
+// Only qualify a metric when another scope uses the same name.
+function scope(item: (typeof cards)[number], list: typeof cards) {
+	if (item.tab === "requests" || !list.some((other) => other.tab !== item.tab && other.key === item.key)) return null;
+	return <small>{label(`tab.${item.tab}`)}</small>;
+}
+function metricHelp(key: string) {
+	const id = `nginxions.traffic.${key}.info`;
+	return intl.messages[id] ? <InfoTip id={id} /> : null;
+}
 export function selectedGraphs(raw: string | null) {
 	const ids = new Set(raw?.split(","));
 	return graphs.filter((g) => raw === "all" || ids.has(g.id));
@@ -175,7 +185,7 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 			<div className={styles.cards}>
 				{summary.map((item) => (
 					<div key={item.id}>
-						{params.has("cards") && <small>{label(`tab.${item.tab}`)}</small>}
+						{scope(item, summary)}
 						{render(item)}
 					</div>
 				))}
@@ -184,11 +194,10 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 				<Comparison.Provider key={item.id} value={block === "timeline" && compare ? id : undefined}>
 					<section className={full === item.id ? styles.expanded : styles.block}>
 						<div className={styles.heading}>
-							<h2>{text(block)}</h2>
-							<small>{label(`tab.${item.tab}`)}</small>
-							{many ? (
-								<strong className="ms-auto">{label(item.key)}</strong>
-							) : (
+							<h2>{many ? label(item.key) : text(block)}</h2>
+							{scope(item, list)}
+							{metricHelp(item.key)}
+							{!many && (
 								<select
 									className="form-select ms-auto"
 									aria-label={text(block)}
@@ -213,7 +222,7 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 							)}
 							<button
 								type="button"
-								className="btn btn-sm"
+								className={cn("btn btn-sm", many && "ms-auto")}
 								aria-label={text(full === item.id ? "collapse" : "expand")}
 								onClick={() => setFull(full === item.id ? "" : item.id)}
 							>
@@ -225,14 +234,17 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 						</ChartId.Provider>
 						{block === "timeline" && compare && (
 							<div key={`compare${compare.id}`}>
-								<select
-									className="form-select mt-3 mb-2"
-									aria-label={text("compare")}
-									value={compare.id}
-									onChange={(e) => set({ compare: e.target.value })}
-								>
-									{choices(list)}
-								</select>
+								<div className={cn(styles.heading, "mt-3 mb-2")}>
+									{metricHelp(compare.key)}
+									<select
+										className="form-select ms-auto"
+										aria-label={text("compare")}
+										value={compare.id}
+										onChange={(e) => set({ compare: e.target.value })}
+									>
+										{choices(list)}
+									</select>
+								</div>
 								<ChartId.Provider value={compare.id}>{render(compare)}</ChartId.Provider>
 							</div>
 						)}

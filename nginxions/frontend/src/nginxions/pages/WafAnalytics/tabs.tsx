@@ -73,7 +73,6 @@ function Geography({
 	unit,
 	filter,
 	color,
-	title,
 	action,
 }: {
 	countries: TopRow[];
@@ -81,7 +80,6 @@ function Geography({
 	unit: string;
 	filter?: (code: string) => void;
 	color?: string;
-	title: React.ReactNode;
 	action?: React.ReactNode;
 }) {
 	const { params, set } = useTrafficParams();
@@ -100,7 +98,7 @@ function Geography({
 	}
 	const sorted = [...values.entries()].sort((a, b) => b[1] - a[1]);
 	return (
-		<Panel title={title} wide>
+		<Panel>
 			<div className={styles.geo}>
 				<WorldMap
 					values={values}
@@ -122,13 +120,7 @@ function Geography({
 				<div className={styles.geoList}>
 					<Rankings
 						dimension={t("nginxions.traffic.filter.country")}
-						unit={
-							layer === "bytes"
-								? t("nginxions.traffic.kpi.bytes")
-								: layer === "passed"
-									? t("nginxions.traffic.series.passed")
-									: unit
-						}
+						unit={metric === "pageviews" ? unit : t("nginxions.dashboard.total")}
 						tools={
 							<>
 								{action}
@@ -282,7 +274,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"requests-over-time": (
-			<Panel title={<T id="nginxions.traffic.requests-over-time" />}>
+			<Panel>
 				{area(
 					passed,
 					period,
@@ -299,7 +291,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"bytes-over-time": (
-			<Panel title={<T id="nginxions.traffic.bytes-over-time" />}>
+			<Panel>
 				{area(
 					tl,
 					period,
@@ -311,13 +303,9 @@ function RequestsTab({ data, period, filter }: TabProps) {
 				)}
 			</Panel>
 		),
-		"by-status": (
-			<Panel title={<T id="nginxions.traffic.by-status" />}>
-				{bars(tl, period, STATUS_SERIES, t("nginxions.traffic.by-status"))}
-			</Panel>
-		),
+		"by-status": <Panel>{bars(tl, period, STATUS_SERIES, t("nginxions.traffic.by-status"))}</Panel>,
 		"by-cache": (
-			<Panel title={<T id="nginxions.traffic.by-cache" />}>
+			<Panel>
 				{hasCache ? (
 					bars(
 						cacheRows,
@@ -345,7 +333,6 @@ function RequestsTab({ data, period, filter }: TabProps) {
 		),
 		geography: (
 			<Geography
-				title={<T id="nginxions.traffic.geography" />}
 				countries={data.countries ?? []}
 				metric="requests"
 				unit={t("nginxions.traffic.series.requests")}
@@ -353,7 +340,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"top.paths": (
-			<Panel title={<T id="nginxions.traffic.top.paths" />}>
+			<Panel>
 				<TopList
 					dimension={t("nginxions.traffic.endpoints.path")}
 					rows={rows(data, "paths")}
@@ -362,7 +349,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.ips": (
-			<Panel title={<T id="nginxions.traffic.top.ips" />}>
+			<Panel>
 				<TopList
 					rows={rows(data, "ips")}
 					filter={(v) => filter("ip", v)}
@@ -371,27 +358,27 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.hosts": (
-			<Panel title={<T id="nginxions.traffic.top.hosts" />}>
+			<Panel>
 				<HostList data={data} filter={filter} />
 			</Panel>
 		),
 		"top.statuses": (
-			<Panel title={<T id="nginxions.traffic.top.statuses" />}>
+			<Panel>
 				<TopList rows={rows(data, "statuses")} filter={(v) => filter("status", v)} />
 			</Panel>
 		),
 		"top.browsers": (
-			<Panel title={<T id="nginxions.traffic.top.browsers" />}>
+			<Panel>
 				<TopList rows={rows(data, "browsers")} filter={(v) => filter("browser", v)} />
 			</Panel>
 		),
 		"top.os": (
-			<Panel title={<T id="nginxions.traffic.top.os" />}>
+			<Panel>
 				<TopList rows={rows(data, "os")} filter={(v) => filter("os", v)} />
 			</Panel>
 		),
 		"top.devices": (
-			<Panel title={<T id="nginxions.traffic.top.devices" />}>
+			<Panel>
 				<TopList
 					rows={rows(data, "devices")}
 					filter={(v) => filter("device", v)}
@@ -400,12 +387,12 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.protocols": (
-			<Panel title={<T id="nginxions.traffic.top.protocols" />}>
+			<Panel>
 				<TopList rows={rows(data, "protocols")} filter={(v) => filter("protocol", v)} />
 			</Panel>
 		),
 		"top.nodes": (
-			<Panel title={<T id="nginxions.traffic.top.nodes" />}>
+			<Panel>
 				<TopList
 					rows={rows(data, "nodes")}
 					filter={(v) => filter("node", v)}
@@ -414,7 +401,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.agents": (
-			<Panel title={<T id="nginxions.traffic.top.agents" />} wide>
+			<Panel>
 				<TopList rows={rows(data, "agents")} />
 			</Panel>
 		),
@@ -453,7 +440,7 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"pageviews-over-time": (
-			<Panel title={<T id="nginxions.traffic.pageviews-over-time" />}>
+			<Panel>
 				{area(tl, period, byClient("pv"), {
 					stacked: true,
 					aria: t("nginxions.traffic.pageviews-over-time"),
@@ -461,7 +448,7 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"visits-over-time": (
-			<Panel title={<T id="nginxions.traffic.visits-over-time" />}>
+			<Panel>
 				{area(tl, period, byClient("visit"), {
 					stacked: true,
 					aria: t("nginxions.traffic.visits-over-time"),
@@ -470,7 +457,6 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 		),
 		"pageviews-by-country": (
 			<Geography
-				title={<T id="nginxions.traffic.pageviews-by-country" />}
 				countries={data.countries ?? []}
 				metric="pageviews"
 				unit={t("nginxions.traffic.kpi.pageviews")}
@@ -478,7 +464,7 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"top.paths": (
-			<Panel title={<T id="nginxions.traffic.top.paths" />}>
+			<Panel>
 				<TopList
 					dimension={t("nginxions.traffic.endpoints.path")}
 					rows={rows(data, "paths")}
@@ -487,17 +473,17 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.hosts": (
-			<Panel title={<T id="nginxions.traffic.top.hosts" />}>
+			<Panel>
 				<HostList data={data} filter={filter} />
 			</Panel>
 		),
 		"top.referers": (
-			<Panel title={<T id="nginxions.traffic.top.referers" />}>
+			<Panel>
 				<TopList rows={rows(data, "referers")} />
 			</Panel>
 		),
 		"devices-over-time": (
-			<Panel title={<T id="nginxions.traffic.devices-over-time" />} wide>
+			<Panel>
 				{area(
 					tl,
 					period,
@@ -511,17 +497,17 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.os": (
-			<Panel title={<T id="nginxions.traffic.top.os" />}>
+			<Panel>
 				<TopList rows={rows(data, "os")} filter={(v) => filter("os", v)} />
 			</Panel>
 		),
 		"top.browsers": (
-			<Panel title={<T id="nginxions.traffic.top.browsers" />}>
+			<Panel>
 				<TopList rows={rows(data, "browsers")} filter={(v) => filter("browser", v)} />
 			</Panel>
 		),
 		"top.agents": (
-			<Panel title={<T id="nginxions.traffic.top.agents" />} wide>
+			<Panel>
 				<TopList rows={rows(data, "agents")} />
 			</Panel>
 		),
@@ -565,7 +551,7 @@ function PerformanceTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"origin-percentiles": (
-			<Panel title={<T id="nginxions.traffic.origin-percentiles" />}>
+			<Panel>
 				{area(
 					data.timeline,
 					period,
@@ -579,7 +565,7 @@ function PerformanceTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"by-protocol": (
-			<Panel title={<T id="nginxions.traffic.by-protocol" />}>
+			<Panel>
 				{bars(
 					data.protocolTimeline ?? [],
 					period,
@@ -594,12 +580,12 @@ function PerformanceTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.tls": (
-			<Panel title={<T id="nginxions.traffic.top.tls" />}>
+			<Panel>
 				<TopList rows={rows(data, "tls")} filter={(v) => filter("tls", v)} />
 			</Panel>
 		),
 		"top.paths-bytes": (
-			<Panel title={<T id="nginxions.traffic.top.paths-bytes" />}>
+			<Panel>
 				<TopList
 					rows={rows(data, "pathsByBytes")}
 					metric="bytes"
@@ -609,7 +595,7 @@ function PerformanceTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.slow-paths": (
-			<Panel title={<T id="nginxions.traffic.top.slow-paths" />} wide>
+			<Panel>
 				<TopList
 					rows={rows(data, "slowPaths")}
 					metric="p95"
@@ -707,7 +693,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			/>
 		),
 		"outcomes-over-time": (
-			<Panel title={<T id="nginxions.traffic.outcomes-over-time" />}>
+			<Panel>
 				{area(
 					tl,
 					period,
@@ -724,7 +710,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"attacks-over-time": (
-			<Panel title={<T id="nginxions.traffic.attacks-over-time" />}>
+			<Panel>
 				{area(
 					data.productTimeline ?? [],
 					period,
@@ -756,7 +742,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"mitigations-by-answer": (
-			<Panel title={<T id="nginxions.traffic.mitigations-by-answer" />}>
+			<Panel>
 				{bars(
 					tl,
 					period,
@@ -775,7 +761,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"security-actions": (
-			<Panel title={<T id="nginxions.traffic.security-actions" />}>
+			<Panel>
 				<div className={actions.length ? styles.split : undefined}>
 					{!!actions.length && <EvilActions actions={actions} />}
 					<div>
@@ -800,7 +786,6 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		),
 		"attack-map": (
 			<Geography
-				title={<T id="nginxions.traffic.attack-map" />}
 				countries={mapOf === "attacks" ? attackCountries : (data.countries ?? [])}
 				metric="mitigated"
 				unit={
@@ -827,7 +812,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			/>
 		),
 		"top.attack-types": (
-			<Panel title={<T id="nginxions.traffic.top.attack-types" />}>
+			<Panel>
 				<Rankings
 					emptyText={t("nginxions.traffic.no-attacks")}
 					items={eventRows(data, "attackTypes").map((r) => ({
@@ -839,7 +824,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"top.attack-sources": (
-			<Panel title={<T id="nginxions.traffic.top.attack-sources" />}>
+			<Panel>
 				<Rankings
 					emptyText={t("nginxions.traffic.no-attacks")}
 					items={eventRows(data, "attackSources").map((r) => ({
@@ -853,7 +838,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"top.attack-paths": (
-			<Panel title={<T id="nginxions.traffic.top.attack-paths" />}>
+			<Panel>
 				<Rankings
 					emptyText={t("nginxions.traffic.no-attacks")}
 					items={eventRows(data, "attackPaths").map((r) => ({
@@ -866,7 +851,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"top.mitigated-paths": (
-			<Panel title={<T id="nginxions.traffic.top.mitigated-paths" />}>
+			<Panel>
 				<TopList
 					dimension={t("nginxions.traffic.endpoints.path")}
 					rows={rows(data, "paths")}
@@ -875,7 +860,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 			</Panel>
 		),
 		"top.mitigated-ips": (
-			<Panel title={<T id="nginxions.traffic.top.mitigated-ips" />} wide>
+			<Panel>
 				<TopList
 					rows={rows(data, "ips")}
 					filter={(v) => filter("ip", v)}
@@ -939,7 +924,7 @@ function CacheTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"by-cache": (
-			<Panel title={<T id="nginxions.traffic.by-cache" />} wide>
+			<Panel>
 				{bars(
 					tl,
 					period,
@@ -960,7 +945,7 @@ function CacheTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"cached-vs-uncached": (
-			<Panel title={<T id="nginxions.traffic.cached-vs-uncached" />}>
+			<Panel>
 				{area(
 					tl,
 					period,
@@ -977,7 +962,7 @@ function CacheTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"bytes-cached-vs-uncached": (
-			<Panel title={<T id="nginxions.traffic.bytes-cached-vs-uncached" />}>
+			<Panel>
 				{area(
 					tl,
 					period,
@@ -998,27 +983,27 @@ function CacheTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.cached-paths": (
-			<Panel title={<T id="nginxions.traffic.top.cached-paths" />}>
+			<Panel>
 				<TopList rows={rows(data, "cachedPaths")} filter={(v) => filter("path", v)} />
 			</Panel>
 		),
 		"top.uncached-paths": (
-			<Panel title={<T id="nginxions.traffic.top.uncached-paths" />}>
+			<Panel>
 				<TopList rows={rows(data, "uncachedPaths")} filter={(v) => filter("path", v)} />
 			</Panel>
 		),
 		"top.cached-types": (
-			<Panel title={<T id="nginxions.traffic.top.cached-types" />}>
+			<Panel>
 				<TopList rows={rows(data, "cachedTypes")} filter={(v) => filter("contentType", v)} />
 			</Panel>
 		),
 		"top.uncached-types": (
-			<Panel title={<T id="nginxions.traffic.top.uncached-types" />}>
+			<Panel>
 				<TopList rows={rows(data, "uncachedTypes")} filter={(v) => filter("contentType", v)} />
 			</Panel>
 		),
 		"top.cache-statuses": (
-			<Panel title={<T id="nginxions.traffic.top.cache-statuses" />} wide>
+			<Panel>
 				<TopList rows={rows(data, "statuses")} filter={(v) => filter("cache", v)} />
 			</Panel>
 		),
@@ -1110,7 +1095,7 @@ function OriginTab({ data, period, filter }: TabProps) {
 			/>
 		),
 		"origin-outcomes": (
-			<Panel title={<T id="nginxions.traffic.origin-outcomes" />}>
+			<Panel>
 				{area(
 					data.timeline,
 					period,
@@ -1123,7 +1108,7 @@ function OriginTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"origin-breakdown": (
-			<Panel title={<T id="nginxions.traffic.origin-breakdown" />}>
+			<Panel>
 				{area(
 					data.timeline,
 					period,
@@ -1140,7 +1125,7 @@ function OriginTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"origin-percentiles": (
-			<Panel title={<T id="nginxions.traffic.origin-percentiles" />}>
+			<Panel>
 				{area(
 					data.percentiles ?? [],
 					period,
@@ -1154,7 +1139,7 @@ function OriginTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"origin-requests": (
-			<Panel title={<T id="nginxions.traffic.origin-requests" />}>
+			<Panel>
 				{area(
 					data.timeline,
 					period,
@@ -1166,7 +1151,7 @@ function OriginTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"origin-statuses": (
-			<Panel title={<T id="nginxions.traffic.origin-statuses" />}>
+			<Panel>
 				{bars(
 					data.timeline,
 					period,
@@ -1182,7 +1167,7 @@ function OriginTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.origin-paths": (
-			<Panel title={<T id="nginxions.traffic.top.origin-paths" />}>
+			<Panel>
 				<TopList
 					dimension={t("nginxions.traffic.endpoints.path")}
 					rows={rows(data, "paths")}
@@ -1191,17 +1176,17 @@ function OriginTab({ data, period, filter }: TabProps) {
 			</Panel>
 		),
 		"top.origin-statuses": (
-			<Panel title={<T id="nginxions.traffic.top.origin-statuses" />}>
+			<Panel>
 				<TopList rows={rows(data, "statuses")} />
 			</Panel>
 		),
 		"top.origins": (
-			<Panel title={<T id="nginxions.traffic.top.origins" />}>
+			<Panel>
 				<TopList rows={rows(data, "origins")} filter={(v) => filter("origin", v)} />
 			</Panel>
 		),
 		endpoints: (
-			<Panel title={<T id="nginxions.traffic.endpoints" />} wide>
+			<Panel>
 				<Endpoints rows={(data.top?.endpoints ?? []) as OriginEndpoint[]} filter={filter} />
 			</Panel>
 		),

@@ -2618,6 +2618,9 @@
 	"nginxions.dashboard.timeline": {
 		"defaultMessage": "Timeline"
 	},
+	"nginxions.dashboard.total": {
+		"defaultMessage": "Total"
+	},
 	"nginxions.dashboard.unknown": {
 		"defaultMessage": "Unknown host"
 	},
@@ -8337,7 +8340,7 @@
 		"defaultMessage": "Value"
 	},
 	"nginxions.traffic.geography": {
-		"defaultMessage": "Geography"
+		"defaultMessage": "By country"
 	},
 	"nginxions.traffic.geography.info": {
 		"defaultMessage": "Requests by the country of the client (GeoIP). A click on a country filters the page by it."

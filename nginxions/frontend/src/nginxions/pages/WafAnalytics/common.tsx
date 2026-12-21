@@ -8,7 +8,7 @@ import { useState, useRef } from "react";
 import { IconChevronLeft, IconChevronRight, IconCopy, IconCheck } from "@tabler/icons-react";
 import { CountryFlag } from "../../ui/charts/CountryFlag";
 import { countryName, formatCount } from "../../ui/charts/format";
-import { InfoTip, infoOfNode } from "../../ui/InfoTip";
+
 import { SearchField } from "../../ui/SearchField";
 import hosts from "../Hosts/Hosts.module.css";
 import styles from "./Analytics.module.css";
@@ -81,30 +81,8 @@ export const bucketLabel = (iso: string, period: TrafficPeriod) =>
 export const bucketTitle = (iso: string, period: TrafficPeriod) =>
 	intl.formatDate(iso, { dateStyle: "medium", timeStyle: period === "live" ? "medium" : "short" });
 
-export function Panel({
-	title,
-	children,
-	wide,
-	action,
-}: {
-	title: React.ReactNode;
-	children: React.ReactNode;
-	wide?: boolean;
-	action?: React.ReactNode;
-}) {
-	const info = infoOfNode(title);
-	return (
-		<section className={cn(styles.panel, wide && styles.wide)}>
-			<div className={styles.panelHead}>
-				<h3 className={styles.panelTitle}>
-					{title}
-					{info && <InfoTip id={info} />}
-				</h3>
-				{action}
-			</div>
-			{children}
-		</section>
-	);
+export function Panel({ children }: { children: React.ReactNode }) {
+	return <div className={styles.panel}>{children}</div>;
 }
 
 export function Country({ code }: { code: string }) {

@@ -79,6 +79,7 @@ describe("traffic dashboard", () => {
 			expect(Array.from(selector.options, (option) => option.value)).toEqual(list.map(({ id }) => id));
 		}
 		expect(profile("requests", new URLSearchParams()).flatMap(({ list }) => list)).toHaveLength(57);
+		expect(screen.getAllByText(t("nginxions.traffic.requests-over-time"))).toHaveLength(1);
 		fireEvent.click(await screen.findByText("/login"));
 		expect(filter).toHaveBeenCalledWith("path", "/login");
 		fireEvent.click(screen.getByText(t("nginxions.dashboard.compare")));

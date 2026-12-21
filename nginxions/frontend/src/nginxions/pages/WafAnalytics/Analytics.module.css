@@ -11,13 +11,6 @@
 .wide {
 	grid-column: 1 / -1;
 }
-.panelHead {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.75rem;
-	margin-bottom: 0.75rem;
-}
 .panelTitle {
 	display: inline-flex;
 	align-items: center;
@@ -260,12 +253,17 @@
 }
 .cards>div {
 	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: .35rem;
+	display: grid;
+	grid-row: span 2;
+	grid-template-rows: subgrid;
+	grid-template-columns: minmax(0,1fr);
+	row-gap: 0;
+}
+.cards small {
+	margin-bottom: .35rem;
 }
 .cards>div>div {
-	flex: 1;
+	grid-row: 2;
 }
 .picker {
 	grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
@@ -322,9 +320,6 @@
 	.plot {margin-inline:-.65rem;}
  .panel {
 		padding: .75rem;
-	}
-	.panelHead {
-		flex-wrap: wrap;
 	}
 }
 .dialog {
