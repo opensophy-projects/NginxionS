@@ -86,6 +86,56 @@ export function useComparison(group: string | undefined) {
 		};
 	}, [group]);
 }
+// The brush always shows the full range, using the same series geometry as the main grid.
+export function plotSeries(
+	data: Bucket[],
+	series: { key: string; label: string }[],
+	columns: boolean,
+	stack: boolean,
+	background: string,
+) {
+	const main = series.map(({ key, label }, i) => {
+		const color = palette[i % palette.length];
+		const base = { name: label, data: data.map((b) => b[key] ?? null), color, stack: stack ? "total" : undefined };
+		if (columns)
+			return {
+				...base,
+				type: "bar",
+				barGap: "8%",
+				barCategoryGap: "20%",
+				itemStyle: { color, borderRadius: 3 },
+				emphasis: { focus: "series" },
+			};
+		const dot = dotStyle("border", color, background);
+		return {
+			...base,
+			type: "line",
+			smooth: false,
+			connectNulls: false,
+			showSymbol: true,
+			showAllSymbol: true,
+			symbol: "circle",
+			symbolSize: data.length > 80 ? 5 : dot.size,
+			lineStyle: { color, width: 1.2, type: [3, 3] },
+			itemStyle: dot.itemStyle,
+			areaStyle: { color: fill(color) },
+			emphasis: { focus: "series", itemStyle: dotStyle("colored-border", color, background).itemStyle },
+		};
+	});
+	const overview = main.map((s) => ({
+		...s,
+		xAxisIndex: 1,
+		yAxisIndex: 1,
+		stack: s.stack ? "mini-total" : undefined,
+		silent: true,
+		tooltip: { show: false },
+		emphasis: { disabled: true },
+		...(columns
+			? { itemStyle: { color: s.color, opacity: 0.5, borderRadius: 1 } }
+			: { showSymbol: false, lineStyle: { width: 1, color: s.color } }),
+	}));
+	return { main, overview };
+}
 export function EvilArea({
 	data,
 	period,
@@ -145,30 +195,7 @@ export function EvilArea({
 			});
 		chart.off("datazoom");
 		const xs = data.map((b) => b.t);
-		const lines = series.map(({ key, label }, i) => {
-			const color = palette[i % palette.length];
-			const dot = dotStyle("border", color, tokens.background);
-			return {
-				name: label,
-				data: data.map((b) => b[key] ?? null),
-				color,
-				type: columns ? "bar" : "line",
-				stack: stack || columns ? "total" : undefined,
-				smooth: false,
-				connectNulls: false,
-				showSymbol: true,
-				showAllSymbol: true,
-				symbol: "circle",
-				symbolSize: data.length > 80 ? 5 : dot.size,
-				lineStyle: { color, width: 1.2, type: [3, 3] },
-				itemStyle: columns ? { color, borderRadius: 2 } : dot.itemStyle,
-				areaStyle: columns ? undefined : { color: fill(color) },
-				emphasis: {
-					focus: "series",
-					itemStyle: dotStyle("colored-border", color, tokens.background).itemStyle,
-				},
-			};
-		});
+		const { main, overview } = plotSeries(data, series, columns, stack && (stacked || columns), tokens.background);
 		chart.setOption(
 			{
 				animation: false,
@@ -183,7 +210,7 @@ export function EvilArea({
 					itemGap: 18,
 					selected: raw?.legend?.[0].selected,
 					formatter: (name: string) => {
-						const line = lines.find((l) => l.name === name);
+						const line = main.find((l) => l.name === name);
 						if (!line || legendTotal === "none" || !line.data.some((v) => v !== null)) return name;
 						const total = line.data.reduce<number>((sum, v) => sum + Number(v ?? 0), 0);
 						return `${name}  ${format(total)}`;
@@ -211,7 +238,14 @@ export function EvilArea({
 						axisLine: { show: false },
 						axisTick: { show: false },
 					},
-					{ type: "category", data: xs, gridIndex: 1, show: false, boundaryGap: false },
+					{
+						type: "category",
+						data: xs,
+						gridIndex: 1,
+						show: false,
+						boundaryGap: columns,
+						axisPointer: { show: false },
+					},
 				],
 				yAxis: [
 					{
@@ -230,7 +264,7 @@ export function EvilArea({
 					borderColor: tokens.border,
 					textStyle: { color: tokens.foreground },
 					axisPointer: {
-						type: "line",
+						type: columns ? "shadow" : "line",
 						label: { formatter: ({ value }: { value: string }) => bucketTitle(value) },
 					},
 					valueFormatter: (v: number) => (v == null ? "—" : format(v)),
@@ -241,20 +275,7 @@ export function EvilArea({
 					brushRange: range(),
 					fillerColor: "transparent",
 				}).slice(0, 1),
-				series: [
-					...lines,
-					...lines.map((l) => ({
-						...l,
-						type: "line",
-						xAxisIndex: 1,
-						yAxisIndex: 1,
-						silent: true,
-						showSymbol: false,
-						tooltip: { show: false },
-						lineStyle: { width: 1, color: l.color },
-						areaStyle: { color: fill(l.color) },
-					})),
-				],
+				series: [...main, ...overview],
 			},
 			true,
 		);
@@ -276,7 +297,7 @@ export function EvilArea({
 						{t("nginxions.dashboard.lines")}
 					</button>
 				)}
-				{stacked && !columns && (
+				{(stacked || columns) && (
 					<button
 						type="button"
 						className="btn btn-sm"

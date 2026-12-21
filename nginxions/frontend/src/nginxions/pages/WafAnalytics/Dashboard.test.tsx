@@ -1,3 +1,4 @@
+import { plotSeries } from "./EvilCharts";
 import { AnalyticsPage } from "./index";
 import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
@@ -10,6 +11,35 @@ import { Dashboard, profile } from "./Dashboard";
 beforeAll(mockApi);
 afterEach(cleanup);
 describe("traffic dashboard", () => {
+	it.each([true, false])("keeps the overview in sync with the main plot (bars: %s)", (columns) => {
+		const data = [
+			{ t: "a", x: 2, y: 4 },
+			{ t: "b", x: null, y: 8 },
+		];
+		const series = [
+			{ key: "x", label: "X" },
+			{ key: "y", label: "Y" },
+		];
+		for (const stacked of [false, true]) {
+			const { main, overview } = plotSeries(data, series, columns, stacked, "#fff");
+			expect(overview).toHaveLength(2);
+			for (const [i, s] of main.entries()) {
+				expect(s.type).toBe(columns ? "bar" : "line");
+				expect(overview[i]).toMatchObject({
+					type: s.type,
+					data: s.data,
+					color: s.color,
+					name: s.name,
+					xAxisIndex: 1,
+					yAxisIndex: 1,
+					silent: true,
+				});
+				expect(Boolean(s.stack)).toBe(stacked);
+				expect(Boolean(overview[i].stack)).toBe(stacked);
+				if (stacked) expect(overview[i].stack).not.toBe(s.stack);
+			}
+		}
+	});
 	it("exposes all 86 original views including repeated metrics in distinct scopes", () => {
 		const counts = [20, 12, 9, 16, 14, 15];
 		for (const [index, tab] of TABS.entries()) {
