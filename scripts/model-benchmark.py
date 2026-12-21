@@ -447,7 +447,7 @@ def write_report(out, data):
     g3 = data.get("gate_gen3")
     g2 = data.get("gate_gen2")
     lines = [
-        "# Бенчмарк поколений модели WAF: gen-2 vs gen-3",
+        "# Бенчмарк модели WAF: базовая модель образа, gen-2 и gen-3",
         "",
         f"Сформировано: {data['generated_at']} · ветка `{data['ref']}` · коммит `{data['commit']}`",
         "",
@@ -455,6 +455,14 @@ def write_report(out, data):
     p2 = data.get("prod_gen2") or {}
     p3 = data.get("prod_gen3") or {}
     lines += ["## Производственный GoTestWAF: старый релиз (gen-2) vs новый релиз (gen-3)", ""]
+    lines += [
+        "**Актуальные поколения (21 декабря):** текущая модель — **gen-3** (`4409e749…`, в образе NginxionS "
+        "по умолчанию), предыдущая выпущенная — **gen-2** (`1ada4cf9…`). Все модели 17 декабря и промежуточные "
+        "выпуски — тестовые; их старые рабочие ярлыки «gen-3»/«gen-4» в исторических карточках к текущей "
+        "нумерации поколений отношения не имеют. Старый релиз в таблице ниже — это состояние до текущей gen-3 "
+        "(модель gen-2 и агент без `pat_*`/`code_call` фикса), новый — текущая gen-3 с актуальным стеком.",
+        "",
+    ]
     if p2.get("ok") and p3.get("ok"):
         def prod_row(label, getter):
             a, b = getter(p2), getter(p3)
@@ -513,7 +521,7 @@ def write_report(out, data):
     base = data.get("base_model") or {}
     hist = data.get("history") or {}
     hist_gate = hist.get("gate") or {}
-    lines += ["## Базовая модель образа open-appsec и историческая лестница поколений", ""]
+    lines += ["## Базовая модель образа open-appsec и исторические тестовые модели 17 декабря", ""]
     if base and "sha256" in base:
         lines += [
             f"Базовая модель образа (`{base.get('folder')}`, коммит `{data.get('base_ref')}`): "
@@ -538,37 +546,58 @@ def write_report(out, data):
     else:
         lines += [f"Базовую модель образа не удалось загрузить: {base.get('error', 'нет данных')}", ""]
 
+    gate3_card = m3["card"].get("gate") or {}
+    model3 = gate3_card.get("model") or {}
+    if model3:
+        lines += [
+            "**Итог «было → стало»:** базовая модель образа на отложенной выборке 17 декабря — TPR **48.06%**, "
+            "TNR **98.05%**, сбалансированная точность **73.05%**, ложных блокировок **867**; текущая gen-3 на "
+            "отложенной выборке 21 декабря — TPR **" + pct(model3.get("tpr")) + "**, TNR **"
+            + pct(model3.get("tnr")) + "**, сбалансированная точность **"
+            + pct(model3.get("balanced_accuracy")) + "**, ложных блокировок **"
+            + str(m3["card"].get("gate", {}).get("requests", {}).get("legitimate", 0)
+                  * gate3_card.get("false_block_rate", 0)) + "** "
+            "(выборки 17 и 21 декабря различаются размером: 81 634/44 364 и 80 290/44 603 запроса; "
+            "на одной выборке 17 декабря базовая модель сравнивалась с тестовой моделью: 48.06% → 95.28%).",
+            "",
+        ]
+
     cards = hist.get("cards") or {}
     if cards:
+        labels = {
+            "gen-2": "базовая модель образа open-appsec (не поколение NginxionS)",
+            "gen-3": "тестовая модель 17 дек. (старый ярлык gen-3, eca3aa9c…)",
+            "gen-4": "тестовая модель 17 дек. (старый ярлык gen-4, a7d1a3e4…)",
+        }
         rows = []
         for name, card in cards.items():
             gate = card.get("gate") or {}
             model_gate = gate.get("model") or {}
             stock = gate.get("stock") or {}
             rows.append([
-                name, card.get("source"), pct(stock.get("tpr")), pct(model_gate.get("tpr")),
+                labels.get(name, name), card.get("source"), pct(stock.get("tpr")), pct(model_gate.get("tpr")),
                 pct(stock.get("tnr")), pct(model_gate.get("tnr")),
                 pct(model_gate.get("balanced_accuracy")), sh(gate.get("false_block_rate"), 4),
             ])
         lines += [
-            "**Исторические поколения из коммитов 17 декабря (`4bd09d4e`):**",
+            "**Тестовые модели 17 декабря (коммит `4bd09d4e`) — старые ярлыки, не поколения:**",
             "",
-            table(["Поколение", "Источник", "TPR stock", "TPR модели", "TNR stock", "TNR модели",
+            table(["Что это", "Источник", "TPR stock", "TPR модели", "TNR stock", "TNR модели",
                    "Balanced", "False block rate"], rows),
             "",
-            "Примечание: gen-2 в этом коммите — исходная модель образа open-appsec (`efea58…`), "
-            "gen-3 (`eca3aa9c…`) и gen-4 (`a7d1a3e4…`) — обученные 17 декабря; в текущей нумерации "
-            "им соответствуют базовая модель и промежуточные поколения (сейчас в репозитории gen-2 и gen-3).",
+            "На 21 декабря выпущены только gen-2 (`1ada4cf9…`) и gen-3 (`4409e749…`); тестовая модель 17 декабря "
+            "со старым ярлыком gen-4 (`a7d1a3e4…`) — не текущая gen-3 и не выпускалась как поколение.",
             "",
         ]
     if hist_gate.get("ok", hist_gate) and hist_gate.get("stock") and hist_gate.get("candidate"):
         hs, hc = hist_gate["stock"], hist_gate["candidate"]
         lines += [
             f"**Прямое сравнение 17 декабря (Training-прогон `{hist.get('run_id')}`):** "
-            f"stock — базовая модель образа open-appsec, candidate — тогдашняя новая gen-4 "
-            f"(`a7d1a3e4…`, ровно цифры со скриншота). Прогон: {hist_gate.get('url', '')}",
+            f"stock — базовая модель образа open-appsec, candidate — тогдашняя тестовая модель "
+            f"(`a7d1a3e4…`, в старой карточке названа gen-4; ровно цифры со скриншота). "
+            f"Прогон: {hist_gate.get('url', '')}",
             "",
-            table(["Метрика", "модель образа (базовая)", "новая gen-4 (17 дек.)", "Разница"],
+            table(["Метрика", "модель образа (базовая)", "тестовая модель 17 дек.", "Разница"],
                   metrics_table(hs, hc)),
             "",
         ]
@@ -873,7 +902,7 @@ def main(argv=None):
     ap.add_argument("--run-gen2", help="Training run id of gen-2 (default: from its model card)")
     ap.add_argument("--run-gen3", help="Training run id of gen-3 (default: from its model card)")
     ap.add_argument("--run-history", default="50049615802",
-                    help="Training run id of 17 Dec (base image model vs then-new gen-4)")
+                    help="Training run id of 17 Dec (base image model vs test model of 17 Dec)")
     ap.add_argument("--prod-gen2-run", default="50586447855",
                     help="CI run id of the old release production waf-score (gen-2, old agent)")
     ap.add_argument("--prod-gen3-run", default="50720879937",
@@ -949,7 +978,7 @@ def main(argv=None):
     (out / "report.md").write_text(report, encoding="utf-8")
 
     summary = [
-        "## Бенчмарк поколений WAF: базовая модель образа · gen-2 · gen-3",
+        "## Бенчмарк модели WAF: базовая модель образа · gen-2 · gen-3 (текущая)",
         f"- gen-2: sha256 `{models['gen-2']['sha256'][:16]}…`, признаков {models['gen-2']['features']}, "
         f"intercept {sh(models['gen-2']['intercept'], 4)}, log_nnz {sh(models['gen-2']['log_nnz'], 4)}",
         f"- gen-3: sha256 `{models['gen-3']['sha256'][:16]}…`, признаков {models['gen-3']['features']}, "
@@ -968,7 +997,7 @@ def main(argv=None):
     if hist_gate and hist_gate.get("stock") and hist_gate.get("candidate"):
         hs, hc = hist_gate["stock"], hist_gate["candidate"]
         summary.append(
-            f"- История 17 декабря (базовая модель образа vs тогдашняя новая): TPR {pct(hs['tpr'])} → "
+            f"- История 17 декабря (базовая модель образа vs тестовая модель): TPR {pct(hs['tpr'])} → "
             f"{pct(hc['tpr'])} ({pp(hc['tpr'] - hs['tpr'])}), TNR {pct(hs['tnr'])} → {pct(hc['tnr'])} "
             f"({pp(hc['tnr'] - hs['tnr'])}), FP {hs['fp']} → {hc['fp']}, balanced "
             f"{pct(hs['balanced_accuracy'])} → {pct(hc['balanced_accuracy'])}"
