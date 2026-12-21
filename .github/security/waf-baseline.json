@@ -1,6 +1,6 @@
 {
-  "score": 77.1,
+  "score": 96.3,
   "tolerance": 3,
-  "set": "2026-11-14",
-  "why": "the first score of GoTestWAF 0.5.8 against the recommended practice in prevent-learn (attacks blocked 72.7 %, legitimate requests passed 92.9 %); scripts/test-waf-score.sh fails under score - tolerance"
+  "set": "2026-12-21",
+  "why": "GoTestWAF 0.5.8 with the current model (gen-5) and the precise pattern features of the agent: 96.30% (API 14/14, application attacks 581/661, false positives 4/141); scripts/test-waf-score.sh fails under score - tolerance"
 }
