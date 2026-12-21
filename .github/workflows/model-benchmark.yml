@@ -1,0 +1,41 @@
+# NginxionS: benchmark of the two generations of the WAF model (gen-2 vs gen-3).
+#
+# Runs on a push to a branch benchmark/** or by hand ("Run workflow"): compares the model files, all parameters
+# and fixed agent weights, the held-out gate reports of their Training runs (the stock model of the gen-3 run is
+# gen-2, so the run gives a direct head-to-head comparison on the same requests) and the training data sources
+# and payload classes. Writes the report into the job Summary and the artifact "model-benchmark".
+name: Model benchmark
+
+on:
+  push:
+    branches: ["benchmark/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: model-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    name: Compare gen-2 and gen-3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the benchmark report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/model-benchmark.py --out reports/model-benchmark
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: model-benchmark
+          path: reports/model-benchmark
+          if-no-files-found: warn
