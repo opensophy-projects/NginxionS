@@ -239,6 +239,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 	return {
 		"kpi.requests": (
 			<Kpi
+				color="blue"
 				label={<T id="nginxions.traffic.kpi.requests" />}
 				value={formatCount(kpi(data, "requests")?.value)}
 				change={kpi(data, "requests")?.change}
@@ -247,24 +248,25 @@ function RequestsTab({ data, period, filter }: TabProps) {
 		),
 		"kpi.bytes": (
 			<Kpi
+				color="cyan"
 				label={<T id="nginxions.traffic.kpi.bytes" />}
 				value={formatBytes(kpi(data, "bytes")?.value)}
 				change={kpi(data, "bytes")?.change}
 				series={kpi(data, "bytes")?.series}
-				color="var(--series-4)"
 			/>
 		),
 		"kpi.visits": (
 			<Kpi
+				color="violet"
 				label={<T id="nginxions.traffic.kpi.visits" />}
 				value={formatCount(kpi(data, "visits")?.value)}
 				change={kpi(data, "visits")?.change}
 				series={kpi(data, "visits")?.series}
-				color="var(--series-3)"
 			/>
 		),
 		"kpi.cache-hit": (
 			<Kpi
+				color="amber"
 				label={<T id="nginxions.traffic.kpi.cache-hit" />}
 				value={formatPercent(kpi(data, "cacheHitRate")?.value)}
 				hint={kpi(data, "cacheHitRate")?.value === null ? t("nginxions.traffic.kpi.cache-off") : undefined}
@@ -272,6 +274,7 @@ function RequestsTab({ data, period, filter }: TabProps) {
 		),
 		"kpi.5xx-rate": (
 			<Kpi
+				color="rose"
 				label={<T id="nginxions.traffic.kpi.5xx-rate" />}
 				value={formatPercent(kpi(data, "errorRate5xx")?.value)}
 				change={kpi(data, "errorRate5xx")?.change}
@@ -433,6 +436,7 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 	return {
 		"kpi.pageviews": (
 			<Kpi
+				color="teal"
 				label={<T id="nginxions.traffic.kpi.pageviews" />}
 				value={formatCount(kpi(data, "pageviews")?.value)}
 				change={kpi(data, "pageviews")?.change}
@@ -441,11 +445,11 @@ function VisitorsTab({ data, period, filter }: TabProps) {
 		),
 		"kpi.visits": (
 			<Kpi
+				color="violet"
 				label={<T id="nginxions.traffic.kpi.visits" />}
 				value={formatCount(kpi(data, "visits")?.value)}
 				change={kpi(data, "visits")?.change}
 				series={kpi(data, "visits")?.series}
-				color="var(--series-3)"
 			/>
 		),
 		"pageviews-over-time": (
@@ -528,6 +532,7 @@ function PerformanceTab({ data, period, filter }: TabProps) {
 	return {
 		"kpi.origin-p50": (
 			<Kpi
+				color="cyan"
 				label={<T id="nginxions.traffic.kpi.origin-p50" />}
 				value={formatMs(kpi(data, "originP50")?.value)}
 				change={kpi(data, "originP50")?.change}
@@ -537,19 +542,27 @@ function PerformanceTab({ data, period, filter }: TabProps) {
 		),
 		"kpi.origin-p95": (
 			<Kpi
+				color="amber"
 				label={<T id="nginxions.traffic.kpi.origin-p95" />}
 				value={formatMs(kpi(data, "originP95")?.value)}
 				change={kpi(data, "originP95")?.change}
 				series={kpi(data, "originP95")?.series}
-				color="var(--series-5)"
 				riseIsBad
 			/>
 		),
 		"kpi.total-p50": (
-			<Kpi label={<T id="nginxions.traffic.kpi.total-p50" />} value={formatMs(kpi(data, "totalP50")?.value)} />
+			<Kpi
+				color="blue"
+				label={<T id="nginxions.traffic.kpi.total-p50" />}
+				value={formatMs(kpi(data, "totalP50")?.value)}
+			/>
 		),
 		"kpi.total-p95": (
-			<Kpi label={<T id="nginxions.traffic.kpi.total-p95" />} value={formatMs(kpi(data, "totalP95")?.value)} />
+			<Kpi
+				color="violet"
+				label={<T id="nginxions.traffic.kpi.total-p95" />}
+				value={formatMs(kpi(data, "totalP95")?.value)}
+			/>
 		),
 		"origin-percentiles": (
 			<Panel title={<T id="nginxions.traffic.origin-percentiles" />}>
@@ -645,6 +658,7 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 	return {
 		"kpi.requests": (
 			<Kpi
+				color="blue"
 				label={<T id="nginxions.traffic.kpi.requests" />}
 				value={formatCount(kpi(data, "requests")?.value)}
 				change={kpi(data, "requests")?.change}
@@ -653,15 +667,16 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		),
 		"kpi.mitigated": (
 			<Kpi
+				color="rose"
 				label={<T id="nginxions.traffic.kpi.mitigated" />}
 				value={formatCount(kpi(data, "mitigated")?.value)}
 				change={kpi(data, "mitigated")?.change}
 				series={kpi(data, "mitigated")?.series}
-				color="var(--series-2)"
 			/>
 		),
 		"kpi.mitigated-rate": (
 			<Kpi
+				color="orange"
 				label={<T id="nginxions.traffic.kpi.mitigated-rate" />}
 				value={formatPercent(kpi(data, "mitigatedRate")?.value)}
 				change={kpi(data, "mitigatedRate")?.change}
@@ -669,26 +684,26 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		),
 		"kpi.appsec": (
 			<Kpi
+				color="violet"
 				label={<T id="nginxions.traffic.kpi.appsec" />}
 				value={formatCount(kpi(data, "appsec")?.value)}
 				series={kpi(data, "appsec")?.series}
-				color="var(--series-4)"
 			/>
 		),
 		"kpi.crowdsec": (
 			<Kpi
+				color="amber"
 				label={<T id="nginxions.traffic.kpi.crowdsec" />}
 				value={formatCount(kpi(data, "crowdsec")?.value)}
 				series={kpi(data, "crowdsec")?.series}
-				color="var(--series-5)"
 			/>
 		),
 		"kpi.rate-limited": (
 			<Kpi
+				color="pink"
 				label={<T id="nginxions.traffic.kpi.rate-limited" />}
 				value={formatCount(kpi(data, "rateLimited")?.value)}
 				series={kpi(data, "rateLimited")?.series}
-				color="var(--series-neutral)"
 			/>
 		),
 		"outcomes-over-time": (
@@ -879,44 +894,49 @@ function CacheTab({ data, period, filter }: TabProps) {
 	return {
 		"kpi.cache-hit": (
 			<Kpi
+				color="amber"
 				label={<T id="nginxions.traffic.kpi.cache-hit" />}
 				value={formatPercent(kpi(data, "hitRate")?.value)}
 			/>
 		),
 		"kpi.cached": (
 			<Kpi
+				color="teal"
 				label={<T id="nginxions.traffic.kpi.cached" />}
 				value={formatCount(kpi(data, "cached")?.value)}
 				series={kpi(data, "cached")?.series}
-				color="var(--series-3)"
 			/>
 		),
 		"kpi.uncached": (
 			<Kpi
+				color="orange"
 				label={<T id="nginxions.traffic.kpi.uncached" />}
 				value={formatCount(kpi(data, "uncached")?.value)}
 				series={kpi(data, "uncached")?.series}
-				color="var(--series-neutral)"
 			/>
 		),
 		"kpi.cached-bytes": (
 			<Kpi
+				color="violet"
 				label={<T id="nginxions.traffic.kpi.cached-bytes" />}
 				value={formatBytes(kpi(data, "cachedBytes")?.value)}
 				series={kpi(data, "cachedBytes")?.series}
-				color="var(--series-3)"
 			/>
 		),
 		"kpi.bytes": (
 			<Kpi
+				color="cyan"
 				label={<T id="nginxions.traffic.kpi.bytes" />}
 				value={formatBytes(kpi(data, "bytes")?.value)}
 				series={kpi(data, "bytes")?.series}
-				color="var(--series-4)"
 			/>
 		),
 		"kpi.saved": (
-			<Kpi label={<T id="nginxions.traffic.kpi.saved" />} value={formatPercent(kpi(data, "savedRate")?.value)} />
+			<Kpi
+				color="emerald"
+				label={<T id="nginxions.traffic.kpi.saved" />}
+				value={formatPercent(kpi(data, "savedRate")?.value)}
+			/>
 		),
 		"by-cache": (
 			<Panel title={<T id="nginxions.traffic.by-cache" />} wide>
@@ -1047,18 +1067,21 @@ function OriginTab({ data, period, filter }: TabProps) {
 	return {
 		"kpi.reachability": (
 			<Kpi
+				color="emerald"
 				label={<T id="nginxions.traffic.kpi.reachability" />}
 				value={formatPercent(kpi(data, "reachability")?.value)}
 			/>
 		),
 		"kpi.connection": (
 			<Kpi
+				color="blue"
 				label={<T id="nginxions.traffic.kpi.connection" />}
 				value={formatPercent(kpi(data, "connectionSuccess")?.value)}
 			/>
 		),
 		"kpi.origin-p50": (
 			<Kpi
+				color="cyan"
 				label={<T id="nginxions.traffic.kpi.origin-p50" />}
 				value={formatMs(kpi(data, "p50")?.value)}
 				series={kpi(data, "p50")?.series}
@@ -1066,20 +1089,25 @@ function OriginTab({ data, period, filter }: TabProps) {
 		),
 		"kpi.origin-errors": (
 			<Kpi
+				color="rose"
 				label={<T id="nginxions.traffic.kpi.origin-errors" />}
 				value={formatPercent(kpi(data, "errorRate")?.value)}
 			/>
 		),
 		"kpi.to-origin": (
 			<Kpi
+				color="violet"
 				label={<T id="nginxions.traffic.kpi.to-origin" />}
 				value={formatCount(kpi(data, "requests")?.value)}
 				series={kpi(data, "requests")?.series}
-				color="var(--series-3)"
 			/>
 		),
 		"kpi.origin-bytes": (
-			<Kpi label={<T id="nginxions.traffic.kpi.origin-bytes" />} value={formatBytes(kpi(data, "bytes")?.value)} />
+			<Kpi
+				color="cyan"
+				label={<T id="nginxions.traffic.kpi.origin-bytes" />}
+				value={formatBytes(kpi(data, "bytes")?.value)}
+			/>
 		),
 		"origin-outcomes": (
 			<Panel title={<T id="nginxions.traffic.origin-outcomes" />}>

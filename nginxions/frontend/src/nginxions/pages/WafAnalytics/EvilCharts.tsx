@@ -389,9 +389,9 @@ export function EvilActions({ actions }: { actions: { label: string; value: numb
 	return <div ref={ref} className={styles.pie} role="img" aria-label={t("nginxions.dashboard.actions")} />;
 }
 export const actionColor = (i: number) => palette[(i + 1) % palette.length];
-export function EvilSpark({ values, color }: { values: (number | null)[]; color?: string }) {
-	const ref = useChart((chart) => {
-		const tone = color?.includes("series-2") ? palette[1] : color?.includes("series-4") ? palette[2] : palette[0];
+export function EvilSpark({ values, color }: { values: (number | null)[]; color?: readonly [string, string] }) {
+	const ref = useChart((chart, dark) => {
+		const tone = color?.[dark ? 1 : 0] ?? palette[2];
 		chart.setOption(
 			{
 				animation: false,

@@ -130,6 +130,17 @@ button.legendItem:hover {
 	margin: 0;
 	padding: 0.75rem 0.875rem 0;
 }
+.kpiLabel::before {
+ content: "";
+ flex: 0 0 .45rem;
+ height: .45rem;
+ margin-right: .18rem;
+ border-radius: 50%;
+ background: var(--metric-light);
+}
+:global([data-bs-theme="dark"]) .kpiLabel::before {
+ background: var(--metric-dark);
+}
 .kpiLabel {
 	display: flex;
 	align-items: center;
