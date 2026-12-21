@@ -1,14 +1,3 @@
-/* Analytics: tabs like the Cloudflare dashboard, panels in two columns, maps and wide charts full width */
-.grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 1rem;
-}
-@media (max-width: 900px) {
-	.grid {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
 /* panels as the cards of the Cloudflare dashboard: one hairline border, no inset frame of .card
    (not clipped: the tooltips of the charts may run over the edge) */
 .panel {
@@ -127,7 +116,7 @@
 	}
 }
 .geoList {
-	max-height: 26rem;
+	max-height: 34rem;
 	overflow-y: auto;
 }
 
@@ -262,4 +251,175 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
+}
+.block,.expanded {
+	min-width: 0;
+	display: grid;
+	grid-template-columns: minmax(0,1fr);
+	gap: .7rem;
+	align-content: start;
+	margin-top: .6rem;
+}
+.expanded {
+	position: fixed;
+	inset: 0;
+	z-index: 1080;
+	overflow: auto;
+	background: var(--background);
+	padding: clamp(1rem,3vw,3rem);
+	overscroll-behavior: contain;
+}
+.heading {
+	display: flex;
+	align-items: center;
+	gap: .6rem;
+	flex-wrap: wrap;
+}
+.heading h2 {
+	margin: 0;
+	font-size: 1.07rem;
+	font-weight: 600;
+	letter-spacing: -.02em;
+}
+.heading small,.cards small,.number {
+	color: var(--foreground-muted);
+	font-size: .77rem;
+}
+.number {
+	font-family: monospace;
+	border: 1px solid var(--border);
+	border-radius: .4rem;
+	padding: .1rem .34rem;
+}
+.heading select,.heading input {
+	width: auto;
+	max-width: min(100%,24rem);
+	font-size: .85rem;
+}
+.cards,.picker {
+	display: grid;
+	grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr));
+	gap: .75rem;
+}
+.cards>div {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: .35rem;
+}
+.cards>div>div {
+	flex: 1;
+}
+.picker {
+	grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
+	margin-top: 1rem;
+}
+.picker legend {
+	font-size: .92rem;
+	font-weight: 600;
+}
+.picker label {
+	display: flex;
+	gap: .5rem;
+	align-items: center;
+	font-size: .84rem;
+	margin: .36rem 0;
+}
+.picker input {
+	accent-color: var(--accent);
+}
+.plot {
+	height: clamp(320px,39vh,460px);
+	min-width: 0;
+}
+.expanded .plot {
+	height: 68vh;
+}
+.chartTools {
+	display: flex;
+	justify-content: flex-end;
+	gap: .5rem;
+}
+.chartTools:not(:empty) {
+	margin-bottom: .4rem;
+}
+.chartTools button[aria-pressed=true] {
+	color: var(--accent);
+}
+.matrix {
+	overflow: auto;
+	max-height: 18rem;
+}
+.panel summary {
+	color: var(--foreground-muted);
+	font-size: .78rem;
+	cursor: pointer;
+}
+
+@media (max-width: 680px) {
+	.heading select {
+		order: 5;
+		width: 100%;
+		max-width: none;
+	}
+	.cards {
+		grid-template-columns: repeat(2,minmax(0,1fr));
+	}
+	.panel {
+		padding: .75rem;
+	}
+	.panelHead {
+		flex-wrap: wrap;
+	}
+	.bleed {
+		margin: 0 -.75rem -.75rem;
+	}
+}
+.switches {
+	display: flex;
+	gap: .45rem;
+	align-items: center;
+	flex-wrap: wrap;
+}
+.switches select {
+	width: auto;
+	font-size: .81rem;
+}
+.ranks {
+	width: 100%;
+	margin-top: .65rem;
+	font-variant-numeric: tabular-nums;
+	font-size: .86rem;
+}
+.ranks tr {
+	border-top: 1px solid var(--border);
+}
+.ranks td {
+	padding: .52rem .25rem;
+	overflow-wrap: anywhere;
+}
+.ranks td:last-child {
+	text-align: right;
+	white-space: nowrap;
+	width: 1%;
+	font-weight: 550;
+}
+.ranks button {
+	background: none;
+	border: none;
+	color: inherit;
+	padding: 0;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+.ranks button:hover {
+	color: var(--accent);
+	text-decoration: underline;
+}
+.ranks small {
+	color: var(--foreground-muted);
+}
+
+.switches select {
+	max-width: 14rem;
 }

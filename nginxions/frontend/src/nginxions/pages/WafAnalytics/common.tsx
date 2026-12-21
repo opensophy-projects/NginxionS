@@ -4,7 +4,8 @@ import cn from "classnames";
 import { useSearchParams } from "react-router-dom";
 import { intl } from "src/locale";
 import type { AnalyticsPeriod, TopRow, TrafficFilters, TrafficTab } from "../../api";
-import { BarList } from "../../ui/Charts";
+import { useState } from "react";
+import { IconSortAscending, IconSortDescending } from "@tabler/icons-react";
 import { CountryFlag } from "../../ui/charts/CountryFlag";
 import { countryName, formatCount } from "../../ui/charts/format";
 import { InfoTip, infoOfNode } from "../../ui/InfoTip";
@@ -101,14 +102,6 @@ export function Panel({
 	);
 }
 
-export function Grid({ children }: { children: React.ReactNode }) {
-	return <div className={styles.grid}>{children}</div>;
-}
-
-export function Section({ children }: { children: React.ReactNode }) {
-	return <h2 className={styles.section}>{children}</h2>;
-}
-
 export function Country({ code }: { code: string }) {
 	if (!code) return <>{t("nginxions.traffic.unknown")}</>;
 	return (
@@ -122,9 +115,80 @@ export function Country({ code }: { code: string }) {
 type Labeler = (value: string) => React.ReactNode;
 
 /**
- * A top list: label, number, a bar; a click on a row filters the page by it.
- * metric: what the bars and numbers show
+ * Searchable ranks with event links and click-to-filter values.
+
  */
+export function Rankings({
+	items,
+	emptyText,
+	format = formatCount,
+}: {
+	items: {
+		key: string;
+		label: React.ReactNode;
+		title?: string;
+		sub?: React.ReactNode;
+		value: number;
+		onClick?: () => void;
+	}[];
+	emptyText: string;
+	format?: (n: number) => string;
+}) {
+	const [query, search] = useState("");
+	const [ascending, sort] = useState(false);
+	if (!items.length) return <p className={styles.note}>{emptyText}</p>;
+	const visible = items
+		.filter((row) =>
+			[row.title, row.key, typeof row.label === "string" ? row.label : ""]
+				.join(" ")
+				.toLowerCase()
+				.includes(query.trim().toLowerCase()),
+		)
+		.sort((a, b) => (ascending ? a.value - b.value : b.value - a.value));
+	return (
+		<>
+			<div className={styles.heading}>
+				<input
+					type="search"
+					className="form-control"
+					placeholder={t("nginxions.dashboard.search")}
+					aria-label={t("nginxions.dashboard.search")}
+					value={query}
+					onChange={(event) => search(event.target.value)}
+				/>
+				<button
+					type="button"
+					className="btn btn-sm ms-auto"
+					aria-label={t("nginxions.dashboard.sort")}
+					aria-pressed={ascending}
+					onClick={() => sort(!ascending)}
+				>
+					{ascending ? <IconSortAscending size={16} /> : <IconSortDescending size={16} />}
+				</button>
+			</div>
+			<table className={styles.ranks}>
+				<tbody>
+					{visible.map((row) => (
+						<tr key={row.key} title={row.title}>
+							<td>
+								{row.onClick ? (
+									<button type="button" onClick={row.onClick}>
+										{row.label}
+									</button>
+								) : (
+									row.label
+								)}{" "}
+								{row.sub && <small>{row.sub}</small>}
+							</td>
+							<td>{format(row.value)}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			{!visible.length && <p>{t("nginxions.traffic.no-data")}</p>}
+		</>
+	);
+}
 export function TopList({
 	rows,
 	label = (v) => v,
@@ -144,7 +208,7 @@ export function TopList({
 	limit?: number;
 }) {
 	return (
-		<BarList
+		<Rankings
 			emptyText={t("nginxions.traffic.no-data")}
 			format={format ?? formatCount}
 			items={(rows ?? []).slice(0, limit).map((r) => ({

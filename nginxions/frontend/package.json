@@ -15,6 +15,7 @@
 		"classnames": "2.5.1",
 		"country-flag-icons": "1.6.20",
 		"date-fns": "4.4.0",
+		"echarts": "6.1.0",
 		"ez-modal-react": "1.0.5",
 		"formik": "2.4.9",
 		"generate-password-browser": "1.1.0",

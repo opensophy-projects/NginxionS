@@ -1,10 +1,11 @@
+import { IconArrowUpRight, IconArrowDownRight } from "@tabler/icons-react";
 // A KPI card of Analytics: label, value, change against the previous period of the same length, a sparkline of the
 // period at the bottom (the cards of the Cloudflare dashboard, in the card style of NginxionS).
 import cn from "classnames";
 import type { ReactNode } from "react";
 import { intl } from "src/locale";
 import { InfoTip, infoOfNode } from "../InfoTip";
-import { Sparkline } from "./AreaChart";
+import { EvilSpark as Sparkline } from "../../pages/WafAnalytics/EvilCharts";
 import styles from "./charts.module.css";
 import { formatChange } from "./format";
 
@@ -33,7 +34,12 @@ export function Kpi({ label, value, change, riseIsBad, series, color, hint, titl
 			</div>
 			<div className={styles.kpiValue}>
 				{value}
-				{text && <span className={cn(styles.change, good ? styles.up : styles.down)}>{text}</span>}
+				{text && (
+					<span className={cn(styles.change, good ? styles.up : styles.down)}>
+						{(change ?? 0) >= 0 ? <IconArrowUpRight size={14} /> : <IconArrowDownRight size={14} />}
+						{text.slice(2)}
+					</span>
+				)}
 			</div>
 			{hint && <div className={styles.kpiHint}>{hint}</div>}
 			{series && series.length > 1 ? (

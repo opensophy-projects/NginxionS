@@ -1,26 +1,21 @@
-// Analytics: the traffic of the hosts and the attacks on them, after the Cloudflare dashboard (tabs Requests,
-// Visitors, Performance, Security, Cache, Origin; KPI cards with sparklines; area charts; a world map; top lists that
-// filter the page). Data: the request log of nginx (nginxions/events/traffic.js) and the security events of open-appsec,
-// CrowdSec and mTLS. "Now": the last hour, refreshed every few seconds, with what is happening now above it.
-
 import { IconFilter, IconX } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
+
 import cn from "classnames";
 import { useState } from "react";
-import Alert from "react-bootstrap/Alert";
-import { HasPermission, LoadingPage } from "src/components";
+
+import { HasPermission } from "src/components";
 import { T } from "src/locale";
 import { VIEW } from "src/modules/Permissions";
-import { getTraffic, type TrafficFilters } from "../../api";
+import type { TrafficFilters } from "../../api";
 import { countryName, formatBytes, formatMs } from "../../ui/charts/format";
 import { Popover } from "../../ui/Popover";
-import { dateTime } from "../../ui/time";
+
 import hostStyles from "../Hosts/Hosts.module.css";
 import eventStyles from "../WafEvents/Events.module.css";
 import styles from "./Analytics.module.css";
 import { FILTER_KEYS, PERIODS, TABS, t, useTrafficParams } from "./common";
-import { LIVE_MS, LiveNow } from "./Live";
-import { TAB_VIEWS } from "./tabs";
+import { LiveNow } from "./Live";
+import { Dashboard } from "./Dashboard";
 
 const VIEWS = ["live", ...PERIODS] as const;
 
@@ -200,13 +195,6 @@ export function FilterChips({
 
 function AnalyticsPage() {
 	const { live, period, tab, filters, set } = useTrafficParams();
-	const { data, isLoading, isError, error, isFetching } = useQuery({
-		queryKey: ["nginxions-traffic", tab, period, filters],
-		queryFn: () => getTraffic(tab, period, filters),
-		refetchInterval: live ? LIVE_MS : 30000,
-		placeholderData: (previous) => (previous?.tab === tab ? previous : undefined),
-	});
-	const View = TAB_VIEWS[tab];
 	const filter = (key: keyof TrafficFilters, value: string) => set({ [key]: value });
 	const clear = () => set(Object.fromEntries(FILTER_KEYS.map((k) => [k, null])));
 
@@ -229,7 +217,18 @@ function AnalyticsPage() {
 						<button
 							type="button"
 							className={cn("nav-link", { active: tab === x })}
-							onClick={() => set({ tab: x === "requests" ? null : x })}
+							onClick={() =>
+								set({
+									tab: x === "requests" ? null : x,
+									timeline: null,
+									compare: null,
+									map: null,
+									distribution: null,
+									explorer: null,
+									layer: null,
+									cards: null,
+								})
+							}
 						>
 							<T id={`nginxions.traffic.tab.${x}`} />
 						</button>
@@ -255,37 +254,13 @@ function AnalyticsPage() {
 						);
 					})}
 				</div>
-				{isFetching && <span className="spinner-border spinner-border-sm text-secondary" />}
 			</div>
 
 			<FilterChips filters={filters} remove={(k) => set({ [k]: null })} clear={clear} />
 
 			{live && <LiveNow host={filters.host ?? ""} />}
 
-			{isLoading && !data ? (
-				<LoadingPage noLogo />
-			) : isError || !data ? (
-				<Alert variant="danger">{error?.message || <T id="nginxions.common.unknown-error" />}</Alert>
-			) : data.unsupported ? (
-				<Alert variant="warning">
-					<T id="nginxions.traffic.unsupported" />
-				</Alert>
-			) : (
-				<>
-					{data.detailFrom && (
-						<p className={styles.note}>
-							<T
-								id="nginxions.traffic.detail-from"
-								data={{ time: dateTime(data.detailFrom), days: data.requestDays }}
-							/>
-						</p>
-					)}
-					<View data={data} period={period} filter={filter} />
-					<p className={styles.note}>
-						<T id="nginxions.traffic.note" />
-					</p>
-				</>
-			)}
+			<Dashboard filter={filter} />
 		</div>
 	);
 }

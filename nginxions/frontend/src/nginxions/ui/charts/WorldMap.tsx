@@ -2,7 +2,7 @@
 // hover, a click filters by the country. Outlines of Natural Earth 1:110m (public domain) in the bundle
 // (worldMap.json, scripts/gen-world-map.mjs): no tiles, nothing is fetched from the internet.
 import cn from "classnames";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useId, useRef } from "react";
 import styles from "./charts.module.css";
 import { countryName, formatCount } from "./format";
 
@@ -32,7 +32,60 @@ function useWorldMap() {
 	return data;
 }
 
+// Invert the Equal Earth projection in scripts/gen-world-map.mjs once per outline.
+// On rotation only the orthographic projection and limb clipping change.
+function sphere(path: string) {
+	const m = Math.sqrt(3) / 2;
+	const a = 1.340264;
+	const b = -0.081106;
+	const c = 0.000893;
+	const d = 0.003796;
+	const scale = (500 * m * a) / Math.PI;
+	const north = Math.PI / 3;
+	const project = (v: number) => v * (a + b * v ** 2 + c * v ** 6 + d * v ** 8);
+	const slope = (v: number) => a + 3 * b * v ** 2 + 7 * c * v ** 6 + 9 * d * v ** 8;
+	return path
+		.split("Z")
+		.filter(Boolean)
+		.map((ring) =>
+			ring
+				.slice(1)
+				.split("L")
+				.map((pair) => {
+					const [x, y] = pair.split(",").map(Number);
+					const target = project(north) - y / scale;
+					let angle = target / a;
+					for (let i = 0; i < 5; i++) angle -= (project(angle) - target) / slope(angle);
+					const lon = ((x - 500) * m * slope(angle)) / (scale * Math.cos(angle));
+					const lat = Math.max(-1, Math.min(1, Math.sin(angle) / m));
+					const radius = Math.sqrt(1 - lat * lat);
+					return [radius * Math.sin(lon), -lat, radius * Math.cos(lon)];
+				}),
+		);
+}
+function orthographic(rings: ReturnType<typeof sphere>, degrees: number) {
+	const theta = (degrees * Math.PI) / 180;
+	const cos = Math.cos(theta);
+	const sin = Math.sin(theta);
+	return rings
+		.map((ring) => {
+			let visible = false;
+			const points = ring.map(([a, b, c]) => {
+				const x = a * cos - c * sin;
+				const depth = a * sin + c * cos;
+				const y = b * 0.94 + depth * 0.341;
+				const front = depth * 0.94 - b * 0.341 >= 0;
+				if (front) visible = true;
+				const radius = front ? 248 : 248 / (Math.hypot(x, y) || 1);
+				return `${(250 + radius * x).toFixed(1)},${(250 + radius * y).toFixed(1)}`;
+			});
+			return visible ? `M${points.join("L")}Z` : "";
+		})
+		.join("");
+}
 interface WorldMapProps {
+	globe?: boolean;
+
 	/** ISO code → count */
 	values: Map<string, number>;
 	/** colour of the highest count */
@@ -57,8 +110,20 @@ export function WorldMap({
 	ariaLabel,
 	onSelect,
 	selected,
+	globe = false,
 }: WorldMapProps) {
 	const map = useWorldMap();
+	const [rotation, rotate] = useState(15);
+	const id = useId();
+	const drag = useRef({ x: 0, angle: 0, moved: false });
+	const outlines = useMemo(() => (globe ? map?.countries.map((c) => sphere(c.d)) : null), [globe, map]);
+	const countries = useMemo(
+		() =>
+			outlines
+				? map?.countries.map((c, i) => ({ ...c, d: orthographic(outlines[i], rotation) }))
+				: map?.countries,
+		[map, rotation, outlines],
+	);
 	const [hover, setHover] = useState<{ code: string; name: string; x: number; y: number } | null>(null);
 	const max = Math.max(0, ...values.values());
 	// a square root scale: one loud country does not wash out the others
@@ -73,12 +138,57 @@ export function WorldMap({
 		<div className={styles.map}>
 			<svg
 				className={styles.mapSvg}
-				viewBox={`0 ${map.top} ${map.width} ${map.height - map.top}`}
+				style={globe ? { maxHeight: "min(60vh,570px)", touchAction: "pan-y", cursor: "grab" } : undefined}
+				onPointerDown={(e) => {
+					drag.current = { x: e.clientX, angle: rotation, moved: false };
+				}}
+				onPointerMove={(e) => {
+					if (!globe || e.buttons !== 1) return;
+					const delta = e.clientX - drag.current.x;
+					if (Math.abs(delta) > 3) drag.current.moved = true;
+					if (drag.current.moved) rotate(drag.current.angle + delta * 0.45);
+				}}
+				viewBox={globe ? "0 0 500 500" : `0 ${map.top} ${map.width} ${map.height - map.top}`}
 				role="img"
 				aria-label={ariaLabel}
 				onMouseLeave={() => setHover(null)}
 			>
-				{map.countries.map((c) => {
+				{globe && (
+					<>
+						<defs>
+							<radialGradient id={id} cx="35%" cy="28%" r="74%">
+								<stop stopColor="#0d9488" stopOpacity=".16" />
+								<stop offset="1" stopColor="#2563eb" stopOpacity=".08" />
+							</radialGradient>
+						</defs>
+						<circle cx="250" cy="250" r="248" fill={`url(#${id})`} stroke="var(--border-strong)" />
+						{[-180, -120, -60, 0, 60, 120, 180].map((y) => (
+							<ellipse
+								key={y}
+								cx="250"
+								cy={250 + y}
+								rx={Math.sqrt(248 ** 2 - y ** 2)}
+								ry="7"
+								stroke="var(--border)"
+								opacity=".55"
+								fill="none"
+							/>
+						))}
+						{[55, 105, 154, 199, 230].map((x) => (
+							<ellipse
+								key={x}
+								cx="250"
+								cy="250"
+								rx={x}
+								ry="248"
+								stroke="var(--border)"
+								opacity=".55"
+								fill="none"
+							/>
+						))}
+					</>
+				)}
+				{countries?.map((c) => {
 					const v = values.get(c.c) ?? 0;
 					const active = !!onSelect && !!c.c && v > 0;
 					return (
@@ -105,11 +215,28 @@ export function WorldMap({
 									y: e.clientY - box.top,
 								});
 							}}
-							onClick={active ? () => onSelect?.(c.c) : undefined}
+							onClick={
+								active
+									? () => {
+											if (!globe || !drag.current.moved) onSelect?.(c.c);
+										}
+									: undefined
+							}
 						/>
 					);
 				})}
 			</svg>
+			{globe && (
+				<input
+					type="range"
+					min="-180"
+					max="180"
+					style={{ width: "100%", accentColor: color }}
+					value={(((rotation % 360) + 540) % 360) - 180}
+					aria-label={ariaLabel}
+					onChange={(e) => rotate(Number(e.target.value))}
+				/>
+			)}
 			{hover && (
 				<div className={styles.tooltip} style={{ top: hover.y + 14, left: Math.max(0, hover.x - 80) }}>
 					<div className={styles.tooltipTitle}>{hover.name}</div>

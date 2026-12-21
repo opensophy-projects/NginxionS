@@ -2477,6 +2477,60 @@
 	"nginxions.crowdsec.version": {
 		"defaultMessage": "Version"
 	},
+	"nginxions.dashboard.collapse": {
+		"defaultMessage": "Collapse"
+	},
+	"nginxions.dashboard.compare": {
+		"defaultMessage": "Compare"
+	},
+	"nginxions.dashboard.customize": {
+		"defaultMessage": "Customize"
+	},
+	"nginxions.dashboard.data": {
+		"defaultMessage": "Data"
+	},
+	"nginxions.dashboard.distribution": {
+		"defaultMessage": "Distribution"
+	},
+	"nginxions.dashboard.expand": {
+		"defaultMessage": "Expand"
+	},
+	"nginxions.dashboard.explorer": {
+		"defaultMessage": "Explorer"
+	},
+	"nginxions.dashboard.flat": {
+		"defaultMessage": "Map"
+	},
+	"nginxions.dashboard.globe": {
+		"defaultMessage": "Globe"
+	},
+	"nginxions.dashboard.lines": {
+		"defaultMessage": "Lines"
+	},
+	"nginxions.dashboard.map": {
+		"defaultMessage": "Geography"
+	},
+	"nginxions.dashboard.remove": {
+		"defaultMessage": "Remove comparison"
+	},
+	"nginxions.dashboard.reset": {
+		"defaultMessage": "Reset"
+	},
+	"nginxions.dashboard.search": {
+		"defaultMessage": "Search"
+	},
+	"nginxions.dashboard.sort": {
+		"defaultMessage": "Sort by value"
+	},
+	"nginxions.dashboard.stack": {
+		"defaultMessage": "Stacked"
+	},
+	"nginxions.dashboard.summary": {
+		"defaultMessage": "Summary"
+	},
+	"nginxions.dashboard.timeline": {
+		"defaultMessage": "Timeline"
+	},
 	"nginxions.date.clear": {
 		"defaultMessage": "Clear"
 	},
@@ -6437,21 +6491,6 @@
 	"nginxions.policy.f.antiBot.injectedUris": {
 		"defaultMessage": "Pages a browser gets the check on, one path per line (empty, with no paths below: every page)"
 	},
-	"nginxions.policy.f.errorLimiting": {
-		"defaultMessage": "Limiting of the errors of the server (a wave of 404 means a scan)"
-	},
-	"nginxions.policy.f.errorLimiting.overrideMode": {
-		"defaultMessage": "Mode (block: the source is quarantined; detect: only written to the log)"
-	},
-	"nginxions.policy.f.errorLimiting.interval": {
-		"defaultMessage": "The length of the window in seconds"
-	},
-	"nginxions.policy.f.errorLimiting.events": {
-		"defaultMessage": "How many answers 404/400/403 in the window put the source in a quarantine"
-	},
-	"nginxions.policy.f.errorLimiting.blockingTime": {
-		"defaultMessage": "How many seconds the source is in the quarantine"
-	},
 	"nginxions.policy.f.antiBot.overrideMode": {
 		"defaultMessage": "Mode (prevent: the challenge and refusals; detect: refusals are only logged)"
 	},
@@ -6469,6 +6508,21 @@
 	},
 	"nginxions.policy.f.condition": {
 		"defaultMessage": "Conditions"
+	},
+	"nginxions.policy.f.errorLimiting": {
+		"defaultMessage": "Limiting of the errors of the server (a wave of 404 means a scan)"
+	},
+	"nginxions.policy.f.errorLimiting.blockingTime": {
+		"defaultMessage": "How many seconds the source is in the quarantine"
+	},
+	"nginxions.policy.f.errorLimiting.events": {
+		"defaultMessage": "How many answers 404/400/403 in the window put the source in a quarantine"
+	},
+	"nginxions.policy.f.errorLimiting.interval": {
+		"defaultMessage": "The length of the window in seconds"
+	},
+	"nginxions.policy.f.errorLimiting.overrideMode": {
+		"defaultMessage": "Mode (block: the source is quarantined; detect: only written to the log)"
 	},
 	"nginxions.policy.f.extendedLogging.httpHeaders": {
 		"defaultMessage": "HTTP headers"
@@ -8031,7 +8085,7 @@
 		"defaultMessage": "Content"
 	},
 	"nginxions.traffic.description": {
-		"defaultMessage": "Every request to the hosts and the attacks on them: requests, visitors, performance, security, cache and the origins behind the hosts. Click a row of a list to filter the page by it."
+		"defaultMessage": "Choose a profile or customize each section. The time period and filters apply across the dashboard."
 	},
 	"nginxions.traffic.detail-from": {
 		"defaultMessage": "The request log is kept {days} days: lists, the map and percentiles start at {time}; totals and charts cover the whole period."
@@ -8843,27 +8897,6 @@
 	"nginxions.waf.agent-settings": {
 		"defaultMessage": "Agent settings"
 	},
-	"nginxions.waf.agent-settings.source-ban": {
-		"defaultMessage": "Source ban by the agent"
-	},
-	"nginxions.waf.agent-settings.source-ban.off": {
-		"defaultMessage": "Off: the sources are banned by CrowdSec (the CrowdSec page)."
-	},
-	"nginxions.waf.agent-settings.source-ban.on": {
-		"defaultMessage": "The agent bans the client itself when it refuses it many times in a row. The ban lives in the agent, not in CrowdSec: it survives a restart of the agent."
-	},
-	"nginxions.waf.agent-settings.source-ban.events": {
-		"defaultMessage": "How many refusals in a row"
-	},
-	"nginxions.waf.agent-settings.source-ban.minutes": {
-		"defaultMessage": "Within how many minutes"
-	},
-	"nginxions.waf.agent-settings.source-ban.duration": {
-		"defaultMessage": "For how many minutes"
-	},
-	"nginxions.waf.agent-settings.source-ban.minutes-unit": {
-		"defaultMessage": "Minutes"
-	},
 	"nginxions.waf.agent-settings.fail-open": {
 		"defaultMessage": "Fail-open"
 	},
@@ -8887,6 +8920,27 @@
 	},
 	"nginxions.waf.agent-settings.saved": {
 		"defaultMessage": "Settings saved, the agent is restarting"
+	},
+	"nginxions.waf.agent-settings.source-ban": {
+		"defaultMessage": "Source ban by the agent"
+	},
+	"nginxions.waf.agent-settings.source-ban.duration": {
+		"defaultMessage": "For how many minutes"
+	},
+	"nginxions.waf.agent-settings.source-ban.events": {
+		"defaultMessage": "How many refusals in a row"
+	},
+	"nginxions.waf.agent-settings.source-ban.minutes": {
+		"defaultMessage": "Within how many minutes"
+	},
+	"nginxions.waf.agent-settings.source-ban.minutes-unit": {
+		"defaultMessage": "Minutes"
+	},
+	"nginxions.waf.agent-settings.source-ban.off": {
+		"defaultMessage": "Off: the sources are banned by CrowdSec (the CrowdSec page)."
+	},
+	"nginxions.waf.agent-settings.source-ban.on": {
+		"defaultMessage": "The agent bans the client itself when it refuses it many times in a row. The ban lives in the agent, not in CrowdSec: it survives a restart of the agent."
 	},
 	"nginxions.waf.agent-unreachable": {
 		"defaultMessage": "The agent is not reachable. Check the openappsec service in Overview → Services."
