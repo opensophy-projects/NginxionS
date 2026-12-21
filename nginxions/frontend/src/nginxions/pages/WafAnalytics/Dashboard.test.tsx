@@ -1,3 +1,4 @@
+import { AnalyticsPage } from "./index";
 import { describe, it, expect, vi, beforeAll, afterEach } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { traffic } from "../../test/fixtures";
@@ -37,19 +38,37 @@ describe("traffic dashboard", () => {
 			"origin:endpoints",
 		]);
 	});
-	it("switches scopes, pins a KPI and compares time series without leaving the dashboard", async () => {
+	it("offers all 57 views and compares time series without leaving the dashboard", async () => {
 		const filter = vi.fn();
 		await renderApp(<Dashboard filter={filter} />);
 		await settle();
+		for (const { block, list } of profile("requests", new URLSearchParams())) {
+			const selector = screen.getByRole("combobox", {
+				name: t(`nginxions.dashboard.${block}`),
+			}) as HTMLSelectElement;
+			expect(Array.from(selector.options, (option) => option.value)).toEqual(list.map(({ id }) => id));
+		}
+		expect(profile("requests", new URLSearchParams()).flatMap(({ list }) => list)).toHaveLength(57);
 		fireEvent.click(await screen.findByText("/login"));
 		expect(filter).toHaveBeenCalledWith("path", "/login");
 		fireEvent.click(screen.getByText(t("nginxions.dashboard.compare")));
 		expect(screen.getAllByRole("combobox", { name: t("nginxions.dashboard.compare") })).toHaveLength(1);
-		fireEvent.click(screen.getByText(/· 29/));
+	});
+	it("edits all 29 cards and batches traffic filters in one dialog", async () => {
+		await renderApp(<AnalyticsPage />);
+		await settle();
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(t("nginxions.dashboard.filters")) }));
+		const host = screen.getByPlaceholderText("example.com");
+		fireEvent.change(host, { target: { value: "cdn.example.com" } });
+		fireEvent.click(screen.getByText(/\/29/));
 		const boxes = screen.getAllByRole("checkbox");
 		expect(boxes).toHaveLength(29);
 		fireEvent.click(boxes[5]);
 		await settle();
 		expect(boxes[5]).toBeChecked();
+		fireEvent.click(screen.getByText(t("nginxions.traffic.filter.apply")));
+		await settle();
+		expect(screen.getByText("cdn.example.com")).toBeInTheDocument();
+		expect(screen.queryByRole("dialog")).toBeNull();
 	});
 });

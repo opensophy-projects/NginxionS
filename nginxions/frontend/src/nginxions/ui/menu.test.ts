@@ -20,6 +20,18 @@ describe("sidebar navigation", () => {
 		expect(sectionOf(items, "/system/services")).toBeUndefined();
 	});
 
+	it("shows permitted analytics links in the sidebar without a second tab bar", () => {
+		const items = visibleItems(
+			navigation,
+			{ permissions },
+			(resource) => resource === "analytics" || resource === "audit_log",
+		);
+		expect(items.find((item) => item.id === "analytics")?.items?.map((link) => link.to)).toEqual([
+			"/waf/analytics",
+			"/audit-log",
+		]);
+		expect(sectionOf(items, "/waf/analytics")).toBeUndefined();
+	});
 	it("opens a section on its first permitted tab", () => {
 		const me = { permissions: { ...permissions, accessLists: "view" } };
 		const items = visibleItems(navigation, me, none);

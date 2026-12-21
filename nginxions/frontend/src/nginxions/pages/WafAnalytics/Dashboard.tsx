@@ -1,5 +1,5 @@
 import { Comparison, useComparison } from "./EvilCharts";
-import { IconArrowsMaximize, IconArrowsMinimize, IconAdjustmentsHorizontal } from "@tabler/icons-react";
+import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
 import { useQueries } from "@tanstack/react-query";
 import { useState, useEffect, useId } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,7 +16,11 @@ const text = (s: string) => t(`nginxions.dashboard.${s}`);
 const label = (s: string) => t(`nginxions.traffic.${s}`);
 const options = (block: Block) =>
 	TABS.flatMap((tab) => (METRICS[tab][block] ?? []).map((key) => ({ id: `${tab}:${key}`, tab, key })));
-const cards = options("summary");
+export const cards = options("summary");
+export function selectedCards(tab: TrafficTab, ids: string | null) {
+	const pinned = (ids ?? "").split(",").flatMap((id) => cards.filter((c) => c.id === id));
+	return pinned.length ? [...new Set(pinned)] : cards.filter((c) => c.tab === tab);
+}
 const panes = blocks.map((block) => ({ block, list: options(block) }));
 const defaults: Partial<Record<TrafficTab, Partial<Record<Block, string>>>> = {
 	requests: { distribution: "security:security-actions" },
@@ -45,14 +49,11 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 		window.addEventListener("keydown", close);
 		return () => window.removeEventListener("keydown", close);
 	}, [full]);
-	const [configure, setConfigure] = useState(false);
-	const [search, setSearch] = useState("");
 	const mapOf = params.get("layer") === "mitigated" ? "mitigated" : "attacks";
 	const selected = profile(tab, params);
 	const compare = panes[0].list.find((x) => x.id === params.get("compare"));
 	useComparison(compare ? id : undefined);
-	const pinned = (params.get("cards") ?? "").split(",").flatMap((id) => cards.filter((c) => c.id === id));
-	const summary = pinned.length ? [...new Set(pinned)] : cards.filter((c) => c.tab === tab);
+	const summary = selectedCards(tab, params.get("cards"));
 	const active = TABS.filter(
 		(x) =>
 			x === tab ||
@@ -117,75 +118,19 @@ export function Dashboard({ filter }: { filter: (key: keyof TrafficFilters, valu
 			<div className={styles.heading}>
 				<h2>{text("summary")}</h2>
 				{queries.some((q) => q.isFetching) && <span className="spinner-border spinner-border-sm" />}
-				<button
-					type="button"
-					className="btn btn-sm ms-auto"
-					aria-expanded={configure}
-					onClick={() => setConfigure(!configure)}
-				>
-					<IconAdjustmentsHorizontal size={16} />
-					{text("customize")} · {cards.length}
-				</button>
 			</div>
-			{configure && (
-				<div className={styles.panel}>
-					<div className={styles.heading}>
-						<input
-							className="form-control"
-							value={search}
-							placeholder={text("search")}
-							onChange={(e) => setSearch(e.target.value)}
-						/>
-						<button type="button" className="btn btn-sm" onClick={() => set({ cards: null })}>
-							{text("reset")}
-						</button>
-					</div>
-					<div className={styles.picker}>
-						{TABS.map((x) => (
-							<fieldset key={x}>
-								<legend>{label(`tab.${x}`)}</legend>
-								{cards
-									.filter(
-										(c) => c.tab === x && label(c.key).toLowerCase().includes(search.toLowerCase()),
-									)
-									.map((c) => (
-										<label key={c.id}>
-											<input
-												type="checkbox"
-												checked={summary.includes(c)}
-												disabled={summary.length === 1 && summary.includes(c)}
-												onChange={() =>
-													set({
-														cards: (summary.includes(c)
-															? summary.filter((y) => y !== c)
-															: [...summary, c]
-														)
-															.map((y) => y.id)
-															.join(","),
-													})
-												}
-											/>
-											{label(c.key)}
-										</label>
-									))}
-							</fieldset>
-						))}
-					</div>
-				</div>
-			)}
 			<div className={styles.cards}>
 				{summary.map((item) => (
 					<div key={item.id}>
-						{pinned.length > 0 && <small>{label(`tab.${item.tab}`)}</small>}
+						{params.has("cards") && <small>{label(`tab.${item.tab}`)}</small>}
 						{render(item)}
 					</div>
 				))}
 			</div>
-			{selected.map(({ item, list, block }, i) => (
+			{selected.map(({ item, list, block }) => (
 				<Comparison.Provider key={block} value={block === "timeline" && compare ? id : undefined}>
 					<section className={full === block ? styles.expanded : styles.block}>
 						<div className={styles.heading}>
-							<span className={styles.number}>0{i + 1}</span>
 							<h2>{text(block)}</h2>
 							<small>{label(`tab.${item.tab}`)}</small>
 							<select

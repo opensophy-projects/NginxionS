@@ -1,26 +1,18 @@
-// Adapted from EvilCharts 4c2dd7c, registry/charts/echarts-{area,bar,sankey}-chart.
+import { intl } from "src/locale";
+// Adapted from EvilCharts 4c2dd7c, registry/charts/echarts-{area,bar}-chart.
 // MIT notice in evilBrush.ts. Use local theme tokens, no Tailwind or motion runtime.
-import { LineChart, BarChart, SankeyChart } from "echarts/charts";
+import { LineChart, BarChart } from "echarts/charts";
 import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import type { AnalyticsPeriod, Bucket, Traffic } from "../../api";
+import type { AnalyticsPeriod, Bucket } from "../../api";
 import { formatCount } from "../../ui/charts/format";
 import { bucketLabel, bucketTitle, t } from "./common";
 import { buildBrushDataZoom, dotStyle, syncBrushOverlay, type BrushOverlayElements } from "./evilBrush";
 import styles from "./Analytics.module.css";
 
-echarts.use([
-	CanvasRenderer,
-	LineChart,
-	BarChart,
-	SankeyChart,
-	GridComponent,
-	LegendComponent,
-	TooltipComponent,
-	DataZoomComponent,
-]);
+echarts.use([CanvasRenderer, LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent]);
 const palette = ["#10b981", "#f43f5e", "#60a5fa", "#eab308", "#a78bfa", "#22d3ee", "#fb923c"];
 type Chart = ReturnType<typeof echarts.init>;
 function useChart(draw: (chart: Chart, dark: boolean) => undefined | (() => void)) {
@@ -270,7 +262,7 @@ export function EvilArea({
 					<table className="table">
 						<thead>
 							<tr>
-								<th>{aria}</th>
+								<th>{t("nginxions.dashboard.time")}</th>
 								{series.map((s) => (
 									<th key={s.key}>{s.label}</th>
 								))}
@@ -281,7 +273,13 @@ export function EvilArea({
 								<tr key={b.t}>
 									<td>{bucketTitle(b.t)}</td>
 									{series.map((s) => (
-										<td key={s.key}>{b[s.key] == null ? "—" : format(Number(b[s.key]))}</td>
+										<td key={s.key}>
+											{b[s.key] == null
+												? "—"
+												: format === formatCount
+													? intl.formatNumber(Number(b[s.key]))
+													: format(Number(b[s.key]))}
+										</td>
 									))}
 								</tr>
 							))}
@@ -292,53 +290,71 @@ export function EvilArea({
 		</>
 	);
 }
-export function EvilFlow({ actions }: { actions: NonNullable<Traffic["actions"]> }) {
+export function EvilActions({ actions }: { actions: { label: string; value: number; onClick: () => void }[] }) {
 	const ref = useChart((chart, dark) => {
-		const links = actions.map((a) => ({
-			source: t(`nginxions.traffic.kind.${a.kind}`),
-			target: `→ ${a.action}`,
-			value: a.events,
-		}));
-		const nodes = [...new Set(links.flatMap((l) => [l.source, l.target]))].map((name) => ({ name }));
+		const ink = dark ? "#ececf0" : "#232329";
+		const small = chart.getWidth() < 650;
+		chart.off("click");
+		chart.on("click", (event) => {
+			if (event.componentType === "series") actions[event.dataIndex]?.onClick();
+		});
 		chart.setOption(
 			{
 				animation: false,
-				color: palette,
-				tooltip: { renderMode: "richText", confine: true },
+				grid: { top: 4, bottom: 4, left: small ? 4 : 245, right: 85 },
+				xAxis: { type: "value", show: false },
+				yAxis: {
+					type: "category",
+					inverse: true,
+					data: actions.map((a) => a.label),
+					axisTick: { show: false },
+					axisLine: { show: false },
+					axisLabel: { show: !small, color: ink, fontSize: 13, width: 225, overflow: "truncate", margin: 18 },
+				},
 				series: [
 					{
-						type: "sankey",
-						left: 10,
-						right: 10,
-						top: 8,
-						bottom: 8,
-						nodeWidth: 14,
-						nodeGap: 12,
-						data: nodes,
-						links,
+						type: "bar",
+						barWidth: 15,
+						showBackground: true,
+						backgroundStyle: { color: dark ? "#ffffff0d" : "#0000000a", borderRadius: 4 },
 						label: {
-							position: "inside",
-							color: dark ? "#fff" : "#222",
-							fontWeight: 500,
-							backgroundColor: dark ? "#0b0b0cbf" : "#ffffffdd",
-							padding: [3, 5],
-							borderRadius: 4,
+							show: true,
+							position: "right",
+							distance: 10,
+							color: ink,
+							fontWeight: 600,
+							formatter: ({ value }: { value: number }) => intl.formatNumber(value),
 						},
-						levels: [
-							{ depth: 0, label: { position: "right" } },
-							{ depth: 1, label: { position: "left" } },
-						],
-						lineStyle: { color: "gradient", curveness: 0.5, opacity: 0.35 },
-						emphasis: { focus: "adjacency" },
+						data: actions.map((a, i) => ({
+							value: a.value,
+							itemStyle: { color: palette[[1, 2, 4, 0, 3, 5, 6][i % 7]], borderRadius: 4 },
+							...(small
+								? {
+										label: {
+											position: "insideTopLeft",
+											offset: [-4, -23],
+											formatter: () => `${a.label} · ${intl.formatNumber(a.value)}`,
+											fontSize: 11,
+										},
+									}
+								: {}),
+						})),
 					},
 				],
 			},
 			true,
 		);
 	});
-	return <div ref={ref} style={{ height: actions.length ? 250 : 0 }} />;
+	return (
+		<div
+			ref={ref}
+			className={styles.actionBars}
+			style={{ height: actions.length * 54 + 12 }}
+			role="img"
+			aria-label={t("nginxions.dashboard.actions")}
+		/>
+	);
 }
-
 export function EvilSpark({ values, color }: { values: (number | null)[]; color?: string }) {
 	const ref = useChart((chart) => {
 		const tone = color?.includes("series-2") ? palette[1] : color?.includes("series-4") ? palette[2] : palette[0];

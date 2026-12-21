@@ -2477,11 +2477,26 @@
 	"nginxions.crowdsec.version": {
 		"defaultMessage": "Версия"
 	},
+	"nginxions.dashboard.actions": {
+		"defaultMessage": "Действия защиты"
+	},
+	"nginxions.dashboard.any": {
+		"defaultMessage": "Все"
+	},
+	"nginxions.dashboard.bytes": {
+		"defaultMessage": "Б"
+	},
+	"nginxions.dashboard.client": {
+		"defaultMessage": "Клиент"
+	},
 	"nginxions.dashboard.collapse": {
 		"defaultMessage": "Свернуть"
 	},
 	"nginxions.dashboard.compare": {
 		"defaultMessage": "Сравнить"
+	},
+	"nginxions.dashboard.conditions": {
+		"defaultMessage": "Условия"
 	},
 	"nginxions.dashboard.customize": {
 		"defaultMessage": "Настроить"
@@ -2498,11 +2513,17 @@
 	"nginxions.dashboard.explorer": {
 		"defaultMessage": "Детализация"
 	},
+	"nginxions.dashboard.filters": {
+		"defaultMessage": "Фильтры"
+	},
 	"nginxions.dashboard.flat": {
 		"defaultMessage": "Карта"
 	},
 	"nginxions.dashboard.globe": {
 		"defaultMessage": "Глобус"
+	},
+	"nginxions.dashboard.limits": {
+		"defaultMessage": "Объём и задержка"
 	},
 	"nginxions.dashboard.lines": {
 		"defaultMessage": "Линии"
@@ -2510,14 +2531,26 @@
 	"nginxions.dashboard.map": {
 		"defaultMessage": "География"
 	},
+	"nginxions.dashboard.metrics": {
+		"defaultMessage": "Показатели"
+	},
+	"nginxions.dashboard.ms": {
+		"defaultMessage": "мс"
+	},
 	"nginxions.dashboard.remove": {
 		"defaultMessage": "Убрать сравнение"
+	},
+	"nginxions.dashboard.request": {
+		"defaultMessage": "Хост и запрос"
 	},
 	"nginxions.dashboard.reset": {
 		"defaultMessage": "Сбросить"
 	},
 	"nginxions.dashboard.search": {
 		"defaultMessage": "Поиск"
+	},
+	"nginxions.dashboard.server": {
+		"defaultMessage": "Сервер и ответ"
 	},
 	"nginxions.dashboard.sort": {
 		"defaultMessage": "Сортировать по значению"
@@ -2528,8 +2561,14 @@
 	"nginxions.dashboard.summary": {
 		"defaultMessage": "Сводка"
 	},
+	"nginxions.dashboard.time": {
+		"defaultMessage": "Время"
+	},
 	"nginxions.dashboard.timeline": {
 		"defaultMessage": "Динамика"
+	},
+	"nginxions.dashboard.unknown": {
+		"defaultMessage": "Неизвестный хост"
 	},
 	"nginxions.date.clear": {
 		"defaultMessage": "Очистить"

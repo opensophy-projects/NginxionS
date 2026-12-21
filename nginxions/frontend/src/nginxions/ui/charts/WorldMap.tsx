@@ -2,7 +2,7 @@
 // hover, a click filters by the country. Outlines of Natural Earth 1:110m (public domain) in the bundle
 // (worldMap.json, scripts/gen-world-map.mjs): no tiles, nothing is fetched from the internet.
 import cn from "classnames";
-import { useEffect, useState, useMemo, useId, useRef } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import styles from "./charts.module.css";
 import { countryName, formatCount } from "./format";
 
@@ -114,8 +114,8 @@ export function WorldMap({
 }: WorldMapProps) {
 	const map = useWorldMap();
 	const [rotation, rotate] = useState(15);
-	const id = useId();
-	const drag = useRef({ x: 0, angle: 0, moved: false });
+
+	const drag = useRef({ x: 0, angle: 0, moved: false, pointer: -1 });
 	const outlines = useMemo(() => (globe ? map?.countries.map((c) => sphere(c.d)) : null), [globe, map]);
 	const countries = useMemo(
 		() =>
@@ -140,13 +140,29 @@ export function WorldMap({
 				className={styles.mapSvg}
 				style={globe ? { maxHeight: "min(60vh,570px)", touchAction: "pan-y", cursor: "grab" } : undefined}
 				onPointerDown={(e) => {
-					drag.current = { x: e.clientX, angle: rotation, moved: false };
+					if (!globe || !e.isPrimary || e.button !== 0) return;
+					drag.current = { x: e.clientX, angle: rotation, moved: false, pointer: e.pointerId };
 				}}
 				onPointerMove={(e) => {
-					if (!globe || e.buttons !== 1) return;
-					const delta = e.clientX - drag.current.x;
-					if (Math.abs(delta) > 3) drag.current.moved = true;
-					if (drag.current.moved) rotate(drag.current.angle + delta * 0.45);
+					const current = drag.current;
+					if (!globe || current.pointer !== e.pointerId || e.buttons !== 1) return;
+					const delta = e.clientX - current.x;
+					if (!current.moved && Math.abs(delta) > 3) {
+						current.moved = true;
+						e.currentTarget.setPointerCapture(e.pointerId);
+						setHover(null);
+					}
+					if (current.moved)
+						rotate(
+							current.angle +
+								(delta * 230) / Math.min(e.currentTarget.clientWidth, e.currentTarget.clientHeight),
+						);
+				}}
+				onPointerUp={() => {
+					drag.current.pointer = -1;
+				}}
+				onPointerCancel={() => {
+					drag.current.pointer = -1;
 				}}
 				viewBox={globe ? "0 0 500 500" : `0 ${map.top} ${map.width} ${map.height - map.top}`}
 				role="img"
@@ -155,13 +171,7 @@ export function WorldMap({
 			>
 				{globe && (
 					<>
-						<defs>
-							<radialGradient id={id} cx="35%" cy="28%" r="74%">
-								<stop stopColor="#0d9488" stopOpacity=".16" />
-								<stop offset="1" stopColor="#2563eb" stopOpacity=".08" />
-							</radialGradient>
-						</defs>
-						<circle cx="250" cy="250" r="248" fill={`url(#${id})`} stroke="var(--border-strong)" />
+						<circle cx="250" cy="250" r="248" fill="var(--background)" stroke="var(--border-strong)" />
 						{[-180, -120, -60, 0, 60, 120, 180].map((y) => (
 							<ellipse
 								key={y}
@@ -207,6 +217,7 @@ export function WorldMap({
 									: fill(c.c)
 							}
 							onMouseMove={(e) => {
+								if (globe && drag.current.moved && e.buttons === 1) return;
 								const box = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
 								setHover({
 									code: c.c,
@@ -226,17 +237,6 @@ export function WorldMap({
 					);
 				})}
 			</svg>
-			{globe && (
-				<input
-					type="range"
-					min="-180"
-					max="180"
-					style={{ width: "100%", accentColor: color }}
-					value={(((rotation % 360) + 540) % 360) - 180}
-					aria-label={ariaLabel}
-					onChange={(e) => rotate(Number(e.target.value))}
-				/>
-			)}
 			{hover && (
 				<div className={styles.tooltip} style={{ top: hover.y + 14, left: Math.max(0, hover.x - 80) }}>
 					<div className={styles.tooltipTitle}>{hover.name}</div>
@@ -247,14 +247,16 @@ export function WorldMap({
 					</div>
 				</div>
 			)}
-			<div className={styles.scale}>
-				<span>{lowLabel}</span>
-				<span
-					className={styles.scaleBar}
-					style={{ background: `linear-gradient(90deg, var(--background-muted), ${color})` }}
-				/>
-				<span>{highLabel}</span>
-			</div>
+			{!globe && (
+				<div className={styles.scale}>
+					<span>{lowLabel}</span>
+					<span
+						className={styles.scaleBar}
+						style={{ background: `linear-gradient(90deg, var(--background-muted), ${color})` }}
+					/>
+					<span>{highLabel}</span>
+				</div>
+			)}
 		</div>
 	);
 }

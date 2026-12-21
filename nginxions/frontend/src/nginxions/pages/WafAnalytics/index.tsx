@@ -1,21 +1,19 @@
 import { IconFilter, IconX } from "@tabler/icons-react";
 
-import cn from "classnames";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 
 import { HasPermission } from "src/components";
 import { T } from "src/locale";
 import { VIEW } from "src/modules/Permissions";
 import type { TrafficFilters } from "../../api";
 import { countryName, formatBytes, formatMs } from "../../ui/charts/format";
-import { Popover } from "../../ui/Popover";
 
 import hostStyles from "../Hosts/Hosts.module.css";
-import eventStyles from "../WafEvents/Events.module.css";
+
 import styles from "./Analytics.module.css";
 import { FILTER_KEYS, PERIODS, TABS, t, useTrafficParams } from "./common";
 import { LiveNow } from "./Live";
-import { Dashboard } from "./Dashboard";
+import { Dashboard, cards, selectedCards } from "./Dashboard";
 
 const VIEWS = ["live", ...PERIODS] as const;
 
@@ -71,90 +69,214 @@ const filterValue = (key: keyof TrafficFilters, value: string) =>
 export const choiceLabel = (key: keyof TrafficFilters, value: string) =>
 	key === "device" || key === "client" ? t(`nginxions.traffic.${key}.${value}`) : filterValue(key, value);
 
-function AddFilter({ onAdd }: { onAdd: (key: keyof TrafficFilters, value: string) => void }) {
-	const [key, setKey] = useState<keyof TrafficFilters>("host");
-	const [value, setValue] = useState("");
-	const field = FILTER_FIELDS.find((f) => f.key === key) ?? FILTER_FIELDS[0];
+const groups: [string, (keyof TrafficFilters)[]][] = [
+	["request", ["host", "path", "q", "method", "status", "port"]],
+	["client", ["country", "ip", "client", "device", "browser", "os", "referer", "protocol", "tls"]],
+	["server", ["origin", "originStatus", "node", "cache", "contentType", "mitigated", "unknown"]],
+	["limits", ["minMs", "maxMs", "minBytes", "maxBytes"]],
+];
+const text = (key: string) => t(`nginxions.dashboard.${key}`);
+const viewLabel = (p: string) => t(p === "live" ? "nginxions.analytics.live" : `nginxions.events.period.${p}`);
+function Controls({ close }: { close: () => void }) {
+	const { tab, period, filters, live, params, set } = useTrafficParams();
+	const modal = useRef<HTMLDialogElement>(null);
+	useEffect(() => {
+		const node = modal.current;
+		node?.showModal();
+		return () => node?.close();
+	}, []);
+	const [draft, update] = useState(filters);
+	const [view, changeView] = useState<string>(live ? "live" : period);
+	const [metrics, showMetrics] = useState(false);
+	const [chosen, choose] = useState(selectedCards(tab, params.get("cards")));
+	const [search, find] = useState("");
+	const defaults = selectedCards(tab, null);
+	const apply = () => {
+		const conditions = Object.fromEntries(FILTER_KEYS.map((key) => [key, draft[key]?.trim() || null]));
+		set({
+			...conditions,
+			period: view === "24h" ? null : view,
+			cards:
+				chosen.map((c) => c.id).join(",") === defaults.map((c) => c.id).join(",")
+					? null
+					: chosen.map((c) => c.id).join(","),
+		});
+		close();
+	};
 	return (
-		<Popover
-			ariaLabel={t("nginxions.traffic.filter.add")}
-			title={<T id="nginxions.traffic.filter.add" />}
-			width="20rem"
-			triggerClassName={hostStyles.tool}
-			activeClassName={hostStyles.toolOn}
-			trigger={
-				<>
-					<IconFilter size={16} />
-					<span className={hostStyles.toolText}>
-						<T id="nginxions.traffic.filter.add" />
-					</span>
-				</>
-			}
-		>
-			{(close) => (
-				<form
-					className={styles.filterForm}
-					onSubmit={(e) => {
-						e.preventDefault();
-						const v = field.choices && !value ? field.choices[0] : value.trim();
-						if (!v) return;
-						onAdd(key, v);
-						setValue("");
-						close();
-					}}
-				>
-					<label htmlFor="nginxions-traffic-filter-field" className="form-label small">
-						<T id="nginxions.traffic.filter.field" />
-					</label>
-					<select
-						id="nginxions-traffic-filter-field"
-						className="form-select form-select-sm"
-						value={key}
-						onChange={(e) => {
-							setKey(e.target.value as keyof TrafficFilters);
-							setValue("");
+		<dialog ref={modal} className={styles.dialog} aria-label={text("filters")} onCancel={close}>
+			<form
+				onSubmit={(e) => {
+					e.preventDefault();
+					apply();
+				}}
+			>
+				<div className={styles.heading}>
+					<h2>{text("filters")}</h2>
+					<button className="btn btn-sm ms-auto" type="button" aria-label={t("cancel")} onClick={close}>
+						<IconX size={17} />
+					</button>
+				</div>
+				<div className={styles.heading}>
+					<button
+						type="button"
+						className="btn btn-sm"
+						aria-pressed={!metrics}
+						onClick={() => showMetrics(false)}
+					>
+						{text("conditions")}
+					</button>
+					<button
+						type="button"
+						className="btn btn-sm"
+						aria-pressed={metrics}
+						onClick={() => showMetrics(true)}
+					>
+						{text("metrics")} · {chosen.length}/{cards.length}
+					</button>
+				</div>
+				<div className={styles.content} key={String(metrics)}>
+					{metrics ? (
+						<>
+							<input
+								className="form-control"
+								type="search"
+								aria-label={text("search")}
+								placeholder={text("search")}
+								value={search}
+								onChange={(e) => find(e.target.value)}
+							/>
+							<div className={styles.picker}>
+								{TABS.map((x) => (
+									<fieldset key={x}>
+										<legend>{t(`nginxions.traffic.tab.${x}`)}</legend>
+										{cards
+											.filter(
+												(c) =>
+													c.tab === x &&
+													t(`nginxions.traffic.${c.key}`)
+														.toLowerCase()
+														.includes(search.toLowerCase()),
+											)
+											.map((c) => (
+												<label key={c.id}>
+													<input
+														type="checkbox"
+														checked={chosen.includes(c)}
+														disabled={chosen.includes(c) && chosen.length === 1}
+														onChange={() =>
+															choose(
+																chosen.includes(c)
+																	? chosen.filter((y) => y !== c)
+																	: [...chosen, c],
+															)
+														}
+													/>
+													{t(`nginxions.traffic.${c.key}`)}
+												</label>
+											))}
+									</fieldset>
+								))}
+							</div>
+						</>
+					) : (
+						<>
+							<div className={styles.heading}>
+								<strong>{t("nginxions.events.period")}</strong>
+								{VIEWS.map((p) => (
+									<button
+										type="button"
+										key={p}
+										className="btn btn-sm"
+										aria-pressed={view === p}
+										onClick={() => changeView(p)}
+									>
+										{viewLabel(p)}
+									</button>
+								))}
+							</div>
+							{groups.map(([group, keys]) => (
+								<fieldset key={group} className={styles.fields}>
+									<legend>{text(group)}</legend>
+									{keys.map((key) => {
+										const field = FILTER_FIELDS.find((f) => f.key === key);
+										const value = draft[key] ?? "";
+										const change = (v: string) => update((prev) => ({ ...prev, [key]: v }));
+										const unit = key.endsWith("Ms")
+											? text("ms")
+											: key.endsWith("Bytes")
+												? text("bytes")
+												: "";
+										return (
+											<label key={key} htmlFor={`analytics-${key}`}>
+												{key === "unknown"
+													? text("unknown")
+													: t(`nginxions.traffic.filter.${key}`)}
+												{unit && ` (${unit})`}
+												{field?.choices ? (
+													<select
+														name={key}
+														id={`analytics-${key}`}
+														className="form-select"
+														value={value}
+														onChange={(e) => change(e.target.value)}
+													>
+														<option value="">{text("any")}</option>
+														{value && !field.choices.includes(value) && (
+															<option value={value}>{value}</option>
+														)}
+														{field.choices.map((v) => (
+															<option key={v} value={v}>
+																{choiceLabel(key, v)}
+															</option>
+														))}
+													</select>
+												) : (
+													<input
+														className="form-control"
+														type={unit ? "number" : "text"}
+														min={unit ? 0 : undefined}
+														step="any"
+														name={key}
+														id={`analytics-${key}`}
+														placeholder={field?.placeholder}
+														value={value}
+														onChange={(e) => change(e.target.value)}
+													/>
+												)}
+											</label>
+										);
+									})}
+								</fieldset>
+							))}
+						</>
+					)}
+				</div>
+				<div className={styles.heading}>
+					<button
+						className="btn btn-sm"
+						type="button"
+						onClick={() => {
+							if (metrics) {
+								choose(defaults);
+								find("");
+							} else {
+								update({});
+								changeView("24h");
+							}
 						}}
 					>
-						{FILTER_FIELDS.map((f) => (
-							<option key={f.key} value={f.key}>
-								{t(`nginxions.traffic.filter.${f.key}`)}
-							</option>
-						))}
-					</select>
-					<label htmlFor="nginxions-traffic-filter-value" className="form-label small mt-2">
-						<T id="nginxions.traffic.filter.value" />
-					</label>
-					{field.choices ? (
-						<select
-							id="nginxions-traffic-filter-value"
-							className="form-select form-select-sm"
-							value={value || field.choices[0]}
-							onChange={(e) => setValue(e.target.value)}
-						>
-							{field.choices.map((c) => (
-								<option key={c} value={c}>
-									{choiceLabel(key, c)}
-								</option>
-							))}
-						</select>
-					) : (
-						<input
-							id="nginxions-traffic-filter-value"
-							className="form-control form-control-sm"
-							placeholder={field.placeholder}
-							value={value}
-							autoComplete="off"
-							onChange={(e) => setValue(e.target.value)}
-						/>
-					)}
-					<div className="mt-3 text-end">
-						<button type="submit" className="btn btn-sm btn-primary">
-							<T id="nginxions.traffic.filter.apply" />
-						</button>
-					</div>
-				</form>
-			)}
-		</Popover>
+						{text("reset")}
+					</button>
+					<button className="btn btn-sm ms-auto" type="button" onClick={close}>
+						{t("cancel")}
+					</button>
+					<button className="btn btn-primary" type="submit">
+						{t("nginxions.traffic.filter.apply")}
+					</button>
+				</div>
+			</form>
+		</dialog>
 	);
 }
 
@@ -193,78 +315,38 @@ export function FilterChips({
 	);
 }
 
-function AnalyticsPage() {
-	const { live, period, tab, filters, set } = useTrafficParams();
-	const filter = (key: keyof TrafficFilters, value: string) => set({ [key]: value });
-	const clear = () => set(Object.fromEntries(FILTER_KEYS.map((k) => [k, null])));
-
+export function AnalyticsPage() {
+	const { live, period, filters, set } = useTrafficParams();
+	const [open, toggle] = useState(false);
+	const active = FILTER_KEYS.filter((k) => filters[k]);
 	return (
 		<div className={hostStyles.page}>
-			<div className={hostStyles.head}>
-				<div>
-					<h1 className={hostStyles.title}>
-						<T id="nginxions.analytics" />
-					</h1>
-					<p className={hostStyles.subtitle}>
-						<T id="nginxions.traffic.description" />
-					</p>
-				</div>
+			<div className={styles.heading}>
+				<h1 className={hostStyles.title}>
+					<T id="nginxions.analytics" />
+				</h1>
+				<button type="button" aria-haspopup="dialog" className="btn ms-auto" onClick={() => toggle(true)}>
+					<IconFilter size={17} />
+					{text("filters")} · {viewLabel(live ? "live" : period)}
+					{active.length > 0 && ` (${active.length})`}
+				</button>
 			</div>
-
-			<ul className="nav nav-tabs">
-				{TABS.map((x) => (
-					<li key={x} className="nav-item">
-						<button
-							type="button"
-							className={cn("nav-link", { active: tab === x })}
-							onClick={() =>
-								set({
-									tab: x === "requests" ? null : x,
-									timeline: null,
-									compare: null,
-									map: null,
-									distribution: null,
-									explorer: null,
-									layer: null,
-									cards: null,
-								})
-							}
-						>
-							<T id={`nginxions.traffic.tab.${x}`} />
-						</button>
-					</li>
-				))}
-			</ul>
-
-			<div className={hostStyles.toolbar}>
-				<AddFilter onAdd={filter} />
-				<div className={eventStyles.periods} role="group" aria-label={t("nginxions.events.period")}>
-					{VIEWS.map((p) => {
-						const on = p === "live" ? live : !live && period === p;
-						return (
-							<button
-								key={p}
-								type="button"
-								className={cn(eventStyles.period, on && eventStyles.periodOn)}
-								aria-pressed={on}
-								onClick={() => set({ period: p === "24h" ? null : p })}
-							>
-								<T id={p === "live" ? "nginxions.analytics.live" : `nginxions.events.period.${p}`} />
-							</button>
-						);
-					})}
+			{open && <Controls close={() => toggle(false)} />}
+			{active.length > 0 && (
+				<div className={styles.chips}>
+					{active.map((k) => (
+						<span className={styles.chip} key={k}>
+							{t(`nginxions.traffic.filter.${k}`)} ·{" "}
+							<span className={styles.chipValue}>{filterValue(k, filters[k] ?? "")}</span>
+						</span>
+					))}
 				</div>
-			</div>
-
-			<FilterChips filters={filters} remove={(k) => set({ [k]: null })} clear={clear} />
-
+			)}
 			{live && <LiveNow host={filters.host ?? ""} />}
-
-			<Dashboard filter={filter} />
+			<Dashboard filter={(key, value) => set({ [key]: value })} />
 		</div>
 	);
 }
-
 const WafAnalytics = () => (
 	<HasPermission rbac="analytics" permission={VIEW} pageLoading loadingNoLogo>
 		<AnalyticsPage />

@@ -60,7 +60,7 @@ export const navigation: NavItem[] = [
 	{
 		id: "analytics",
 		label: "nginxions.nav.analytics",
-		tabs: [
+		items: [
 			{ id: "waf-analytics", label: "nginxions.analytics", to: "/waf/analytics", rbac: "analytics" },
 			{ id: "waf-events", label: "nginxions.waf.events", to: "/waf/events", rbac: "waf_events" },
 			{ id: "blocks", label: "nginxions.nav.blocks", to: "/analytics/blocks", rbac: "crowdsec" },

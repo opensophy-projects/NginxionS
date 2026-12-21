@@ -2477,11 +2477,26 @@
 	"nginxions.crowdsec.version": {
 		"defaultMessage": "Version"
 	},
+	"nginxions.dashboard.actions": {
+		"defaultMessage": "Security actions"
+	},
+	"nginxions.dashboard.any": {
+		"defaultMessage": "All"
+	},
+	"nginxions.dashboard.bytes": {
+		"defaultMessage": "B"
+	},
+	"nginxions.dashboard.client": {
+		"defaultMessage": "Client"
+	},
 	"nginxions.dashboard.collapse": {
 		"defaultMessage": "Collapse"
 	},
 	"nginxions.dashboard.compare": {
 		"defaultMessage": "Compare"
+	},
+	"nginxions.dashboard.conditions": {
+		"defaultMessage": "Conditions"
 	},
 	"nginxions.dashboard.customize": {
 		"defaultMessage": "Customize"
@@ -2498,11 +2513,17 @@
 	"nginxions.dashboard.explorer": {
 		"defaultMessage": "Explorer"
 	},
+	"nginxions.dashboard.filters": {
+		"defaultMessage": "Filters"
+	},
 	"nginxions.dashboard.flat": {
 		"defaultMessage": "Map"
 	},
 	"nginxions.dashboard.globe": {
 		"defaultMessage": "Globe"
+	},
+	"nginxions.dashboard.limits": {
+		"defaultMessage": "Size and latency"
 	},
 	"nginxions.dashboard.lines": {
 		"defaultMessage": "Lines"
@@ -2510,14 +2531,26 @@
 	"nginxions.dashboard.map": {
 		"defaultMessage": "Geography"
 	},
+	"nginxions.dashboard.metrics": {
+		"defaultMessage": "Metrics"
+	},
+	"nginxions.dashboard.ms": {
+		"defaultMessage": "ms"
+	},
 	"nginxions.dashboard.remove": {
 		"defaultMessage": "Remove comparison"
+	},
+	"nginxions.dashboard.request": {
+		"defaultMessage": "Host and request"
 	},
 	"nginxions.dashboard.reset": {
 		"defaultMessage": "Reset"
 	},
 	"nginxions.dashboard.search": {
 		"defaultMessage": "Search"
+	},
+	"nginxions.dashboard.server": {
+		"defaultMessage": "Server and response"
 	},
 	"nginxions.dashboard.sort": {
 		"defaultMessage": "Sort by value"
@@ -2528,8 +2561,14 @@
 	"nginxions.dashboard.summary": {
 		"defaultMessage": "Summary"
 	},
+	"nginxions.dashboard.time": {
+		"defaultMessage": "Time"
+	},
 	"nginxions.dashboard.timeline": {
 		"defaultMessage": "Timeline"
+	},
+	"nginxions.dashboard.unknown": {
+		"defaultMessage": "Unknown host"
 	},
 	"nginxions.date.clear": {
 		"defaultMessage": "Clear"

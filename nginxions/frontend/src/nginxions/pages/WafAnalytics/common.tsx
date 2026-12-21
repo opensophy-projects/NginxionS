@@ -120,9 +120,11 @@ type Labeler = (value: string) => React.ReactNode;
  */
 export function Rankings({
 	items,
+	tools,
 	emptyText,
 	format = formatCount,
 }: {
+	tools?: React.ReactNode;
 	items: {
 		key: string;
 		label: React.ReactNode;
@@ -136,7 +138,7 @@ export function Rankings({
 }) {
 	const [query, search] = useState("");
 	const [ascending, sort] = useState(false);
-	if (!items.length) return <p className={styles.note}>{emptyText}</p>;
+	if (!items.length && !tools) return <p className={styles.note}>{emptyText}</p>;
 	const visible = items
 		.filter((row) =>
 			[row.title, row.key, typeof row.label === "string" ? row.label : ""]
@@ -147,7 +149,8 @@ export function Rankings({
 		.sort((a, b) => (ascending ? a.value - b.value : b.value - a.value));
 	return (
 		<>
-			<div className={styles.heading}>
+			<div className={tools ? styles.geoTools : styles.heading}>
+				{tools}
 				<input
 					type="search"
 					className="form-control"
@@ -185,7 +188,7 @@ export function Rankings({
 					))}
 				</tbody>
 			</table>
-			{!visible.length && <p>{t("nginxions.traffic.no-data")}</p>}
+			{!visible.length && <p>{items.length ? t("nginxions.traffic.no-data") : emptyText}</p>}
 		</>
 	);
 }

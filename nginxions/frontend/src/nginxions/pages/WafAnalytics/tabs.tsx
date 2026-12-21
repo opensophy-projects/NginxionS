@@ -6,7 +6,7 @@ import { T } from "src/locale";
 import type { AnalyticsPeriod, Bucket, EventRow, OriginEndpoint, TopRow, Traffic, TrafficFilters } from "../../api";
 import { Admonition } from "../../ui/Admonition";
 
-import { EvilArea, EvilFlow } from "./EvilCharts";
+import { EvilArea, EvilActions } from "./EvilCharts";
 import type { AreaSeries } from "../../ui/charts/AreaChart";
 import {
 	countryCode,
@@ -98,39 +98,11 @@ function Geography({
 	}
 	const sorted = [...values.entries()].sort((a, b) => b[1] - a[1]);
 	return (
-		<Panel
-			title={title}
-			wide
-			action={
-				<div className={styles.switches}>
-					{action}
-					{metric === "requests" && (
-						<select
-							className="form-select"
-							aria-label={unit}
-							value={layer ?? ""}
-							onChange={(e) => set({ trafficLayer: e.target.value })}
-						>
-							<option value="">{unit}</option>
-							<option value="passed">{t("nginxions.traffic.series.passed")}</option>
-							<option value="bytes">{t("nginxions.traffic.kpi.bytes")}</option>
-						</select>
-					)}
-					<button
-						type="button"
-						className="btn btn-sm"
-						aria-pressed={globe}
-						onClick={() => set({ earth: globe ? null : "3d" })}
-					>
-						{t(globe ? "nginxions.dashboard.flat" : "nginxions.dashboard.globe")}
-					</button>
-				</div>
-			}
-		>
+		<Panel title={title} wide>
 			<div className={styles.geo}>
 				<WorldMap
 					values={values}
-					color={color}
+					color={globe ? "var(--foreground)" : color}
 					globe={globe}
 					format={format}
 					unit={
@@ -147,6 +119,31 @@ function Geography({
 				/>
 				<div className={styles.geoList}>
 					<Rankings
+						tools={
+							<>
+								{action}
+								{metric === "requests" && (
+									<select
+										className="form-select"
+										aria-label={unit}
+										value={layer ?? ""}
+										onChange={(e) => set({ trafficLayer: e.target.value })}
+									>
+										<option value="">{unit}</option>
+										<option value="passed">{t("nginxions.traffic.series.passed")}</option>
+										<option value="bytes">{t("nginxions.traffic.kpi.bytes")}</option>
+									</select>
+								)}
+								<button
+									type="button"
+									className="btn btn-sm"
+									aria-pressed={globe}
+									onClick={() => set({ earth: globe ? null : "3d" })}
+								>
+									{t(globe ? "nginxions.dashboard.flat" : "nginxions.dashboard.globe")}
+								</button>
+							</>
+						}
 						emptyText={t("nginxions.traffic.map.empty")}
 						format={format}
 						items={sorted.map(([code, v]) => ({
@@ -613,6 +610,17 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 	}));
 	const events = (filters: Record<string, string>) =>
 		navigate(`/waf/events?${new URLSearchParams({ period, kind: "agents", ...filters })}`);
+	const actions = (data.actions ?? [])
+		.map((a) => {
+			const id = ACTION_LABEL[`${a.kind}:${a.action.toLowerCase()}`];
+			return {
+				key: `${a.kind}:${a.action}`,
+				label: id ? t(id) : `${t(`nginxions.traffic.kind.${a.kind}`)}: ${a.action}`,
+				value: a.events,
+				onClick: () => events({ kind: a.kind, action: a.action }),
+			};
+		})
+		.sort((a, b) => b.value - a.value);
 	const tl = data.timeline;
 	return {
 		"kpi.requests": (
@@ -733,19 +741,8 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 		),
 		"security-actions": (
 			<Panel title={<T id="nginxions.traffic.security-actions" />}>
-				{!!data.actions?.length && <EvilFlow actions={data.actions} />}
-				<Rankings
-					emptyText={t("nginxions.traffic.no-attacks")}
-					items={(data.actions ?? []).map((a) => {
-						const id = ACTION_LABEL[`${a.kind}:${a.action.toLowerCase()}`];
-						return {
-							key: `${a.kind}:${a.action}`,
-							label: id ? t(id) : `${t(`nginxions.traffic.kind.${a.kind}`)}: ${a.action}`,
-							value: a.events,
-							onClick: () => events({ kind: a.kind, action: a.action }),
-						};
-					})}
-				/>
+				{!!actions.length && <EvilActions actions={actions} />}
+				<Rankings emptyText={t("nginxions.traffic.no-attacks")} items={actions} />
 			</Panel>
 		),
 		"attack-map": (
@@ -761,19 +758,18 @@ function SecurityTab({ data, period, filter, navigate, mapOf, setMapOf }: TabPro
 				color="var(--series-2)"
 				filter={mapOf === "mitigated" ? (code) => filter("country", code) : undefined}
 				action={
-					<div className={styles.toggle} role="group">
+					<select
+						className="form-select"
+						aria-label={t("nginxions.traffic.attack-map")}
+						value={mapOf}
+						onChange={(e) => setMapOf(e.target.value === "mitigated" ? "mitigated" : "attacks")}
+					>
 						{(["attacks", "mitigated"] as const).map((m) => (
-							<button
-								key={m}
-								type="button"
-								aria-pressed={mapOf === m}
-								className={cn(styles.toggleItem, mapOf === m && styles.toggleOn)}
-								onClick={() => setMapOf(m)}
-							>
-								<T id={`nginxions.traffic.map.${m}`} />
-							</button>
+							<option key={m} value={m}>
+								{t(`nginxions.traffic.map.${m}`)}
+							</option>
 						))}
-					</div>
+					</select>
 				}
 			/>
 		),

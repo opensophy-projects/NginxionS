@@ -211,7 +211,7 @@ const PROPS: Record<string, Record<string, unknown>> = {
 	"pages/Crowdsec/Settings.tsx SettingsTab": { data: f.crowdsecSettings, refresh: noop },
 	Rankings: { items: [{ key: "DE", label: "Germany", value: 3 }], emptyText: "none" },
 	UnknownHosts: { data: f.traffic },
-	EvilFlow: { actions: f.traffic.actions },
+	EvilActions: { actions: [{ label: "Prevent", value: 4, onClick: noop }] },
 	EvilArea: {
 		data: f.traffic.timeline,
 		period: "24h",
