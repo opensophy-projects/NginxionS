@@ -15,8 +15,13 @@ RUN curl -fsSL --retry 3 https://nginx.org/download/nginx-1.28.1.tar.gz -o nginx
 # Context for this target only: the pinned upstream attachment archive.
 FROM nginx-headers AS reference-build
 COPY . /reference
+# Use the platform-specific search order from configure. A filesystem walk
+# can put src/os/win32 before src/os/unix on Linux.
 RUN mkdir -p /baseline/lib && ln -s /nginx /baseline/nginx-src && \
-    find src objs -type d > include_paths.mk && printf '\n' > cc_flags.mk && \
+    make -s -f objs/Makefile --eval='i0-includes: ; @printf "%s\n" $(filter-out -I,$(ALL_INCS))' \
+        i0-includes > include_paths.mk && \
+    grep -Fxq src/os/unix include_paths.mk && ! grep -Fxq src/os/win32 include_paths.mk && \
+    printf '\n' > cc_flags.mk && \
     cmake -S /reference -B /baseline-build -DCMAKE_INSTALL_PREFIX=/baseline \
         -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -lz" && \
     cmake --build /baseline-build --target ngx_module -j2 && \
