@@ -15,8 +15,9 @@ API = "gateway.networking.k8s.io/v1"
 def manifests(profile, app, edge, agent, policy, port, name, namespace, gateway_class=None, test=False):
     if not 1 <= port <= 65535 or port == 9080:
         raise ValueError("invalid loopback application port")
-    def resource(api, kind, spec):
-        return {"apiVersion": api, "kind": kind, "metadata": {"name": name, "namespace": namespace}, "spec": spec}
+
+    def resource(api, kind, spec, resource_name=name):
+        return {"apiVersion": api, "kind": kind, "metadata": {"name": resource_name, "namespace": namespace}, "spec": spec}
 
     pull = "Never" if test else "IfNotPresent"
     sidecar = pods.agent()
@@ -39,10 +40,15 @@ def manifests(profile, app, edge, agent, policy, port, name, namespace, gateway_
         "spec": {"automountServiceAccountToken": False, "initContainers": [sidecar], "volumes": volumes,
                  "containers": [attachment, application]}}})
     service = resource("v1", "Service", {"selector": labels, "ports": [{"name": "http", "port": 9080}]})
+    # kgateway creates its own Service and Deployment named after the Gateway.
+    # Sharing that name with the backend merges the two Services during reconciliation.
+    gateway_name = name + "-gw" if profile == "gateway-kgateway" else name
+    if len(gateway_name) > 63:
+        raise ValueError("gateway name exceeds 63 characters including controller suffix")
     gateway = resource(API, "Gateway", {"gatewayClassName": gateway_class or GATEWAYS[profile],
         "listeners": [{"name": "web", "protocol": "HTTP", "port": 8000 if profile == "gateway-traefik" else 80,
-                       "allowedRoutes": {"namespaces": {"from": "Same"}}}]})
-    route = resource(API, "HTTPRoute", {"parentRefs": [{"name": name}],
+                       "allowedRoutes": {"namespaces": {"from": "Same"}}}]}, gateway_name)
+    route = resource(API, "HTTPRoute", {"parentRefs": [{"name": gateway_name}],
         "rules": [{"backendRefs": [{"name": name, "port": 9080}]}]})
     return {"apiVersion": "v1", "kind": "List", "items": [deployment, service, gateway, route]}
 
@@ -139,12 +145,17 @@ def run(profile, logs, verify, eventually, check_agent_config):
     apply("v1", "Pod", "i0-client", spec={"automountServiceAccountToken": False, "containers": [
         {"name": "client", "image": ORIGIN, "command": ["python", "-c", "import time; time.sleep(1800)"]}]})
     objects = manifests(profile, ORIGIN, "i0-edge:local", "i0-agent:local", "i0-policy", 8000, name, "default", test=True)
+    gateway_name = next(o["metadata"]["name"] for o in objects["items"] if o["kind"] == "Gateway")
     kubectl("apply", "-f", "-", data=json.dumps(objects))
     kubectl("wait", "pod/i0-client", "--for=condition=Ready", "--timeout=180s")
-    kubectl("wait", "gateway.gateway.networking.k8s.io/" + name, "--for=condition=Programmed", "--timeout=300s")
-    eventually(lambda: accepted(json.loads(kubectl("get", "httproute", name, "-o", "json")), name, controller), 180)
+    kubectl("wait", "gateway.gateway.networking.k8s.io/" + gateway_name, "--for=condition=Programmed", "--timeout=300s")
+    eventually(lambda: accepted(json.loads(kubectl("get", "httproute", name, "-o", "json")), gateway_name, controller), 180)
     # A fresh, single-controller cluster must have exactly one public HTTP Service.
     services = json.loads(kubectl("get", "svc", "-A", "-o", "json"))["items"]
+    backend = next(s["spec"] for s in services if s["metadata"]["namespace"] == "default"
+                   and s["metadata"]["name"] == name)
+    if backend["type"] != "ClusterIP" or [p["port"] for p in backend["ports"]] != [9080]:
+        raise AssertionError(f"controller changed protected backend Service: {backend}")
     ip, = [s["spec"]["clusterIP"] for s in services if s["spec"]["type"] == "LoadBalancer"
            and any(p["port"] == 80 for p in s["spec"]["ports"])]
 

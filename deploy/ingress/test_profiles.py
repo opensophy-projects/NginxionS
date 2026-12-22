@@ -73,7 +73,13 @@ class ProfilesTest(unittest.TestCase):
                 deployment, service, gw, route = bundle["items"]
                 self.assertEqual(gw["spec"]["gatewayClassName"], cls)
                 self.assertEqual(gw["spec"]["listeners"][0]["port"], 8000 if cls == "traefik" else 80)
-                self.assertEqual(route["spec"]["parentRefs"], [{"name": "web"}])
+                parent = gw["metadata"]["name"]
+                self.assertEqual(route["spec"]["parentRefs"], [{"name": parent}])
+                if profile == "gateway-kgateway":
+                    self.assertNotEqual(parent, service["metadata"]["name"])
+                    self.assertNotEqual(parent, deployment["metadata"]["name"])
+                else:
+                    self.assertEqual(parent, "web")
                 self.assertEqual(route["spec"]["rules"], [{"backendRefs": [{"name": "web", "port": 9080}]}])
                 self.assertEqual(service["spec"]["ports"], [{"name": "http", "port": 9080}])
                 template = deployment["spec"]["template"]

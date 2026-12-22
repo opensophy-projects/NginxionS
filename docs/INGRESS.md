@@ -85,6 +85,8 @@ Ingress API остаётся в Kubernetes. Проект community ingress-nginx
 | gateway-traefik | Traefik chart 39.0.8 с kubernetesGateway | traefik | 8000, Service 80 |
 | gateway-kong | Kong chart 2.52.0 с KIC и unmanaged GatewayClass | kong | 80 |
 
+В профиле `gateway-kgateway` шлюз получает суффикс `-gw`. Например, для `--name web` контроллер создаёт Service и Deployment `web-gw`, а приложение сохраняет имя `web` и внутренний порт 9080.
+
 Путь запроса — HTTPRoute → Service на порту 9080 → edge в Pod приложения → проверка через IPC у локального агента → приложение на loopback. Нужен только выбранный контроллер. Профиль `envoy-gateway` с SecurityPolicy и проверкой ext_authz на самом шлюзе остаётся отдельным вариантом.
 
 ### Установка поверх существующего контроллера
