@@ -6,6 +6,7 @@ their addresses available to the controllers without host mounts in pods.
 import json
 import subprocess
 import time
+import sys
 
 from profiles import KUBE
 
@@ -15,13 +16,29 @@ HEADERS = ["x-forwarded-for", "x-forwarded-proto", "content-type", "x-request-id
 
 
 def kubectl(*args, data=None):
-    return subprocess.check_output(["kubectl", "--context", CONTEXT, *args], input=data, text=True).strip()
+    result = subprocess.run(["kubectl", "--context", CONTEXT, *args], input=data, text=True, capture_output=True)
+    if result.stderr:
+        print(result.stderr, file=sys.stderr, end="")
+    result.check_returncode()
+    return result.stdout.strip()
 
 
 def apply(api, kind, name, **options):
     obj = {"apiVersion": api, "kind": kind, "metadata": {"name": name, "namespace": "default"}}
     obj["metadata"].update(options.pop("meta", {}))
-    kubectl("apply", "-f", "-", data=json.dumps({**obj, **options}))
+    admission = kind == "Ingress" and options["spec"].get("ingressClassName") == "nginx"
+    if admission:
+        wait_backend("ingress-nginx", "ingress-nginx-controller-admission")
+    for attempt in range(30):
+        try:
+            return kubectl("apply", "-f", "-", data=json.dumps({**obj, **options}))
+        except subprocess.CalledProcessError as error:
+            msg = error.stderr or ""
+            if (not admission or attempt == 29 or
+                    'failed calling webhook "validate.nginx.ingress.kubernetes.io"' not in msg or
+                    not any(e in msg for e in ("connection refused", "no endpoints available"))):
+                raise
+            time.sleep(2)
 
 
 def service(name, ip, port):

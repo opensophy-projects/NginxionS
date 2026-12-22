@@ -4,8 +4,6 @@ import json
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-NPMPLUS = "docker.io/zoeyvid/npmplus:latest@sha256:c09da833245f9b91ceef1e3831ddb98e5f519a753601e29354832801fbe61216"
-NPM = "docker.io/jc21/nginx-proxy-manager:2.12.6@sha256:dc9ccd92d8c534a4b9da7283c1b28f57b76d7980a45583270e5da492819f47c2"
 NGINX = "docker.io/library/nginx:1.28.1-alpine@sha256:26bd4e6d51ae79a41ccb4d6e379be19fca8f7e34f6cb6e3fb7a140da2f73d6f3"
 KONG = "docker.io/library/kong:3.9.1@sha256:9f749b03265c67476119cbaae3966bb61beb3c1e474d9ba5aa2c1d6d4c28a66f"
 # forward-auth must buffer the original body for reuse by the application.
@@ -16,19 +14,24 @@ TRAEFIK = "docker.io/library/traefik:v3.6.13@sha256:6f4b3a3b43d82dd33ed740cc3d6b
 ORIGIN = "docker.io/library/python:3.13-alpine@sha256:8f4d8ec8d5b2dfa4e337d6d8daf296a1f71203635ba2a1986873e3f617ec8391"
 CONTRIB = "docker.io/envoyproxy/envoy:contrib-v1.36.2@sha256:0324838d3d97f980b5208eb55a62aed6b4914edf800bb6021b284dde96a3b3e0"
 DEBIAN = "docker.io/library/debian:bookworm-slim@sha256:89752e4ca018819124905ecbc6990f385c0e2aab3b7cf7ccb104d7ad3fc5ab5b"
-NGINX_FAMILY = {"nginx": NGINX, "nginx-proxy-manager": NPM, "npmplus": NPMPLUS, "swag": SWAG}
+NGINX_FAMILY = {"nginx": NGINX, "swag": SWAG}
 KUBE = {"ingress-nginx": "v1.14.1", "istio": "1.28.2", "envoy-gateway": "v1.6.1"}
 IMAGES = {**NGINX_FAMILY, "nginx-native": DEBIAN, "traefik": TRAEFIK, "envoy": ENVOY, "envoy-go": CONTRIB,
           "kong": KONG, "kong-lua": KONG, "apisix": APISIX}
 PODS = ("ingress-nginx-native", "traefik-ingress", "kong-k8s", "apisix-k8s")
 MUSL = {"nginx-musl": "1.28.1", "swag-native": "1.30.9", "ingress-nginx-native": "1.27.1"}
 IMAGES.update({"nginx-musl": NGINX, "swag-native": SWAG})
-PROFILES = [*IMAGES, *KUBE, *PODS]
+GATEWAYS = {"gateway-envoy": "eg", "gateway-kgateway": "kgateway", "gateway-nginx": "nginx",
+            "gateway-cilium": "cilium", "gateway-istio": "istio", "gateway-traefik": "traefik",
+            "gateway-kong": "kong"}
+PROFILES = [*IMAGES, *KUBE, *PODS, *GATEWAYS]
 NATIVE = {"nginx-native", "kong-lua", "envoy-go", "kong-k8s", *MUSL}
 HEADERS_ONLY = {*NGINX_FAMILY, "ingress-nginx"}
 
 
 def protocol(name):
+    if name in GATEWAYS:
+        return "gateway"
     if name in NATIVE:
         return "native"
     return "envoy" if name in ("envoy", "istio", "envoy-gateway") else "forward"
@@ -52,8 +55,7 @@ def proxy(name, bundle):
     """Return docker run arguments for the selected data plane, listening on 8080."""
     image = IMAGES[name]
     if name in NGINX_FAMILY:
-        engine = "/usr/local/nginx/sbin/nginx" if name == "npmplus" else "/usr/sbin/nginx"
-        return ["--user", "1000:0", *mount("nginx.conf", "/tmp/i0.conf"), "--entrypoint", engine, image,
+        return ["--user", "1000:0", *mount("nginx.conf", "/tmp/i0.conf"), "--entrypoint", "/usr/sbin/nginx", image,
                 "-e", "stderr", "-c", "/tmp/i0.conf"]
     if name == "traefik":
         return [*mount("forward-auth.yml", "/etc/i0.yml"), image, "--global.checknewversion=false",

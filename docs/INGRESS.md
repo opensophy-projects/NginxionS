@@ -2,7 +2,7 @@
 
 [План NGFW](roadmap2.md#i0-восстановление-ingress-интеграций) · [Реестр версий и аргументов запуска](../deploy/ingress/profiles.py) · [Задания CI](../.github/workflows/ingress.yml)
 
-Клиент обращается к выбранному прокси. Прокси передаёт запрос на проверку и сам вызывает приложение после разрешения. Политику загружает локальный агент open-appsec. На пути Traefik, Envoy, Istio и Envoy Gateway нет отдельного NGINX. Для Kubernetes проверяется конкретный контроллер. Панель NginxionS, управление сертификатами, текущая сборка NPMplus и выбор прокси в GUI в I0 не меняются.
+Клиент обращается к выбранному прокси. Проверка выполняется в прокси, через внешний HTTP-вызов или на входе в Pod приложения. Политику загружает локальный агент open-appsec. NGINX — один из вариантов. Профили панелей на базе NGINX исключены, существующая панель NginxionS и основной Compose сохранены.
 
 ## Где оригиналы и как повторить сравнение
 
@@ -12,9 +12,9 @@
 python3 deploy/ingress/upstream.py ../i0-sources --archives
 ```
 
-Команда сохраняет отдельные Git-репозитории, полные архивы отслеживаемых файлов и `../i0-sources/comparison.json`. Без `--archives` остаются Git-объекты и отчёт. Задание `compare` также сохраняет восемь архивов и отчёт в артефакте `ingress-upstream` на семь дней. После первой загрузки можно повторить сравнение без сети. Ссылки `refs/i0/<sha>` удерживают снимки в кэше. Команда не выполняет установщики. Для сравнения с подготовленным индексом добавить `--staged`. В отчёте по каждому файлу сравниваются путь, режим и идентификатор Git-объекта. Изменения форматирования или прав также попадут в `changed`.
+Команда сохраняет отдельные Git-репозитории, полные архивы отслеживаемых файлов и `../i0-sources/comparison.json`. Без `--archives` остаются Git-объекты и отчёт. Задание `compare` также сохраняет семь архивов и отчёт в артефакте `ingress-upstream` на семь дней. После первой загрузки можно повторить сравнение без сети. Ссылки `refs/i0/<sha>` удерживают снимки в кэше. Команда не выполняет установщики. Для сравнения с подготовленным индексом добавить `--staged`. В отчёте по каждому файлу сравниваются путь, режим и идентификатор Git-объекта. Изменения форматирования или прав также попадут в `changed`.
 
-Сравниваем пять компонентов [sources.env](../deploy/openappsec/sources.env) и отдельный проект [open-appsec-npm](https://github.com/openappsec/open-appsec-npm/tree/7f11a05142dd6d1b0b89e306605278702f0824d1). У последнего другое дерево, для него сохраняется инвентаризация, включая `backend/internal/nginx-openappsec.js`, шаблоны и варианты установки. Репозитории с демонстрациями нагрузок и наборами запросов не входят в сборку. Лицензии и уведомления сохраняются в снимках.
+Сравниваем пять компонентов [sources.env](../deploy/openappsec/sources.env). Лицензии и уведомления сохраняются в снимках.
 
 | Источник | Отличия эталона I0 от базы форка | Что используется в NginxionS |
 | --- | --- | --- |
@@ -26,9 +26,9 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 
 | Каталоги upstream | Назначение и зависимости | Решение |
 | --- | --- | --- |
-| `agent/deployment/docker-compose/{nginx,nginx-unified,nginx-proxy-manager,nginx-proxy-manager-centrally-managed,swag}` | NGINX, IPC, образы панели, в части вариантов облачное управление | Основной Compose остаётся без изменений. Для независимой проверки есть нативная сборка и конфигурация внешней авторизации. Облачные варианты только в снимках |
+| `agent/deployment/docker-compose/{nginx,nginx-unified,swag}` | NGINX, IPC, образы панели, в части вариантов облачное управление | Основной Compose остаётся без изменений. Для независимой проверки есть нативная сборка и конфигурация внешней авторизации. Облачные варианты только в снимках |
 | `agent/deployment/docker-compose/{kong,kong-lua-plugin,apisix,envoy}`, `agent/build_system/apisix`, `agent/examples/juiceshop` | Примеры маршрутов, готовые образы upstream и демонстрационный backend | Отдельные конфигурации в `deploy/ingress`, локальный агент и тестовое приложение с журналом. Для APISIX и второго варианта Kong проверяется новый HTTP-путь. Паритет с оригинальными образами с модулем OpenResty ещё требует проверки |
-| `agent/build_system/charts/open-appsec-k8s-nginx-ingress`, `open-appsec-kong`, `attachment/docker/openappsec-waf-webhook` | Helm, CRD, webhook и сертификаты Kubernetes | Исходники доступны в снимках. В матрице устанавливаются контроллеры в Kind. Собственный webhook, Helm-поставка полного стека и Kong Ingress Controller в неё пока не входят |
+| `agent/build_system/charts/open-appsec-k8s-nginx-ingress`, `open-appsec-kong`, `attachment/docker/openappsec-waf-webhook` | Helm, CRD, webhook и сертификаты Kubernetes | Исходники доступны в снимках. В матрице устанавливаются контроллеры в Kind. Собственный webhook и Helm-поставка полного стека в неё пока не входят |
 | `attachment/docker/openappsec-{envoy-attachments,kong-gateway-plugin,kong-plugin}` | Упаковка плагинов для конкретного ABI | Сборка из дерева форка, экспорт `plugins.tar`. Для Go-фильтра в CI выбран ABI 1.36. Исходники 1.31–1.35 доступны через параметр CMake `ENVOY_ABI`, совместимость этих версий ещё не подтверждена |
 | `agent/build_system/docker`, установщики, каталоги сборки smartsync | Упаковка сервисов | Сборка из checkout через существующий Dockerfile агента. Исходные установщики доступны в архивах |
 
@@ -50,8 +50,6 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 | --- | --- | --- | --- | --- |
 | nginx-native | NGINX 1.28.1 и libngx_module.so из одной сборки | nginx-native.conf | да | проверено |
 | nginx | NGINX 1.28.1, auth_request | nginx.conf | нет | проверено |
-| nginx-proxy-manager | jc21 2.12.6, OpenResty auth_request | nginx.conf | нет | проверено |
-| npmplus | zoeyvid, NGINX 1.31.11, auth_request | nginx.conf | нет | проверено |
 | swag | LinuxServer, NGINX 1.30.9, auth_request | nginx.conf | нет | проверено |
 | kong | Kong 3.9.1, плагин appsec-edge | kong-http.yaml, handler.lua, schema.lua | да | проверено |
 | kong-lua | Kong 3.9.1, исходный LuaJIT-плагин с C-обёрткой | kong.yaml, lua_attachment_wrapper.so | да | повторить с libada |
@@ -71,13 +69,50 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 
 Для APISIX требуется версия `forward-auth`, сохраняющая тело POST после авторизации. В 3.12.0 плагин читал входной поток при проверке, после чего приложение ожидало уже прочитанные байты. Стенд с 3.16.0 сравнивает ответ приложения с исходным телом.
 
-Профили NPM, NPMplus и SWAG запускают сервер из соответствующего образа с контрольным конфигом. Они не проверяют создание хоста через панель и сохранение конфига после её перезапуска. В Kind агент и приложение доступны через Service и EndpointSlice в сети тестового кластера. Внешний балансировщик не нужен. Управление политикой через Kubernetes CRD сюда не входит.
+Профиль SWAG запускает сервер с контрольным конфигом. Управление политикой через Kubernetes CRD сюда не входит.
+
+## Kubernetes Gateway API
+
+Ingress API остаётся в Kubernetes. Проект community ingress-nginx завершил поддержку в марте 2026 года. Для новых установок выбирайте [Gateway API](https://gateway-api.sigs.k8s.io/) и контроллер, который обслуживает нужный GatewayClass. Одних CRD недостаточно. В CI у каждой строки отдельный кластер Kind, стандартные CRD v1.4.1 и один контроллер.
+
+| Профиль | Контроллер или Helm chart | GatewayClass | Порт HTTP listener |
+| --- | --- | --- | --- |
+| gateway-envoy | Envoy Gateway v1.6.1 | eg | 80 |
+| gateway-kgateway | kgateway v2.2.0 | kgateway | 80 |
+| gateway-nginx | NGINX Gateway Fabric 2.3.0 | nginx | 80 |
+| gateway-cilium | Cilium 1.19.7 с Gateway API и заменой kube-proxy | cilium | 80 |
+| gateway-istio | Istio 1.28.2 | istio | 80 |
+| gateway-traefik | Traefik chart 39.0.8 с kubernetesGateway | traefik | 8000, Service 80 |
+| gateway-kong | Kong chart 2.52.0 с KIC и unmanaged GatewayClass | kong | 80 |
+
+Путь запроса — HTTPRoute → Service на порту 9080 → edge в Pod приложения → проверка через IPC у локального агента → приложение на loopback. Нужен только выбранный контроллер. Профиль `envoy-gateway` с SecurityPolicy и проверкой ext_authz на самом шлюзе остаётся отдельным вариантом.
+
+### Установка поверх существующего контроллера
+
+1. Проверьте `kubectl get gatewayclass` и статус Accepted. Для другого имени передайте `--gateway-class`. Кластер должен поддерживать sidecar-контейнеры с restartPolicy Always. В пространстве приложения подготовьте ConfigMap с ключами `local_policy.yaml` и `nginxions-agent.env`, задайте `NGINXIONS_FAIL_OPEN=false`. После изменения ConfigMap перезапустите Deployment.
+2. Укажите доступные кластеру образы приложения, edge и агента в переменных окружения. Приложение должно слушать **только 127.0.0.1** на указанном порту. Проверьте, что оно учитывает BIND и PORT или настройте его самостоятельно. Исключите прямые маршруты к приложению. Агент получает IPC и конфигурацию, токен Kubernetes в Pod не монтируется.
+3. Сгенерируйте манифесты и проверьте настройки перед применением. Пример открывает HTTP для всех имён хостов на выделенном Gateway. Для общего шлюза ограничьте hostnames и маршруты, настройте TLS и ограничьте сетевой доступ к Service.
+
+```sh
+python3 deploy/ingress/gateway.py gateway-traefik --namespace demo --name web \
+  --policy web-policy --app "$APP_IMAGE" --port 8000 \
+  --edge "$EDGE_IMAGE" --agent "$AGENT_IMAGE" > web.json
+kubectl apply --dry-run=server -f web.json
+kubectl apply -f web.json
+kubectl -n demo get gateway.gateway.networking.k8s.io,httproute -o yaml
+```
+
+Адаптер `EDGE_PROTOCOL=gateway` проверяет HTTP-запрос до передачи на фиксированный `EDGE_ORIGIN_PORT`. Ограничение тела составляет 64 КиБ. Входящие Forwarded и X-Forwarded-* удаляются. Агент видит адрес непосредственного узла, исходный IP клиента за прокси не восстанавливается. Проверка ответа, WebSocket, gRPC, TCP и UDP в этот режим не входят.
+
+### Критерии проверки в CI
+
+[Workflow](../.github/workflows/ingress.yml) создаёт одноразовый кластер. Для Cilium отключает стандартную сеть Kind и kube-proxy. Адрес LoadBalancer выдаёт Cilium IPAM или MetalLB без внешней публикации. Скрипт `smoke.py` для каждого профиля проверяет GatewayClass Accepted, Gateway Programmed и HTTPRoute Accepted с ResolvedRefs у нужного родителя. Отдельный клиент обращается из кластера к Service шлюза. Проверяются GET и POST, сохранность тела, события Detect и Prevent, отсутствие запрещённых запросов в журнале приложения и восстановление после перезапуска Deployment. Успешная генерация YAML сама по себе не подтверждает прохождение теста.
 
 ## Kubernetes и нативный Ingress NGINX
 
 [Схема open-appsec](https://docs.openappsec.io/getting-started/start-with-kubernetes) связывает объект Ingress с контроллером. В профиле `ingress-nginx-native` контроллер загружает `libngx_module.so`, а агент работает во втором контейнере того же Pod. В тестовом кластере Kubernetes 1.33+ используется постоянно работающий sidecar в initContainers. Прокси стартует после появления сокета регистрации агента. Обмен идёт через общий том `emptyDir` в памяти на `/dev/shm`. Агент назначает сокетам группу контроллера 82 через NGINXIONS_IPC_GID и сохраняет права 0660. Контроллер получает свой ServiceAccount. Агент получает локальную политику v1beta2 из ConfigMap и работает без токена Kubernetes. При изменении ConfigMap нужен перезапуск Pod из-за монтирования через subPath.
 
-Тестовый контроллер включает проверку во всех обслуживаемых location. Для отдельных политик по хосту и пути используйте правила локального файла. Профиль `ingress-nginx` с `auth-url` оставлен для сравнения. [Назначение политик через CRD и аннотации](https://docs.openappsec.io/getting-started/start-with-kubernetes/configuration-using-crds-v1beta2), автоматическая инъекция через webhook и Kong Ingress Controller в этом стенде не реализованы. Kong и APISIX в Pod получают статические маршруты. Traefik читает настоящий Ingress класса `traefik`.
+Тестовый контроллер включает проверку во всех обслуживаемых location. Для отдельных политик по хосту и пути используйте правила локального файла. Профиль `ingress-nginx` с `auth-url` оставлен для сравнения. [Назначение политик через CRD и аннотации](https://docs.openappsec.io/getting-started/start-with-kubernetes/configuration-using-crds-v1beta2), автоматическая инъекция через webhook в этом стенде не реализованы. В профилях `kong-k8s` и `apisix-k8s` используются статические маршруты. Traefik читает настоящий Ingress класса `traefik`.
 
 Для воспроизведения профиля в отдельном Kind нужны команды сборки ниже, локальный `./kind`, файл `controller.tgz` из шага Get pinned Ingress NGINX Helm chart и чистый кластер `i0`. Установка предназначена для изолированной проверки совместимости. Проект [Ingress NGINX снят с сопровождения](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/).
 

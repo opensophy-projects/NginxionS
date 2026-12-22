@@ -119,14 +119,31 @@ jobs:
           curl -fsSL --retry 3 https://github.com/kubernetes/ingress-nginx/releases/download/helm-chart-4.14.1/ingress-nginx-4.14.1.tgz -o controller.tgz
           echo 'a6737f43131ed85ab818f7f368d51da91755d7456e08e84c82802aa3885f37b9  controller.tgz' | sha256sum -c -
       - name: Create the disposable Kubernetes cluster
-        if: contains(fromJSON('["ingress-nginx","istio","envoy-gateway","ingress-nginx-native","traefik-ingress","kong-k8s","apisix-k8s"]'), matrix.profile)
+        if: startsWith(matrix.profile, 'gateway-') || contains(fromJSON('["ingress-nginx","istio","envoy-gateway","ingress-nginx-native","traefik-ingress","kong-k8s","apisix-k8s"]'), matrix.profile)
         run: |
           curl -fsSL --retry 3 https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind
           echo '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind' | sha256sum -c -
           chmod +x ./kind
-          ./kind create cluster --name i0 --wait 120s
+          if [[ "$PROFILE" == gateway-cilium ]]; then
+            ./kind create cluster --name i0 --config=- <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          networking:
+            disableDefaultCNI: true
+            kubeProxyMode: "none"
+          EOF
+          else
+            ./kind create cluster --name i0 --wait 120s
+          fi
+      - name: Install standard Gateway API resources
+        if: startsWith(matrix.profile, 'gateway-')
+        run: |
+          curl -fsSL --retry 3 https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/standard-install.yaml -o gateway-api.yaml
+          echo '73b91b77f6be023a8c92c969fc664e5bd3b1a28aea59eac9ebc904607354dad2  gateway-api.yaml' | sha256sum -c -
+          kubectl --context kind-i0 apply --server-side -f gateway-api.yaml
+          kubectl --context kind-i0 wait --for=condition=Established --timeout=90s -f gateway-api.yaml
       - name: Get the Istio release charts
-        if: matrix.profile == 'istio'
+        if: matrix.profile == 'istio' || matrix.profile == 'gateway-istio'
         run: |
           curl -fsSL --retry 3 https://github.com/istio/istio/releases/download/1.28.2/istio-1.28.2-linux-amd64.tar.gz -o istio.tgz
           echo 'c3dce641b92213c0de4dedcc43c760ab94b9f74fe23e6c3c0ae562e5fffba222  istio.tgz' | sha256sum -c -
@@ -137,6 +154,9 @@ jobs:
         if: failure() && hashFiles('kind') != ''
         run: |
           kubectl --context kind-i0 get pods,svc -A
+          if [[ "$PROFILE" == gateway-* ]]; then
+            kubectl --context kind-i0 get gatewayclasses,gateway.gateway.networking.k8s.io,httproutes -A -o yaml || true
+          fi
           kubectl --context kind-i0 get events -A --sort-by=.lastTimestamp | tail -50
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

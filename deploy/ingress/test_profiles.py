@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import cluster
+import gateway
 import pods
 import profiles
 import smoke
@@ -13,9 +14,10 @@ import upstream
 
 class ProfilesTest(unittest.TestCase):
     def test_inventory(self):
-        required = {"nginx", "nginx-native", "nginx-proxy-manager", "npmplus", "swag", "envoy", "envoy-go",
+        required = {"nginx", "nginx-native", "swag", "envoy", "envoy-go",
                     "kong", "kong-lua", "apisix", "nginx-musl", "swag-native", "ingress-nginx-native", "traefik-ingress", "kong-k8s", "apisix-k8s",
-                    "traefik", "ingress-nginx", "istio", "envoy-gateway"}
+                    "traefik", "ingress-nginx", "istio", "envoy-gateway", "gateway-envoy", "gateway-kgateway",
+                    "gateway-nginx", "gateway-cilium", "gateway-istio", "gateway-traefik", "gateway-kong"}
         self.assertEqual(set(profiles.PROFILES), required)
         for name, image in profiles.IMAGES.items():
             with self.subTest(name=name):
@@ -48,6 +50,55 @@ class ProfilesTest(unittest.TestCase):
                     self.assertFalse(objects[-1]["spec"]["extAuth"]["failOpen"])
                 else:
                     self.assertIn("auth-url", str(objects[-1]["metadata"]["annotations"]))
+
+    def test_admission_retries_only_startup_errors(self):
+        def error(msg):
+            return cluster.subprocess.CalledProcessError(1, ["kubectl"], stderr=msg)
+        webhook = 'failed calling webhook "validate.nginx.ingress.kubernetes.io"'
+        with patch.object(cluster, "kubectl", side_effect=[self.ready, error(webhook + ": connection refused"),
+                                                          error(webhook + ": no endpoints available"), "ok"]) as cli, \
+                patch.object(cluster.time, "sleep"):
+            pods.ingress("nginx")
+            self.assertIn("kubernetes.io/service-name=ingress-nginx-controller-admission", cli.call_args_list[0].args)
+            self.assertEqual(cli.call_count, 4)
+        for msg in ("denied the request", "connection refused"):
+            with patch.object(cluster, "kubectl", side_effect=[self.ready, error(msg)]):
+                with self.assertRaises(cluster.subprocess.CalledProcessError):
+                    pods.ingress("nginx")
+
+    def test_gateway_backend(self):
+        for profile, cls in profiles.GATEWAYS.items():
+            with self.subTest(profile=profile):
+                bundle = gateway.manifests(profile, "app", "edge", "agent", "policy", 8080, "web", "test")
+                deployment, service, gw, route = bundle["items"]
+                self.assertEqual(gw["spec"]["gatewayClassName"], cls)
+                self.assertEqual(gw["spec"]["listeners"][0]["port"], 8000 if cls == "traefik" else 80)
+                self.assertEqual(route["spec"]["parentRefs"], [{"name": "web"}])
+                self.assertEqual(route["spec"]["rules"], [{"backendRefs": [{"name": "web", "port": 9080}]}])
+                self.assertEqual(service["spec"]["ports"], [{"name": "http", "port": 9080}])
+                template = deployment["spec"]["template"]
+                self.assertEqual(service["spec"]["selector"], template["metadata"]["labels"])
+                spec = template["spec"]
+                self.assertFalse(spec["automountServiceAccountToken"])
+                edge, origin = spec["containers"]
+                self.assertIn(pods.IPC, spec["initContainers"][0]["volumeMounts"])
+                self.assertIn(pods.IPC, edge["volumeMounts"])
+                self.assertNotIn("volumeMounts", origin)
+                self.assertIn({"name": "EDGE_PROTOCOL", "value": profiles.protocol(profile)}, edge["env"])
+                self.assertIn({"name": "EDGE_ORIGIN_PORT", "value": "8080"}, edge["env"])
+
+    def test_gateway_status(self):
+        conditions = [{"type": key, "status": "True", "observedGeneration": 1}
+                      for key in ("Accepted", "ResolvedRefs")]
+        route = {"metadata": {"generation": 1}, "status": {"parents": [
+            {"controllerName": "controller", "parentRef": {"name": "web"}, "conditions": conditions}]}}
+        self.assertTrue(gateway.accepted(route, "web", "controller"))
+        self.assertFalse(gateway.accepted(route, "other", "controller"))
+        self.assertFalse(gateway.accepted(route, "web", "other"))
+        conditions[1]["observedGeneration"] = 0
+        self.assertFalse(gateway.accepted(route, "web", "controller"))
+        conditions.pop()
+        self.assertFalse(gateway.accepted(route, "web", "controller"))
 
     def test_wait_for_ready_service_backend(self):
         empty = ['{"items":[]}', '{"items":[{"endpoints":null}]}', '{"items":[{"endpoints":[]}]}',

@@ -11,8 +11,7 @@ BASE = {"openappsec": ("agent", "OPENAPPSEC"), "attachment": ("attachment", "ATT
         "smartsync": ("smartsync", "SMARTSYNC"), "smartsync-tuning": ("smartsync-tuning", "TUNING"),
         "smartsync-shared-files": ("smartsync-shared-files", "SHARED_FILES")}
 I0 = {"openappsec": "c737e255c5f0c520cee99ab6b6df51c5f4e355a2",
-      "attachment": "4c88f6389e301fd1958b0448f0e0ce01888a20c5",
-      "open-appsec-npm": "7f11a05142dd6d1b0b89e306605278702f0824d1"}
+      "attachment": "4c88f6389e301fd1958b0448f0e0ce01888a20c5"}
 
 
 def git(repo, *args):
@@ -69,9 +68,6 @@ def main():
             result.update(i0=I0[project], source_to_i0=delta(src, baseline), i0_to_fork=delta(baseline, local))
         report["projects"][project] = result
         print(project, {k: len(v) for k, v in result["source_to_fork"].items()})
-    # This project has a different layout. Inventory the reference UI separately.
-    npm = "open-appsec-npm"
-    report["projects"][npm] = {"i0": I0[npm], "files": sorted(snapshot(dest, npm, I0[npm], args.archives))}
     (dest / "comparison.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

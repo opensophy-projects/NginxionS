@@ -80,6 +80,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -155,9 +156,19 @@ func main() {
 		addr = "127.0.0.1:9080"
 	}
 	profile := os.Getenv("EDGE_PROTOCOL")
-	if profile != "forward" && profile != "envoy" {
-		log.Fatal("set EDGE_PROTOCOL to forward or envoy")
+	if profile != "forward" && profile != "envoy" && profile != "gateway" {
+		log.Fatal("set EDGE_PROTOCOL to forward, envoy or gateway")
 	}
-	s := http.Server{Addr: addr, Handler: handler(profile, native()), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768}
+	var serve http.Handler
+	if profile == "gateway" {
+		port, err := strconv.Atoi(os.Getenv("EDGE_ORIGIN_PORT"))
+		if err != nil || port < 1 || port > 65535 {
+			log.Fatal("gateway requires a local EDGE_ORIGIN_PORT")
+		}
+		serve = gateway(port, native())
+	} else {
+		serve = handler(profile, native())
+	}
+	s := http.Server{Addr: addr, Handler: serve, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768}
 	log.Fatal(s.ListenAndServe())
 }
