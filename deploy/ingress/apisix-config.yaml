@@ -1,0 +1,9 @@
+apisix:
+  node_listen: 8080
+  enable_admin: false
+nginx_config:
+  worker_processes: 1
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml

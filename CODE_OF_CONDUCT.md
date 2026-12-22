@@ -183,6 +183,7 @@ flowchart LR
 - **`.github/`**
   - `workflows/ci.yml` — CI: быстрые проверки на каждый push; полный прогон (сборка образов, закрытый контур, скан
     образов, DAST, отчёт безопасности, публикация на Docker Hub) на `work`, тегах, PR, `security/**`, `[full]`
+  - `workflows/ingress.yml` — отдельная сборка адаптеров и матрица I0 на настоящих прокси и контроллерах.
   - `workflows/nightly.yml` — каждую ночь: долгий фаззинг парсеров (`fuzz.test.mjs`, Lua File Security), опубликованный `develop` под длительной нагрузкой (`test-soak.sh`), отказы частей стека (`test-chaos.sh`), все группы smoke на одном стеке и интерфейс глазами пользователя (`gui-e2e.mjs`), отчёт о флейках последних прогонов CI (`flaky-report.mjs`)
   - `workflows/security-weekly.yml` — каждую неделю: ветка `security/<дата>` от `work`, полный CI на ней, issue с
     отчётом, удаление веток старше 8 недель
@@ -214,6 +215,16 @@ flowchart LR
 - `certificates.webp`, `pki.webp`, `mtls.webp`, `roles.webp`, `login.webp` — скриншоты сертификатов, управления доступом и входа
 
 ### `deploy/` — запуск стека
+
+- **`ingress/`** — отдельный стенд совместимости I0 для NGFW.
+  - `Dockerfile` — сборка HTTP-адаптера и экспорт нативных модулей. `profiles.py` — версии, способы подключения и список заданий CI.
+  - `upstream.py` — снимки исходных деревьев и отчёт сравнения. `test_profiles.py` — проверки реестра и генерации ресурсов.
+  - `app.py` — контрольное приложение. `smoke.py` — запуск и проверка событий. `cluster.py` — контроллеры в Kind.
+  - `nginxions-agent.env`, `local_policy.yaml` — настройки и контрольная политика агента.
+  - `nginx.conf`, `nginx-native.conf` — auth_request и динамический модуль. `forward-auth.yml` — Traefik.
+  - `envoy.yaml`, `envoy-native.yaml` — внешняя авторизация и Go-фильтр.
+  - `apisix-config.yaml`, `apisix.yaml` — автономная конфигурация и маршрут APISIX.
+  - `kong.yaml`, `kong-http.yaml` — Kong с нативным и HTTP-плагином. `schema.lua`, `handler.lua` — схема и обработчик HTTP-плагина.
 
 - `compose.yaml` — прод-стек: `nginxions`, `openappsec`, `control`, `crowdsec`, `clamav`, `postgres` и разовый `nginxions-init`
 - `compose.dev.yaml` — надстройка для разработки: dev-образ, синхронизация backend, генератор атак
@@ -285,8 +296,8 @@ flowchart LR
   - `CMakeLists.txt`, `cmake/`, `build_system/` — сборка и упаковка. `core/` — SDK, конфигурация, IPC, журналы и метрики.
   - `attachments/`, `components/`, `nodes/`, `events/` — взаимодействие с attachment, механизмы защиты, процессы агента и события.
   - `config/`, `examples/` — конфигурации агента и пример локальной политики. `external/` — библиотеки и упаковщик агента.
-- **`attachment/`** — модуль nginx для связи с агентом (`libngx_module.so` образа `nginxions`, контекст сборки
-  `attachment`; изменения бывшего патча NPMplus `attachment.patch`: только модуль nginx, zlib-ng)
+- **`attachment/`** — адаптеры open-appsec. Сборка NginxionS по умолчанию использует nginx и zlib-ng.
+  - `attachments/nano_attachment/` — библиотека IPC, `attachments/edge/` — общий HTTP-адаптер, `attachments/envoy/` и `attachments/kong/` — нативные фильтры.
   - `attachments/nginx/` — модуль nginx. `core/` — общие библиотеки IPC и компрессии. `nodes/`, `config/`, `build_system/`, `cmake/`, `external/` — вспомогательный код, конфигурации, сборка и зависимости.
 - **`smartsync-shared-files/`** — shared storage (Go): файлы обучения и `decisions.data`; пути REST API не выходят
   за корень хранилища (`fileSystemDB_nginxions_test.go`)
@@ -392,6 +403,8 @@ flowchart LR
 - `generations/gen-3/` — модель 3-го поколения (V3.0): текущая модель образа агента, обучена в CI и поставляется в образе NginxionS по умолчанию
 
 ### `docs/` — документация
+
+- `INGRESS.md` — сверка с upstream, протоколы, версии и воспроизведение проверок I0.
 
 - `MIGRATION.md` — перенос с Nginx Proxy Manager, NPMplus и open-appsec-npm
 - `OFFLINE.md` — скачивание, проверка и установка офлайн-бандла

@@ -1,0 +1,129 @@
+name: Ingress compatibility
+
+on:
+  push:
+    branches: [rfrns, work]
+    paths:
+      - openappsec/**
+      - deploy/ingress/**
+      - deploy/openappsec/**
+      - .github/workflows/ingress.yml
+  pull_request:
+    paths:
+      - openappsec/**
+      - deploy/ingress/**
+      - deploy/openappsec/**
+      - .github/workflows/ingress.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingress-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare original trees and export the pinned reference code
+        run: python3 deploy/ingress/upstream.py "$RUNNER_TEMP/i0-sources" --archives
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-upstream
+          path: |
+            ${{ runner.temp }}/i0-sources/comparison.json
+            ${{ runner.temp }}/i0-sources/*.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      profiles: ${{ steps.inventory.outputs.profiles }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: inventory
+        run: |
+          echo "profiles=$(python3 deploy/ingress/profiles.py)" >> "$GITHUB_OUTPUT"
+          python3 -m unittest discover -s deploy/ingress
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and test the bridge, Kong LuaJIT wrapper and Envoy Go filter
+        run: |
+          docker buildx build --load -t i0-edge:local -f deploy/ingress/Dockerfile openappsec/attachment
+          docker buildx build --target plugins --output type=local,dest=plugins -f deploy/ingress/Dockerfile openappsec/attachment
+          tar -cf plugins.tar plugins
+      - name: Build the agent from this commit
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/openappsec
+          build-contexts: |
+            openappsec=openappsec
+            control=nginxions/backend/nginxions/control
+          tags: i0-agent:local
+          load: true
+          cache-from: type=gha,scope=openappsec-amd64
+      - run: docker save i0-agent:local i0-edge:local -o images.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-amd64
+          path: |
+            images.tar
+            plugins.tar
+          retention-days: 3
+          if-no-files-found: error
+
+  integration:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(needs.build.outputs.profiles) }}
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ingress-amd64
+      - run: |
+          docker load -i images.tar
+          tar -xf plugins.tar
+      - name: Create the disposable Kubernetes cluster
+        if: contains(fromJSON('["ingress-nginx","istio","envoy-gateway"]'), matrix.profile)
+        run: |
+          curl -fsSL --retry 3 https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind
+          echo '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind' | sha256sum -c -
+          chmod +x ./kind
+          ./kind create cluster --name i0 --wait 120s
+      - name: Get the Istio release charts
+        if: matrix.profile == 'istio'
+        run: |
+          curl -fsSL --retry 3 https://github.com/istio/istio/releases/download/1.28.2/istio-1.28.2-linux-amd64.tar.gz -o istio.tgz
+          echo 'c3dce641b92213c0de4dedcc43c760ab94b9f74fe23e6c3c0ae562e5fffba222  istio.tgz' | sha256sum -c -
+          tar -xzf istio.tgz istio-1.28.2/manifests/charts
+      - name: Exercise policy, origin and agent events through the selected ingress
+        run: python3 deploy/ingress/smoke.py "$PROFILE"
+      - name: Diagnose the controller
+        if: failure() && hashFiles('kind') != ''
+        run: |
+          kubectl --context kind-i0 get pods,svc -A
+          kubectl --context kind-i0 get events -A --sort-by=.lastTimestamp | tail -50
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ingress-${{ matrix.profile }}
+          path: logs/
+          retention-days: 3

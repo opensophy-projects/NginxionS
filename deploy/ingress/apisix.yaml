@@ -1,0 +1,15 @@
+routes:
+- id: app
+  uri: "/*"
+  plugins:
+    forward-auth:
+      uri: http://edge:9080/check
+      request_method: POST
+      request_headers: [Content-Type, User-Agent, X-Request-Id, Cookie, Authorization]
+      timeout: 4000
+      allow_degradation: false
+  upstream:
+    type: roundrobin
+    nodes:
+      "app:8000": 1
+#END

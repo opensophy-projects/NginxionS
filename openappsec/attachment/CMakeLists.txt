@@ -1,4 +1,4 @@
-# NginxionS: from attachment.patch of NPMplus: the nginx module only (no docker, nodes, nano_attachment), zlib-ng
+# NginxionS: target-specific attachments. Default remains nginx with zlib-ng.
 cmake_minimum_required(VERSION 3.5.0)
 project(ngen)
 

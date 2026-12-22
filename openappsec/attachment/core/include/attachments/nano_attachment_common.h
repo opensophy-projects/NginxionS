@@ -405,6 +405,7 @@ typedef struct HttpSessionData {
     double                 res_proccesing_time; ///< Holds session's response processing time.
     uint64_t               processed_req_body_size; ///< Holds session's request body's size.
     uint64_t               processed_res_body_size; ///< Holds session's response body's size'.
+    bool inspection_failed; // NginxionS: distinguish IPC fallback from an agent verdict.
 } HttpSessionData;
 
 typedef struct HttpMetaData {
