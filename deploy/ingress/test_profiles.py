@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import cluster
 import gateway
@@ -162,6 +162,54 @@ class ProfilesTest(unittest.TestCase):
                 patch.object(smoke, "request", side_effect=lambda path, *_: (403 if len(path) > 128 else 200, b"")):
             smoke.warmup(lambda: "")
         self.assertEqual(calls, [True, False, True])
+
+    def test_interruption_requires_new_edge_evidence_and_resumes_handler(self):
+        failed = 'protocol=gateway request_id="" status=503'
+        for status, after, accepted in [(503, failed, False), (502, failed + "\n" + failed, False),
+                                        (503, failed + "\n" + failed, True)]:
+            with self.subTest(status=status, after=after):
+                agent = Mock(side_effect=["/proc/42/exe", "", ""])
+                args = (agent, Mock(return_value=(status, b"")), Mock(side_effect=[failed, after]), Mock())
+                if accepted:
+                    self.assertEqual(gateway.check_interruption(*args), 503)
+                else:
+                    with self.assertRaises(AssertionError):
+                        gateway.check_interruption(*args)
+                self.assertEqual(agent.call_args_list[-2:], [call("kill", "-STOP", "42"), call("kill", "-CONT", "42")])
+                args[-1].assert_called_once_with()
+        agent = Mock(side_effect=["/proc/42/exe", "", ""])
+        with self.assertRaises(OSError):
+            gateway.check_interruption(agent, Mock(side_effect=OSError), Mock(return_value=""), Mock())
+        self.assertEqual(agent.call_args, call("kill", "-CONT", "42"))
+
+    def test_origin_matches_only_accepted_requests(self):
+        rows = [{"path": "/i0-body", "status": 200}, {"path": "/i0-body", "status": 403},
+                {"path": "/i0-oversize", "status": 413}]
+        line = '["POST", "/i0-body", 2048]\n'
+        counts = smoke.origin_counts(rows, line)
+        self.assertEqual(counts, {"/i0-body": 1, "/i0-oversize": 0, "/i0-offline": 0})
+        for log in ("", line * 2, line + '["GET", "/i0-offline", 0]', line + '["POST", "/i0-oversize", 65537]'):
+            with self.subTest(log=log), self.assertRaises(AssertionError):
+                smoke.origin_counts(rows, log)
+
+    def test_coverage_needs_each_profile_and_its_own_result(self):
+        with tempfile.TemporaryDirectory() as root, patch("builtins.print"), patch.object(profiles, "PROFILES", ["nginx"]):
+            directory = Path(root)
+            result = directory / "ingress-profile-nginx" / "result.json"
+            result.parent.mkdir()
+            with self.assertRaisesRegex(ValueError, "missing profiles"):
+                profiles.summary(directory)
+            report = {"profile": "nginx", "protocol": "forward", "origin": {"/i0-deny": 0, "/i0-offline": 0},
+                      "events": [["/i0-deny", "edge.test", "Prevent"], ["/i0-limit", "watch.test", "Detect"]],
+                      "outage": 503, "recovery": "ipc", "responses": [
+                          {"path": "/i0-deny", "status": 403}, {"path": "/i0-after", "status": 200},
+                          {"path": "/i0-post", "status": 200}]}
+            result.write_text(json.dumps(report))
+            profiles.summary(directory)
+            for change in ({"profile": "swag"}, {"responses": []}, {"events": []}):
+                result.write_text(json.dumps({**report, **change}))
+                with self.assertRaises(ValueError):
+                    profiles.summary(directory)
 
     def test_runtime_libraries_are_isolated(self):
         self.assertNotIn("debian", profiles.library_path("envoy-go"))

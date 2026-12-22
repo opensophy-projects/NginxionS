@@ -8,7 +8,8 @@ class Handler(BaseHTTPRequestHandler):
     def handle_request(self):
         data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         payload = json.dumps([self.command, self.path, data.decode()]).encode()
-        print(payload.decode(), flush=True)
+        # Keep each record below the container runtime's log split threshold.
+        print(json.dumps([self.command, self.path, len(data)]), flush=True)
         self.send_response(200)
         self.send_header("Content-Length", str(len(payload)))
         self.end_headers()

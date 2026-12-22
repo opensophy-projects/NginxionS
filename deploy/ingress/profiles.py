@@ -118,11 +118,50 @@ def check_bundle(bundle):
             raise PermissionError(f"Container UID cannot access {path}")
 
 
+def summary(directory):
+    """Match the checked-out inventory to evidence from this workflow run."""
+    missing = []
+    print("| Profile | Attachment | Checks | Body | Agent outage | Recovery |")
+    print("|---|---|---:|---|---|---|")
+    for profile in PROFILES:
+        path = directory / ("ingress-profile-" + profile) / "result.json"
+        if not path.is_file():
+            missing.append(profile)
+            print(f"| {profile} | {protocol(profile)} | missing | — | — | — |")
+            continue
+        result = json.loads(path.read_text())
+        if result["profile"] != profile or result["protocol"] != protocol(profile):
+            raise ValueError(f"mismatched evidence for {profile}")
+        observed = {(row["path"], row["status"]) for row in result["responses"]}
+        required = {("/i0-deny", 403), ("/i0-after", 200), ("/i0-post", 200)}
+        body = "headers only"
+        if profile not in HEADERS_ONLY:
+            required.update({("/i0-body", 403), ("/i0-body", 200)})
+            body = "2 KiB"
+        if profile in GATEWAYS:
+            required.update({("/i0-boundary", 200), ("/i0-oversize", 413), ("/i0-resumed", 200)})
+            if result["outage"] != 503:
+                raise ValueError(f"missing outage verdict for {profile}")
+            body = "2 KiB + 64 KiB limit"
+        actions = {action for _, _, action in result["events"]}
+        if actions != {"Prevent", "Detect"} or not required <= observed:
+            raise ValueError(f"incomplete checks for {profile}")
+        if result["origin"]["/i0-deny"] or result["origin"]["/i0-offline"]:
+            raise ValueError(f"incomplete checks for {profile}")
+        print(f"| {profile} | {protocol(profile)} | {len(result['responses'])} | {body} | "
+              f"{result['outage'] or 'untested'} | {result['recovery']} |")
+    if missing:
+        raise ValueError("missing profiles: " + ", ".join(missing))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check-bundle", type=Path)
+    parser.add_argument("--summary", type=Path)
     args = parser.parse_args()
-    if args.check_bundle:
+    if args.summary:
+        summary(args.summary)
+    elif args.check_bundle:
         check_bundle(args.check_bundle)
     else:
         print(json.dumps(PROFILES))

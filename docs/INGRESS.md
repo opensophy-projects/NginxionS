@@ -44,28 +44,28 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 
 ## Матрица
 
-Имена соответствуют параметру `smoke.py`. Точные digest образов linux/amd64 указаны в [profiles.py](../deploy/ingress/profiles.py). Локальные проверки выполнялись через реальные процессы прокси. Для части проверок использованы извлечённые бинарники с локальными адресами и ранее собранный агент NginxionS. Для ранее добавленных профилей учтён [прогон 0ae970db](https://github.com/opensophy-projects/NginxionS/actions/runs/50963315754). Нужен также прогон полного workflow с агентом из текущего коммита.
+Имена соответствуют параметру `smoke.py`. В [реестре](../deploy/ingress/profiles.py) 25 профилей. На [1d35c559](https://github.com/opensophy-projects/NginxionS/commit/1d35c5599180b43dcf9c2185adc3d47767a6bc3b) прошла базовая матрица из 18 вариантов ниже и семи контроллеров Gateway API. Дополнительные проверки отказа и границ HTTP введены после этого прогона.
 
 | Профиль | Платформа и подключение | Артефакт | Тело запроса | Проверка |
 | --- | --- | --- | --- | --- |
-| nginx-native | NGINX 1.28.1 и libngx_module.so из одной сборки | nginx-native.conf | да | проверено |
-| nginx | NGINX 1.28.1, auth_request | nginx.conf | нет | проверено |
-| swag | LinuxServer, NGINX 1.30.9, auth_request | nginx.conf | нет | проверено |
-| kong | Kong 3.9.1, плагин appsec-edge | kong-http.yaml, handler.lua, schema.lua | да | проверено |
-| kong-lua | Kong 3.9.1, исходный LuaJIT-плагин с C-обёрткой | kong.yaml, lua_attachment_wrapper.so | да | повторить с libada |
-| apisix | Apache APISIX 3.16.0, forward-auth | apisix-config.yaml, apisix.yaml | да | проверено |
-| envoy | Envoy 1.36.2, ext_authz | envoy.yaml | да | проверено |
-| envoy-go | Envoy Contrib 1.36.2, cp_nano_filter | envoy-native.yaml, libenvoy_attachment.so | да | повторить с системной libstdc++ |
-| traefik | Traefik 3.6.13, ForwardAuth | forward-auth.yml | да | проверено |
-| ingress-nginx | Kubernetes, контроллер 1.14.1, auth-url | cluster.py, Ingress и ConfigMap | нет | пройдено в Kind |
-| istio | Kubernetes, Istio 1.28.2, шлюз и CUSTOM | cluster.py, AuthorizationPolicy | да | пройдено в Kind |
-| envoy-gateway | Kubernetes, Envoy Gateway 1.6.1 | cluster.py, HTTPRoute и SecurityPolicy | тест в CI | повторить после готовности пода |
-| nginx-musl | NGINX 1.28.1 Alpine | модуль musl 1.28.1 | да | nginx -t пройден, нужен CI |
-| swag-native | SWAG с NGINX 1.30.9 | модуль musl 1.30.9 | да | nginx -t пройден, нужен CI |
-| ingress-nginx-native | Ingress NGINX 1.14.1, Helm 4.14.1 | модуль musl 1.27.1 и агент в Pod | да | бинарник и агент проверены локально, нужен Kind |
-| traefik-ingress | Traefik 3.6.13, Kubernetes Ingress | ForwardAuth, локальный адаптер и агент в Pod | да | нужен Kind |
-| kong-k8s | Kong Gateway 3.9.1 в Kubernetes | Lua-плагин и агент в Pod | да | нужен Kind |
-| apisix-k8s | APISIX 3.16.0 в Kubernetes | forward-auth, локальный адаптер и агент в Pod | да | нужен Kind |
+| nginx-native | NGINX 1.28.1 и libngx_module.so из одной сборки | nginx-native.conf | да | пройдено |
+| nginx | NGINX 1.28.1, auth_request | nginx.conf | нет | пройдено |
+| swag | LinuxServer, NGINX 1.30.9, auth_request | nginx.conf | нет | пройдено |
+| kong | Kong 3.9.1, плагин appsec-edge | kong-http.yaml, handler.lua, schema.lua | да | пройдено |
+| kong-lua | Kong 3.9.1, исходный LuaJIT-плагин с C-обёрткой | kong.yaml, lua_attachment_wrapper.so | да | пройдено |
+| apisix | Apache APISIX 3.16.0, forward-auth | apisix-config.yaml, apisix.yaml | да | пройдено |
+| envoy | Envoy 1.36.2, ext_authz | envoy.yaml | да | пройдено |
+| envoy-go | Envoy Contrib 1.36.2, cp_nano_filter | envoy-native.yaml, libenvoy_attachment.so | да | пройдено |
+| traefik | Traefik 3.6.13, ForwardAuth | forward-auth.yml | да | пройдено |
+| ingress-nginx | Kubernetes, контроллер 1.14.1, auth-url | cluster.py, Ingress и ConfigMap | нет | пройдено |
+| istio | Kubernetes, Istio 1.28.2, шлюз и CUSTOM | cluster.py, AuthorizationPolicy | да | пройдено |
+| envoy-gateway | Kubernetes, Envoy Gateway 1.6.1 | cluster.py, HTTPRoute и SecurityPolicy | да | пройдено |
+| nginx-musl | NGINX 1.28.1 Alpine | модуль musl 1.28.1 | да | пройдено |
+| swag-native | SWAG с NGINX 1.30.9 | модуль musl 1.30.9 | да | пройдено |
+| ingress-nginx-native | Ingress NGINX 1.14.1, Helm 4.14.1 | модуль musl 1.27.1 и агент в Pod | да | пройдено |
+| traefik-ingress | Traefik 3.6.13, Kubernetes Ingress | ForwardAuth, локальный адаптер и агент в Pod | да | пройдено |
+| kong-k8s | Kong Gateway 3.9.1 в Kubernetes | Lua-плагин и агент в Pod | да | пройдено |
+| apisix-k8s | APISIX 3.16.0 в Kubernetes | forward-auth, локальный адаптер и агент в Pod | да | пройдено |
 
 Для APISIX требуется версия `forward-auth`, сохраняющая тело POST после авторизации. В 3.12.0 плагин читал входной поток при проверке, после чего приложение ожидало уже прочитанные байты. Стенд с 3.16.0 сравнивает ответ приложения с исходным телом.
 
@@ -110,6 +110,18 @@ kubectl -n demo get gateway.gateway.networking.k8s.io,httproute -o yaml
 
 [Workflow](../.github/workflows/ingress.yml) создаёт одноразовый кластер. Для Cilium отключает стандартную сеть Kind и kube-proxy. Адрес LoadBalancer выдаёт Cilium IPAM или MetalLB без внешней публикации. Скрипт `smoke.py` для каждого профиля проверяет GatewayClass Accepted, Gateway Programmed и HTTPRoute Accepted с ResolvedRefs у нужного родителя. Отдельный клиент обращается из кластера к Service шлюза. Проверяются GET и POST, сохранность тела, события Detect и Prevent, отсутствие запрещённых запросов в журнале приложения и восстановление после перезапуска Deployment. Успешная генерация YAML сама по себе не подтверждает прохождение теста.
 
+### Проверка отказа и границ HTTP
+
+Только в одноразовом кластере Kind тест выполняет дополнительные шаги для семи профилей `gateway-*`.
+
+1. Передать POST с двумя значениями одного параметра. Сверить метод, путь с исходной строкой запроса и тело с ответом контрольного приложения.
+2. На `watch.test` передать 65 536 байт. При Detect приложение должно получить всё тело ровно один раз. При 65 537 байтах адаптер должен вернуть 413. Это предел адаптера, отдельный от порога 1 КиБ в тестовой политике.
+3. Приостановить только процесс обработки HTTP в контейнере агента. Проверить доступность приложения через loopback из его контейнера. Для запроса через шлюз требуются 503 у клиента, новая запись 503 у адаптера и отсутствие запроса у приложения. В блоке `finally` возобновить процесс даже при ошибке проверки.
+4. В том же Pod дождаться пропуска запроса и нового события Prevent для отдельного пути. Только после этого перезапустить Deployment, снова проверить политику и сверить оба журнала приложения.
+
+Приостановка обработчика моделирует потерю ответа по IPC. Аварийное завершение всего агента, смена политики и откат требуют отдельных сценариев.
+
+
 ## Kubernetes и нативный Ingress NGINX
 
 [Схема open-appsec](https://docs.openappsec.io/getting-started/start-with-kubernetes) связывает объект Ingress с контроллером. В профиле `ingress-nginx-native` контроллер загружает `libngx_module.so`, а агент работает во втором контейнере того же Pod. В тестовом кластере Kubernetes 1.33+ используется постоянно работающий sidecar в initContainers. Прокси стартует после появления сокета регистрации агента. Обмен идёт через общий том `emptyDir` в памяти на `/dev/shm`. Агент назначает сокетам группу контроллера 82 через NGINXIONS_IPC_GID и сохраняет права 0660. Контроллер получает свой ServiceAccount. Агент получает локальную политику v1beta2 из ConfigMap и работает без токена Kubernetes. При изменении ConfigMap нужен перезапуск Pod из-за монтирования через subPath.
@@ -152,13 +164,15 @@ python3 deploy/ingress/profiles.py --check-bundle plugins
 python3 deploy/ingress/smoke.py traefik --logs logs/traefik
 ```
 
-Для каждого Kubernetes-профиля создать отдельный кластер `kind create cluster --name i0 --wait 120s`. Требуются kubectl и Helm. Для Istio предварительно распаковать каталог чартов из закреплённого релиза, как в workflow. После проверки удалить тестовый кластер командой `kind delete cluster --name i0`. Ни один из этих шагов не требует доступа к рабочему кластеру.
+Для каждого Kubernetes-профиля нужен отдельный Kind, kubectl и Helm. Выполните шаги подготовки из [ingress.yml](../.github/workflows/ingress.yml) из корня проекта. Для `gateway-cilium` создайте кластер без стандартного CNI и kube-proxy. Для всех `gateway-*` предварительно установите стандартные CRD Gateway API. Для обоих профилей Istio распакуйте закреплённые чарты. После проверки удалите тестовый кластер командой `./kind delete cluster --name i0`.
 
 На чистой установке тест сверяет настройки работающего агента в `/dev/shm/cp_nano_http_attachment_conf`. В тестовом профиле fail-open выключен, таймаут fail-open равен 500 мс, таймаут регистрации равен 3000 мс. Проброс порта в Kind начинается после появления готового адреса контроллера в EndpointSlice.
 
 1. Проверить ответы `/i0-ok`, `/i0-deny`, `/i0-next` в порядке 200, 403, 200 и сохранность короткого POST. В журнале приложения не должно быть обращения к запрещённому пути.
 2. Передать одинаковый путь длиннее 128 байт на `watch.test` и `edge.test`. Ожидаются 200 и событие Detect, затем 403 и Prevent. У нативных фильтров в политике учитывается фактический порт 8080. Для профилей с телом повторить с 2 КиБ текста при лимите 1 КиБ.
-3. Для HTTP приостановить агент и проверить отказ без обращения к приложению. После возобновления повторить блокировку и пропуск. Для нативных модулей отдельно проверяется перезапуск прокси.
-4. Сверить журналы `ingress-<профиль>` и артефакт сборки `ingress-amd64`. Задания выполняются независимо. Результат одного профиля не заменяет проверку остальных.
+3. Для отдельных контейнеров edge проверить потерю агента и возобновление работы. В профилях Gateway API дополнительно проверить отказ обработчика в Pod. Для остальных профилей в Pod и нативных модулей проверяется перезапуск, в графе отказа агента остаётся `untested`.
+4. Сверить журналы `ingress-profile-<профиль>` и артефакт сборки `ingress-amd64`. В `result.json` успешного профиля хранятся HTTP-статусы, имена хостов, размеры тел, сопоставленные события агента, число обращений к каждому контрольному пути и результат восстановления. Полные тела в отчёт не записываются.
+
+Задание `coverage` сопоставляет отчёты с реестром и выводит таблицу в GitHub Actions Summary. Отсутствие результата, чужой идентификатор профиля или неполный набор обязательных проверок приводят к ошибке. Для локального повтора распакуйте каждый артефакт в отдельную папку `evidence/ingress-profile-<профиль>/` и выполните `python3 deploy/ingress/profiles.py --summary evidence`. Сводка проверяет запущенный workflow. Фильтры путей самого workflow остаются в силе.
 
 **I0 открыт.** Для приёмки нужны подтверждённые результаты всех строк, парные прогоны на исходных сборках upstream и форке, проверка потоков и ответов, потери агента у нативных модулей, обновления и отката политики, дополнительных способов установки и совместимости существующего стека. Сборка для испытаний не публикуется как релиз.

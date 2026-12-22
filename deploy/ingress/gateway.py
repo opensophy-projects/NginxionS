@@ -132,6 +132,35 @@ finally:
 """
 
 
+# Only in the disposable test cluster. Match the executable rather than the
+# truncated process name or a shell command that happens to contain it.
+HANDLER = """
+for exe in /proc/[0-9]*/exe; do
+    case "$(readlink "$exe")" in
+        */cp-nano-http-transaction-handler) echo "$exe" ;;
+    esac
+done
+"""
+
+
+def check_interruption(agent, send, read, origin_alive):
+    path, = agent("sh", "-ec", HANDLER).splitlines()
+    pid = path.split("/")[2]
+    if not pid.isdecimal() or int(pid) <= 1:
+        raise ValueError("unexpected handler pid")
+    previous = len(read("edge").splitlines())
+    try:
+        agent("kill", "-STOP", pid)
+        origin_alive()
+        status, _ = send("/i0-offline")
+    finally:
+        agent("kill", "-CONT", pid)
+    fresh = read("edge").splitlines()[previous:]
+    if status != 503 or not any("protocol=gateway " in line and line.endswith(" status=503") for line in fresh):
+        raise AssertionError(f"expected attachment 503 during handler interruption, got {status}: {fresh[-3:]}")
+    return status
+
+
 def run(profile, logs, verify, eventually, check_agent_config):
     install_controller(profile)
     cls = "gatewayclass.gateway.networking.k8s.io/" + GATEWAYS[profile]
@@ -178,6 +207,17 @@ def run(profile, logs, verify, eventually, check_agent_config):
         for container in ("appsec", "origin", "edge"):
             (logs / f"{phase}-{container}.log").write_text(read(container))
 
+    def interrupt():
+        def agent(*args):
+            return kubectl("exec", target, "-c", "appsec", "--", *args)
+
+        def origin_alive():
+            # Probe the application inside the Pod without the attachment.
+            kubectl("exec", target, "-c", "origin", "--", "python", "-c",
+                    "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/origin-alive', timeout=2).read()")
+
+        return check_interruption(agent, send, read, origin_alive)
+
     def restart():
         save("before")
         kubectl("rollout", "restart", target)
@@ -185,7 +225,9 @@ def run(profile, logs, verify, eventually, check_agent_config):
 
     ready()
     try:
-        verify(profile, read, restart, send, lambda: (logs / "before-origin.log").read_text() + "\n" + read("origin"))
+        return verify(profile, read, restart, send,
+                      origin_logs=lambda: (logs / "before-origin.log").read_text() + "\n" + read("origin"),
+                      interrupt=interrupt)
     finally:
         save("after")
 
