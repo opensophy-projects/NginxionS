@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from shutil import copyfile
 
-from profiles import GATEWAYS, HERE, HEADERS_ONLY, KUBE, NATIVE, ORIGIN, PODS, PROFILES, mount, protocol, proxy
+from profiles import GATEWAYS, HERE, HEADERS_ONLY, KUBE, NATIVE, ORIGIN, PODS, PROFILES, model_identity, mount, protocol, proxy
 
 
 def docker(*args, check=True):
@@ -77,6 +77,29 @@ def check_agent_config(raw=None):
             raise AssertionError(f"agent setting {key}: expected {value}, got {conf.get(key)}")
 
 
+def running_model(execute):
+    model = model_identity()
+    actual = execute("sha256sum", "/etc/cp/conf/waap/waap.data").split()[0]
+    if actual != model["sha256"]:
+        raise AssertionError(f"installed model {actual} differs from Gen-{model['generation']} {model['sha256']}")
+    return model
+
+
+def check_pair(bundle, baseline):
+    if (bundle / "nginx").read_bytes() != (baseline / "nginx").read_bytes():
+        raise ValueError("use the same NGINX binary for both probes")
+    module = "lib/libngx_module.so"
+    if (bundle / module).read_bytes() == (baseline / module).read_bytes():
+        raise ValueError("reference and fork point to identical modules")
+
+
+def compare(reference, fork):
+    differences = [key for key in ("profile", "protocol", "model", "responses", "events", "origin", "outage", "recovery")
+                   if reference[key] != fork[key]]
+    if differences:
+        raise AssertionError("upstream attachment differs in " + ", ".join(differences))
+
+
 def check_outage(name, code, new_logs):
     if code in (500, 502, 503, 504):
         return
@@ -106,7 +129,8 @@ def warmup(logs, phase="initial", send=None):
     eventually(stable)
 
 
-def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=None):
+def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=None, *, execute):
+    model = running_model(execute)
     responses = []
 
     def check(code, *args):
@@ -167,7 +191,9 @@ def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=N
     check(200, "/i0-after")
     origin = origin_logs() if origin_logs else docker("logs", "i0-app")
     counts = origin_counts(responses, origin)
-    return {"profile": name, "protocol": protocol(name), "responses": responses, "origin": counts,
+    if running_model(execute) != model:
+        raise AssertionError("model changed during verification")
+    return {"profile": name, "model": model, "protocol": protocol(name), "responses": responses, "origin": counts,
             "events": sorted(observed), "outage": outage,
             "recovery": "rollout" if restart else "proxy-restart" if name in NATIVE else "ipc"}
 
@@ -222,7 +248,7 @@ def run_pod(name, opts):
 
     try:
         connect()
-        return verify(name, logs, restart)
+        return verify(name, logs, restart, execute=lambda *args: kube("exec", target, "-c", "appsec", "--", *args))
     finally:
         if forward:
             forward.terminate()
@@ -234,11 +260,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", choices=PROFILES)
     parser.add_argument("--bundle", type=Path, default=Path("plugins"))
+    parser.add_argument("--reference-bundle", type=Path)
     parser.add_argument("--logs", type=Path, default=Path("logs"))
     opts = parser.parse_args()
     report = opts.logs / "result.json"
     report.unlink(missing_ok=True)
+    if opts.reference_bundle and opts.profile != "nginx-native":
+        parser.error("--reference-bundle requires nginx-native")
+    if opts.reference_bundle:
+        check_pair(opts.bundle, opts.reference_bundle)
     result = run(opts)
+    if opts.reference_bundle:
+        from upstream import I0
+        baseline = argparse.Namespace(profile=opts.profile, bundle=opts.reference_bundle, logs=opts.logs / "reference")
+        reference = run(baseline)
+        (baseline.logs / "result.json").write_text(json.dumps(reference, indent=2) + "\n")
+        # Retain both observations for diagnosis even if the comparison fails.
+        report.write_text(json.dumps(result, indent=2) + "\n")
+        compare(reference, result)
+        result["reference"] = I0["attachment"]
     report.write_text(json.dumps(result, indent=2) + "\n")
 
 
@@ -297,7 +337,8 @@ def run(opts):
 
             eventually(policy_loaded, 150)
             check_agent_config()
-            return verify(name, lambda: docker("logs", "i0-agent"))
+            return verify(name, lambda: docker("logs", "i0-agent"),
+                          execute=lambda *args: docker("exec", "i0-agent", *args))
         finally:
             if forward:
                 forward.terminate()

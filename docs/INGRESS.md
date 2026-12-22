@@ -148,6 +148,12 @@ python3 deploy/ingress/pods.py --controller-repository registry.example/ingress 
 
 Для `swag-native` и `nginx-musl` используйте тот же шаг сборки musl с версией из таблицы в аргументе VERSION и в пути экспорта. Для `traefik-ingress`, `kong-k8s`, `apisix-k8s` нужен отдельный Kind на профиль. Тест пересоздаёт Pod или выполняет rollout контроллера, затем сверяет блокировку и нормальный ответ. В остальных HTTP-профилях проверяется остановка агента.
 
+## Модель и парная проверка
+
+В чистой установке все профили проверяют SHA‑256 из [карточки Gen‑3](../training/generations/gen-3/model-card.json), копии в `training/generations/gen-3`, ресурса сборки и файла `/etc/cp/conf/waap/waap.data` в контейнере до и после теста. CI также проверяет совпадение имени обучения с моделью и отметку `gate.passed` в карточке. Это проверка поставки файла. Качество классификации и обучение измеряются отдельно. Пользовательские модели в существующих установках этот тест не заменяет.
+
+Для `nginx-native` CI поочерёдно запускает модуль форка и модуль [upstream](https://github.com/openappsec/attachment/tree/4c88f6389e301fd1958b0448f0e0ce01888a20c5) с одним бинарником NGINX 1.28.1, одной версией агента NginxionS, одной политикой и отдельным чистым состоянием. Сравниваются статусы, сопоставленные события Detect и Prevent, число обращений к приложению и восстановление после перезапуска прокси. Сырые журналы и отчёт эталона находятся в `reference/` внутри артефакта профиля. Проверка не охватывает исходный агент open-appsec и установщики upstream.
+
 ## Как повторить
 
 Использовать отдельную машину linux/amd64 с Docker Buildx. Контрольные имена контейнеров и порт 18080 должны быть свободны. Команды запускаются из корня проекта.
@@ -162,6 +168,20 @@ docker buildx build --target plugins --output type=local,dest=plugins \
 chmod 0755 plugins
 python3 deploy/ingress/profiles.py --check-bundle plugins
 python3 deploy/ingress/smoke.py traefik --logs logs/traefik
+```
+
+Для парной проверки после сборки образов и `plugins` выполните из корня проекта в Bash на том же стенде.
+
+```sh
+tmp=$(mktemp -d)
+archive=$(python3 deploy/ingress/upstream.py "$tmp/source" --reference-attachment)
+mkdir "$tmp/attachment"
+tar -xzf "$archive" -C "$tmp/attachment"
+docker buildx build --target reference-plugins --output type=local,dest=reference \
+  -f deploy/ingress/Dockerfile "$tmp/attachment"
+cp -a plugins/nginx plugins/debian reference/
+chmod 0755 reference
+python3 deploy/ingress/smoke.py nginx-native --reference-bundle reference --logs logs/nginx-native
 ```
 
 Для каждого Kubernetes-профиля нужен отдельный Kind, kubectl и Helm. Выполните шаги подготовки из [ingress.yml](../.github/workflows/ingress.yml) из корня проекта. Для `gateway-cilium` создайте кластер без стандартного CNI и kube-proxy. Для всех `gateway-*` предварительно установите стандартные CRD Gateway API. Для обоих профилей Istio распакуйте закреплённые чарты. После проверки удалите тестовый кластер командой `./kind delete cluster --name i0`.

@@ -1,8 +1,33 @@
 # Build context: openappsec/attachment. CI targets linux/amd64.
-FROM docker.io/library/golang:1.25.11-bookworm@sha256:49be5c3f5f2b766e5ba74e0bb690fea4fa03ebf5df8fe94665d42dfa727acf31 AS build
+FROM docker.io/library/golang:1.25.11-bookworm@sha256:49be5c3f5f2b766e5ba74e0bb690fea4fa03ebf5df8fe94665d42dfa727acf31 AS tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        cmake=3.25.* libbrotli-dev=1.0.* libluajit-5.1-dev=2.1.* luajit=2.1.* && \
+        cmake=3.25.* zlib1g-dev=1:1.2.* libbrotli-dev=1.0.* libluajit-5.1-dev=2.1.* luajit=2.1.* && \
     rm -r /var/lib/apt/lists/*
+# Identical configured headers for both modules. The comparison runs both
+# against the same executable from the plugins artifact.
+FROM tools AS nginx-headers
+WORKDIR /nginx
+RUN curl -fsSL --retry 3 https://nginx.org/download/nginx-1.28.1.tar.gz -o nginx.tar.gz && \
+    echo '40e7a0916d121e8905ef50f2a738b675599e42b2224a582dd938603fed15788e  nginx.tar.gz' | sha256sum -c - && \
+    tar -xzf nginx.tar.gz --strip-components=1 && \
+    ./configure --with-compat --prefix=/tmp/nginx --without-http_rewrite_module --without-http_gzip_module
+
+# Context for this target only: the pinned upstream attachment archive.
+FROM nginx-headers AS reference-build
+COPY . /reference
+RUN mkdir -p /baseline/lib && ln -s /nginx /baseline/nginx-src && \
+    find src objs -type d > include_paths.mk && printf '\n' > cc_flags.mk && \
+    cmake -S /reference -B /baseline-build -DCMAKE_INSTALL_PREFIX=/baseline \
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -lz" && \
+    cmake --build /baseline-build --target ngx_module -j2 && \
+    find /baseline-build -type f -name '*.so' -exec cp {} /baseline/lib/ \; && \
+    cp -L /usr/lib/x86_64-linux-gnu/libbrotli*.so.1 /baseline/lib/ && \
+    test -s /baseline/lib/libngx_module.so
+
+FROM scratch AS reference-plugins
+COPY --from=reference-build /baseline/lib /lib
+
+FROM tools AS build
 # zlib-ng 2.2.5 in native (not zlib compatibility) mode.
 RUN git init /z && git -C /z fetch --depth 1 https://github.com/zlib-ng/zlib-ng.git 425439062b114a0f6cf625022c41d929c7e879f9 && \
     git -C /z checkout --detach FETCH_HEAD && \
@@ -23,12 +48,9 @@ RUN go test ./... && go vet ./... && go build -trimpath -o /out/edge . && \
     cp -L /usr/lib/x86_64-linux-gnu/libbrotli*.so.1 /out/lib/
 # Optional export for the native NGINX, Kong and Envoy integration jobs.
 FROM build AS native
+COPY --from=nginx-headers /nginx /nginx
 WORKDIR /nginx
-RUN curl -fsSL --retry 3 https://nginx.org/download/nginx-1.28.1.tar.gz -o nginx.tar.gz && \
-    echo '40e7a0916d121e8905ef50f2a738b675599e42b2224a582dd938603fed15788e  nginx.tar.gz' | sha256sum -c - && \
-    tar -xzf nginx.tar.gz --strip-components=1 && \
-    ./configure --with-compat --prefix=/tmp/nginx --without-http_rewrite_module --without-http_gzip_module && \
-    make -j2 && cmake -S /src -B /build/nginx -DNGINX_SOURCE_DIR=/nginx -DCMAKE_INSTALL_PREFIX=/out && \
+RUN make -j2 && cmake -S /src -B /build/nginx -DNGINX_SOURCE_DIR=/nginx -DCMAKE_INSTALL_PREFIX=/out && \
     cmake --build /build/nginx --target install -j2
 # Match the controller and Alpine NGINX ABIs. The glibc module cannot be
 # loaded by musl, even when the NGINX versions match.

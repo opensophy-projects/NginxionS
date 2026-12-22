@@ -50,11 +50,16 @@ def main():
     parser.add_argument("cache", type=Path, help="directory outside the source tree")
     parser.add_argument("--archives", action="store_true", help="export the full original trees including licences")
     parser.add_argument("--staged", action="store_true", help="compare the Git index instead of HEAD")
+    parser.add_argument("--reference-attachment", action="store_true", help="only export the I0 attachment archive")
     args = parser.parse_args()
     dest = args.cache.resolve()
     if dest.is_relative_to(ROOT):
         parser.error("keep reference copies outside the build contexts")
     dest.mkdir(parents=True, exist_ok=True)
+    if args.reference_attachment:
+        snapshot(dest, "attachment", I0["attachment"], True)
+        print(dest / f"attachment-{I0['attachment']}.tar.gz")
+        return
     refs = dict(re.findall(r"^(\w+)_REF=([a-f0-9]{40})$", SOURCES.read_text(), re.M))
     fork = git(ROOT, "write-tree") if args.staged else git(ROOT, "rev-parse", "HEAD")
     report = {"fork": fork, "projects": {}}

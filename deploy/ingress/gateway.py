@@ -207,10 +207,10 @@ def run(profile, logs, verify, eventually, check_agent_config):
         for container in ("appsec", "origin", "edge"):
             (logs / f"{phase}-{container}.log").write_text(read(container))
 
-    def interrupt():
-        def agent(*args):
-            return kubectl("exec", target, "-c", "appsec", "--", *args)
+    def agent(*args):
+        return kubectl("exec", target, "-c", "appsec", "--", *args)
 
+    def interrupt():
         def origin_alive():
             # Probe the application inside the Pod without the attachment.
             kubectl("exec", target, "-c", "origin", "--", "python", "-c",
@@ -227,7 +227,7 @@ def run(profile, logs, verify, eventually, check_agent_config):
     try:
         return verify(profile, read, restart, send,
                       origin_logs=lambda: (logs / "before-origin.log").read_text() + "\n" + read("origin"),
-                      interrupt=interrupt)
+                      interrupt=interrupt, execute=agent)
     finally:
         save("after")
 

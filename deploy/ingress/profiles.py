@@ -1,5 +1,6 @@
 """One inventory for builds, installation and the fail-fast-disabled matrix."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -27,6 +28,28 @@ GATEWAYS = {"gateway-envoy": "eg", "gateway-kgateway": "kgateway", "gateway-ngin
 PROFILES = [*IMAGES, *KUBE, *PODS, *GATEWAYS]
 NATIVE = {"nginx-native", "kong-lua", "envoy-go", "kong-k8s", *MUSL}
 HEADERS_ONLY = {*NGINX_FAMILY, "ingress-nginx"}
+
+
+ROOT = HERE.parents[1]
+GENERATION = 3
+CARDS = ROOT / "training/generations"
+BUILTIN = ROOT / "openappsec/agent/components/security_apps/waap/resources/waap.data"
+
+
+def model_identity(cards=CARDS, builtin=BUILTIN):
+    """The V3.0 format is shared between generations. Identify the actual bytes."""
+    directory = cards / f"gen-{GENERATION}"
+    card = json.loads((directory / "model-card.json").read_text())
+    if card["generation"] != GENERATION:
+        raise ValueError("wrong model generation")
+    if card["gate"]["passed"] is not True:
+        raise ValueError("model card does not confirm a passed training gate")
+    for path in (directory / "waap.data", builtin):
+        if hashlib.sha256(path.read_bytes()).hexdigest() != card["sha256"]:
+            raise ValueError(f"{path} differs from Gen-{GENERATION} card")
+    if json.loads(builtin.read_bytes())["model_version"] != card["train_name"]:
+        raise ValueError("training name differs from embedded model")
+    return {"generation": GENERATION, "sha256": card["sha256"], "training": card["train_name"]}
 
 
 def protocol(name):
@@ -120,6 +143,8 @@ def check_bundle(bundle):
 
 def summary(directory):
     """Match the checked-out inventory to evidence from this workflow run."""
+    model = model_identity()
+    print(f"Gen-{model['generation']} · SHA-256 `{model['sha256']}`\n")
     missing = []
     print("| Profile | Attachment | Checks | Body | Agent outage | Recovery |")
     print("|---|---|---:|---|---|---|")
@@ -132,6 +157,12 @@ def summary(directory):
         result = json.loads(path.read_text())
         if result["profile"] != profile or result["protocol"] != protocol(profile):
             raise ValueError(f"mismatched evidence for {profile}")
+        if result.get("model") != model:
+            raise ValueError(f"model mismatch for {profile}")
+        if profile == "nginx-native":
+            from upstream import I0
+            if result.get("reference") != I0["attachment"]:
+                raise ValueError("missing upstream comparison")
         observed = {(row["path"], row["status"]) for row in result["responses"]}
         required = {("/i0-deny", 403), ("/i0-after", 200), ("/i0-post", 200)}
         body = "headers only"

@@ -5,12 +5,14 @@ on:
     branches: [rfrns, work]
     paths:
       - openappsec/**
+      - training/generations/**
       - deploy/ingress/**
       - deploy/openappsec/**
       - .github/workflows/ingress.yml
   pull_request:
     paths:
       - openappsec/**
+      - training/generations/**
       - deploy/ingress/**
       - deploy/openappsec/**
       - .github/workflows/ingress.yml
@@ -105,6 +107,16 @@ jobs:
           docker load -i images.tar
           tar -xpf plugins.tar
           python3 deploy/ingress/profiles.py --check-bundle plugins
+      - name: Build the pinned upstream attachment against matching NGINX headers
+        if: matrix.profile == 'nginx-native'
+        run: |
+          archive=$(python3 deploy/ingress/upstream.py "$RUNNER_TEMP/i0-source" --reference-attachment)
+          mkdir "$RUNNER_TEMP/i0-attachment"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/i0-attachment"
+          docker buildx build --target reference-plugins --output type=local,dest=reference \
+            -f deploy/ingress/Dockerfile "$RUNNER_TEMP/i0-attachment"
+          cp -a plugins/nginx plugins/debian reference/
+          chmod 0755 reference
       - name: Build matching musl attachment
         if: contains(fromJSON('["nginx-musl","swag-native","ingress-nginx-native"]'), matrix.profile)
         run: |
@@ -149,7 +161,12 @@ jobs:
           echo 'c3dce641b92213c0de4dedcc43c760ab94b9f74fe23e6c3c0ae562e5fffba222  istio.tgz' | sha256sum -c -
           tar -xzf istio.tgz istio-1.28.2/manifests/charts
       - name: Exercise policy, origin and agent events through the selected ingress
-        run: python3 deploy/ingress/smoke.py "$PROFILE"
+        run: |
+          args=()
+          if [[ "$PROFILE" == nginx-native ]]; then
+            args+=(--reference-bundle reference)
+          fi
+          python3 deploy/ingress/smoke.py "$PROFILE" "${args[@]}"
       - name: Diagnose the controller
         if: failure() && hashFiles('kind') != ''
         run: |

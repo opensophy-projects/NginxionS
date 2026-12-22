@@ -13,6 +13,54 @@ import upstream
 
 
 class ProfilesTest(unittest.TestCase):
+    def test_gen3_card_matches_source_and_running_agent(self):
+        model = profiles.model_identity()
+        self.assertEqual(model["generation"], 3)
+        execute = Mock(return_value=model["sha256"] + "  /etc/cp/conf/waap/waap.data")
+        self.assertEqual(smoke.running_model(execute), model)
+        execute.assert_called_once_with("sha256sum", "/etc/cp/conf/waap/waap.data")
+        older = profiles.CARDS / "gen-2"
+        execute.return_value = json.loads((older / "model-card.json").read_text())["sha256"]
+        with self.assertRaisesRegex(AssertionError, "installed model"):
+            smoke.running_model(execute)
+        with self.assertRaisesRegex(ValueError, "differs from Gen-3"):
+            profiles.model_identity(builtin=older / "waap.data")
+
+    def test_unapproved_or_mislabelled_model_cannot_be_the_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / "gen-3"
+            directory.mkdir()
+            (directory / "waap.data").symlink_to(profiles.BUILTIN)
+            card = json.loads((profiles.CARDS / "gen-3/model-card.json").read_text())
+            for key, value, reason in (("generation", 2, "generation"), ("gate", {"passed": False}, "training gate"),
+                                       ("train_name", "other", "training name")):
+                (directory / "model-card.json").write_text(json.dumps({**card, key: value}))
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, reason):
+                    profiles.model_identity(cards=Path(tmp))
+
+    def test_comparison_requires_same_nginx_and_distinct_modules(self):
+        with tempfile.TemporaryDirectory() as root:
+            a, b = Path(root) / "fork", Path(root) / "upstream"
+            for bundle in (a, b):
+                (bundle / "lib").mkdir(parents=True)
+                (bundle / "nginx").write_bytes(b"nginx")
+                (bundle / "lib/libngx_module.so").write_text(bundle.name)
+            smoke.check_pair(a, b)
+            with self.assertRaisesRegex(ValueError, "identical modules"):
+                smoke.check_pair(a, a)
+            (b / "nginx").write_bytes(b"other")
+            with self.assertRaisesRegex(ValueError, "same NGINX"):
+                smoke.check_pair(a, b)
+
+    def test_reference_compares_observed_behavior(self):
+        result = dict(profile="nginx-native", protocol="native", model=profiles.model_identity(),
+                      responses=[{"status": 403}], events=[["/i0-deny", "edge.test", "Prevent"]],
+                      origin={"/i0-deny": 0}, outage=None, recovery="proxy-restart")
+        smoke.compare(result, dict(result, timestamp="different run"))
+        for key in result:
+            with self.subTest(key=key), self.assertRaisesRegex(AssertionError, key):
+                smoke.compare(result, {**result, key: "changed"})
+
     def test_inventory(self):
         required = {"nginx", "nginx-native", "swag", "envoy", "envoy-go",
                     "kong", "kong-lua", "apisix", "nginx-musl", "swag-native", "ingress-nginx-native", "traefik-ingress", "kong-k8s", "apisix-k8s",
@@ -199,14 +247,14 @@ class ProfilesTest(unittest.TestCase):
             result.parent.mkdir()
             with self.assertRaisesRegex(ValueError, "missing profiles"):
                 profiles.summary(directory)
-            report = {"profile": "nginx", "protocol": "forward", "origin": {"/i0-deny": 0, "/i0-offline": 0},
+            report = {"profile": "nginx", "protocol": "forward", "model": profiles.model_identity(), "origin": {"/i0-deny": 0, "/i0-offline": 0},
                       "events": [["/i0-deny", "edge.test", "Prevent"], ["/i0-limit", "watch.test", "Detect"]],
                       "outage": 503, "recovery": "ipc", "responses": [
                           {"path": "/i0-deny", "status": 403}, {"path": "/i0-after", "status": 200},
                           {"path": "/i0-post", "status": 200}]}
             result.write_text(json.dumps(report))
             profiles.summary(directory)
-            for change in ({"profile": "swag"}, {"responses": []}, {"events": []}):
+            for change in ({"profile": "swag"}, {"responses": []}, {"events": []}, {"model": {}}):
                 result.write_text(json.dumps({**report, **change}))
                 with self.assertRaises(ValueError):
                     profiles.summary(directory)
