@@ -77,7 +77,7 @@ jobs:
       - name: leave out accepted risks
         if: always() && hashFiles('out/semgrep.sarif') != ''
         run: mkdir -p upload && node scripts/sarif-accepted.mjs semgrep out/semgrep.sarif upload/semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/semgrep.sarif') != ''
         with:
           sarif_file: upload/semgrep.sarif
@@ -137,7 +137,7 @@ jobs:
         if: steps.need.outputs.run == 'true'
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: steps.need.outputs.run == 'true'
         with:
           languages: ${{ matrix.language }}
@@ -147,7 +147,7 @@ jobs:
           # the extended run: the quality queries too (reported, they do not block: scripts/security-report.mjs)
           queries: ${{ inputs.level == 'extended' && 'security-and-quality' || 'security-extended' }}
           config-file: .github/security/codeql.yml
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: steps.need.outputs.run == 'true'
         with:
           category: /language:${{ matrix.language }}
@@ -183,7 +183,7 @@ jobs:
           mkdir -p upload
           node scripts/sarif-security-only.mjs "out/codeql-$LANGUAGE.sarif" upload/codeql-security.sarif
           node scripts/sarif-accepted.mjs "$tool" upload/codeql-security.sarif upload/codeql.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: steps.need.outputs.run == 'true'
         with:
           sarif_file: upload/codeql.sarif
@@ -219,7 +219,7 @@ jobs:
             -e GIT_CONFIG_VALUE_0='*' "$GITLEAKS_IMAGE" git "${all[@]}" --config .github/security/gitleaks.toml --redact \
             --gitleaks-ignore-path .github/security/gitleaks-history.ignore \
             --report-format sarif --report-path out/gitleaks.sarif --exit-code 0 --log-level warn .
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('out/gitleaks.sarif') != ''
         with:
           sarif_file: out/gitleaks.sarif
@@ -272,7 +272,7 @@ jobs:
       - name: leave out accepted risks
         if: always() && hashFiles('out/osv.sarif') != ''
         run: mkdir -p upload && node scripts/sarif-accepted.mjs osv out/osv.sarif upload/osv.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/osv.sarif') != ''
         with:
           sarif_file: upload/osv.sarif
@@ -318,7 +318,7 @@ jobs:
       - name: leave out accepted risks
         if: always() && hashFiles('out/kics/results.sarif') != ''
         run: mkdir -p upload && node scripts/sarif-accepted.mjs kics out/kics/results.sarif upload/kics.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/kics.sarif') != ''
         with:
           sarif_file: upload/kics.sarif
@@ -356,7 +356,7 @@ jobs:
       - name: leave out accepted risks
         if: always() && hashFiles('out/zizmor.sarif') != ''
         run: mkdir -p upload && node scripts/sarif-accepted.mjs zizmor out/zizmor.sarif upload/zizmor.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/zizmor.sarif') != ''
         with:
           sarif_file: upload/zizmor.sarif
@@ -455,7 +455,7 @@ jobs:
       - name: leave out accepted risks
         if: always() && hashFiles('out/scorecard.sarif') != ''
         run: mkdir -p upload && node scripts/sarif-accepted.mjs scorecard out/scorecard.sarif upload/scorecard.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/scorecard.sarif') != ''
         with:
           sarif_file: upload/scorecard.sarif
