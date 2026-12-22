@@ -39,14 +39,14 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 * `EDGE_PROTOCOL=forward` принимает запрос на `/check`. Прокси заново задаёт `X-Forwarded-Method`, `X-Forwarded-Host`, `X-Forwarded-Uri` и `X-Forwarded-For`. Для Traefik задано `trustForwardHeader: false`.
 * `EDGE_PROTOCOL=envoy` принимает HTTP ext_authz с исходными методом, путём и Host. Для обоих протоколов нужен адрес непосредственного клиента в конце X-Forwarded-For. Внешнему клиенту нельзя доверять формирование служебных заголовков.
 * По умолчанию слушает `127.0.0.1:9080`. Для отдельных контейнеров CI открывает `:9080` только внутри тестовой сети. Аутентификации входящего HTTP на адаптере нет. Ограничить доступ доверенным прокси, не публиковать этот порт. Стенд нельзя переносить в общую сеть без изоляции.
-* Ответ адаптера `200` разрешает передачу, `403` означает блокировку. При потере IPC, переполнении очереди или неподдерживаемом вердикте возвращается `503`. Прокси может преобразовать ошибку авторизации в другой 5xx. При сбое IPC переподключение выполняется для следующего запроса без повтора исходного.
+* Ответ адаптера `200` разрешает передачу, `403` означает блокировку. При потере IPC, переполнении очереди или неподдерживаемом вердикте возвращается `503`. Istio настроен на `503` при ошибке авторизации. Envoy Gateway 1.6.1 может вернуть клиенту `403` при сбое сервиса авторизации. Для этого случая тест требует записи `503` в журнале адаптера за время остановки агента и проверяет, что запрос не дошёл до приложения. При сбое IPC переподключение выполняется для следующего запроса без повтора исходного.
 * HTTP-проверка ограничена фазой запроса. Для профилей с телом предел адаптера 65 536 байт. Частичное тело ext_authz и превышение размера отклоняются. Ограничение самого прокси и его буферизацию нужно задавать отдельно. Потоковые загрузки, модификации, анализ ответа и отложенные решения через этот протокол не подтверждены. Для `auth_request` тело вообще не поступает в агент.
 
 ## Матрица
 
-Имена соответствуют параметру `smoke.py`. Точные digest образов linux/amd64 указаны в [profiles.py](../deploy/ingress/profiles.py). «Локально» означает отдельный прогон через реальный процесс прокси и ранее собранный образ агента NginxionS `develop`. Для части проверок использованы извлечённые бинарники с локальными адресами. Нужен также прогон полного workflow с агентом из текущего коммита.
+Имена соответствуют параметру `smoke.py`. Точные digest образов linux/amd64 указаны в [profiles.py](../deploy/ingress/profiles.py). Локальные проверки выполнялись через реальные процессы прокси. Для части проверок использованы извлечённые бинарники с локальными адресами и ранее собранный агент NginxionS. Результаты Kind приведены для [первого запуска CI](https://github.com/opensophy-projects/NginxionS/actions/runs/50956318710). Нужен также прогон полного workflow с агентом из текущего коммита.
 
-| Профиль | Платформа и подключение | Артефакт | Тело запроса | Локально |
+| Профиль | Платформа и подключение | Артефакт | Тело запроса | Проверка |
 | --- | --- | --- | --- | --- |
 | nginx-native | NGINX 1.28.1 и libngx_module.so из одной сборки | nginx-native.conf | да | проверено |
 | nginx | NGINX 1.28.1, auth_request | nginx.conf | нет | проверено |
@@ -55,13 +55,15 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 | swag | LinuxServer, NGINX 1.30.9, auth_request | nginx.conf | нет | проверено |
 | kong | Kong 3.9.1, плагин appsec-edge | kong-http.yaml, handler.lua, schema.lua | да | проверено |
 | kong-lua | Kong 3.9.1, исходный LuaJIT-плагин с C-обёрткой | kong.yaml, lua_attachment_wrapper.so | да | проверено |
-| apisix | Apache APISIX 3.12.0, forward-auth | apisix-config.yaml, apisix.yaml | да | проверено |
+| apisix | Apache APISIX 3.16.0, forward-auth | apisix-config.yaml, apisix.yaml | да | проверено |
 | envoy | Envoy 1.36.2, ext_authz | envoy.yaml | да | проверено |
 | envoy-go | Envoy Contrib 1.36.2, cp_nano_filter | envoy-native.yaml, libenvoy_attachment.so | да | проверено |
 | traefik | Traefik 3.6.13, ForwardAuth | forward-auth.yml | да | проверено |
-| ingress-nginx | Kubernetes, контроллер 1.14.1, auth-url | cluster.py, Ingress и ConfigMap | нет | нужен Kind |
-| istio | Kubernetes, Istio 1.28.2, шлюз и CUSTOM | cluster.py, AuthorizationPolicy | тест в CI | нужен Kind |
-| envoy-gateway | Kubernetes, Envoy Gateway 1.6.1 | cluster.py, HTTPRoute и SecurityPolicy | тест в CI | нужен Kind |
+| ingress-nginx | Kubernetes, контроллер 1.14.1, auth-url | cluster.py, Ingress и ConfigMap | нет | пройдено в Kind |
+| istio | Kubernetes, Istio 1.28.2, шлюз и CUSTOM | cluster.py, AuthorizationPolicy | да | повторить отказ агента |
+| envoy-gateway | Kubernetes, Envoy Gateway 1.6.1 | cluster.py, HTTPRoute и SecurityPolicy | тест в CI | повторить после готовности пода |
+
+Для APISIX требуется версия `forward-auth`, сохраняющая тело POST после авторизации. В 3.12.0 плагин читал входной поток при проверке, после чего приложение ожидало уже прочитанные байты. Стенд с 3.16.0 сравнивает ответ приложения с исходным телом.
 
 Профили NPM, NPMplus и SWAG запускают сервер из соответствующего образа с контрольным конфигом. Они не проверяют создание хоста через панель и сохранение конфига после её перезапуска. В Kind агент и приложение доступны через Service и EndpointSlice в сети тестового кластера. Внешний балансировщик не нужен. Управление политикой через Kubernetes CRD сюда не входит.
 
@@ -76,10 +78,14 @@ docker buildx build --load -t i0-agent:local --build-context openappsec=openapps
 docker buildx build --load -t i0-edge:local -f deploy/ingress/Dockerfile openappsec/attachment
 docker buildx build --target plugins --output type=local,dest=plugins \
   -f deploy/ingress/Dockerfile openappsec/attachment
+chmod 0755 plugins
+python3 deploy/ingress/profiles.py --check-bundle plugins
 python3 deploy/ingress/smoke.py traefik --logs logs/traefik
 ```
 
 Для каждого Kubernetes-профиля создать отдельный кластер `kind create cluster --name i0 --wait 120s`. Требуются kubectl и Helm. Для Istio предварительно распаковать каталог чартов из закреплённого релиза, как в workflow. После проверки удалить тестовый кластер командой `kind delete cluster --name i0`. Ни один из этих шагов не требует доступа к рабочему кластеру.
+
+На чистой установке тест сверяет настройки работающего агента в `/dev/shm/cp_nano_http_attachment_conf`. В тестовом профиле fail-open выключен, таймаут fail-open равен 500 мс, таймаут регистрации равен 3000 мс. Проброс порта в Kind начинается после появления готового адреса контроллера в EndpointSlice.
 
 1. Проверить ответы `/i0-ok`, `/i0-deny`, `/i0-next` в порядке 200, 403, 200 и сохранность короткого POST. В журнале приложения не должно быть обращения к запрещённому пути.
 2. Передать одинаковый путь длиннее 128 байт на `watch.test` и `edge.test`. Ожидаются 200 и событие Detect, затем 403 и Prevent. У нативных фильтров в политике учитывается фактический порт 8080. Для профилей с телом повторить с 2 КиБ текста при лимите 1 КиБ.

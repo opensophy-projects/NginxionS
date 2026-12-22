@@ -1,9 +1,12 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import cluster
 import profiles
+import smoke
 import upstream
 
 
@@ -33,11 +36,57 @@ class ProfilesTest(unittest.TestCase):
                 if name == "istio":
                     provider = helm.call_args_list[1].args[-1]["meshConfig"]["extensionProviders"][0]
                     self.assertFalse(provider["envoyExtAuthzHttp"]["failOpen"])
+                    self.assertEqual(provider["envoyExtAuthzHttp"]["statusOnError"], "503")
                     self.assertEqual(objects[-1]["spec"]["action"], "CUSTOM")
                 elif name == "envoy-gateway":
                     self.assertFalse(objects[-1]["spec"]["extAuth"]["failOpen"])
                 else:
                     self.assertIn("auth-url", str(objects[-1]["metadata"]["annotations"]))
+
+    def test_wait_for_ready_service_backend(self):
+        with patch.object(cluster, "kubectl", side_effect=["", "192.0.2.1"]) as cli, patch.object(cluster.time, "sleep"):
+            cluster.wait_backend("default", "gateway")
+            self.assertEqual(cli.call_count, 2)
+            self.assertIn("kubernetes.io/service-name=gateway", cli.call_args.args)
+            self.assertIn("conditions.ready==true", cli.call_args.args[-1])
+
+    def test_only_gateway_can_translate_an_observed_auth_failure_to_403(self):
+        failed = ['protocol=envoy request_id="a" status=503']
+        smoke.check_outage("envoy-gateway", 403, failed)
+        smoke.check_outage("istio", 503, failed)
+        for name, code, logs in [("istio", 403, failed), ("envoy-gateway", 403, []),
+                                 ("envoy-gateway", 403, ["protocol=envoy status=403"]),
+                                 ("envoy-gateway", 200, failed)]:
+            with self.subTest(name=name, code=code, logs=logs), self.assertRaises(AssertionError):
+                smoke.check_outage(name, code, logs)
+
+    def test_fresh_agent_must_apply_profile(self):
+        conf = {"is_fail_open_mode_enabled": 0, "fail_open_timeout": 500, "registration_thread_timeout_msec": 3000}
+        with patch.object(smoke, "docker", return_value=json.dumps(conf)) as cli:
+            smoke.check_agent_config()
+            cli.return_value = json.dumps({**conf, "is_fail_open_mode_enabled": 1})
+            with self.assertRaisesRegex(AssertionError, "is_fail_open_mode_enabled"):
+                smoke.check_agent_config()
+
+    def test_plugin_archive_must_be_readable_by_a_different_uid(self):
+        with tempfile.TemporaryDirectory() as root:
+            bundle = Path(root)
+            for name in profiles.REQUIRED_PLUGINS:
+                path = bundle / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                path.chmod(0o755)
+                for parent in path.parents:
+                    if parent == bundle:
+                        break
+                    parent.chmod(0o755)
+            with self.assertRaises(PermissionError):
+                profiles.check_bundle(bundle)
+            bundle.chmod(0o755)
+            profiles.check_bundle(bundle)
+            (bundle / "nginx").chmod(0o644)
+            with self.assertRaises(PermissionError):
+                profiles.check_bundle(bundle)
 
     def test_diff_includes_permissions_and_missing_files(self):
         self.assertEqual(upstream.delta({"a": "x", "b": "y"}, {"a": "z", "c": "q"}),

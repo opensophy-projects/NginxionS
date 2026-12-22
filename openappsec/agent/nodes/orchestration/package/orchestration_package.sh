@@ -1130,6 +1130,12 @@ install_orchestration()
 
     cp_exec "rm -rf ${FILESYSTEM_PATH}/${SERVICE_PATH}"
     cp_exec "rm -rf ${FILESYSTEM_PATH}/${WATCHDOG_PATH}"
+    # NginxionS writes its local attachment settings before the first install.
+    # Preserve only that profile across the clean install, not the old policy.
+    profile_settings='{"agentSettings": []}'
+    if [ "$var_container_mode" = true ] && [ -f /nginxions-entry.sh ] && [ -s "${FILESYSTEM_PATH}/${DEFAULT_SETTINGS_PATH}" ]; then
+        profile_settings=$(cat "${FILESYSTEM_PATH}/${DEFAULT_SETTINGS_PATH}") || exit 1
+    fi
     if [ -z ${EGG_MODE} ]; then
         cp_exec "rm -rf ${FILESYSTEM_PATH}/${CONF_PATH}"
         cp_exec "rm -rf ${FILESYSTEM_PATH}/${DATA_PATH}"
@@ -1143,7 +1149,7 @@ install_orchestration()
     update_cloudguard_appsec_manifest
 
     if [ ! -f ${FILESYSTEM_PATH}/${DEFAULT_SETTINGS_PATH} ]; then
-        echo "{\"agentSettings\": []}" >  ${FILESYSTEM_PATH}/${DEFAULT_SETTINGS_PATH}
+        printf '%s\n' "$profile_settings" > "${FILESYSTEM_PATH}/${DEFAULT_SETTINGS_PATH}" || exit 1
     fi
 
     if [ ! -f ${FILESYSTEM_PATH}/${ENV_DETAILS_FILE} ]; then

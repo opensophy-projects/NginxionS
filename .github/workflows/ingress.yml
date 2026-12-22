@@ -60,6 +60,9 @@ jobs:
         run: |
           docker buildx build --load -t i0-edge:local -f deploy/ingress/Dockerfile openappsec/attachment
           docker buildx build --target plugins --output type=local,dest=plugins -f deploy/ingress/Dockerfile openappsec/attachment
+          # Buildx creates its local output root with mode 0700. A different UID
+          # loads the read-only bundle in the proxy containers.
+          chmod 0755 plugins
           tar -cf plugins.tar plugins
       - name: Build the agent from this commit
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -100,7 +103,8 @@ jobs:
           name: ingress-amd64
       - run: |
           docker load -i images.tar
-          tar -xf plugins.tar
+          tar -xpf plugins.tar
+          python3 deploy/ingress/profiles.py --check-bundle plugins
       - name: Create the disposable Kubernetes cluster
         if: contains(fromJSON('["ingress-nginx","istio","envoy-gateway"]'), matrix.profile)
         run: |

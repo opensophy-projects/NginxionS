@@ -63,7 +63,7 @@ def istio(version):
         helm(release, repo + name, version, "istio-system", values)
     chart("istio-base", "base", {})
     provider = {"service": "edge.default.svc.cluster.local", "port": 9080, "timeout": "4s",
-                "failOpen": False, "includeRequestHeadersInCheck": HEADERS,
+                "failOpen": False, "statusOnError": "503", "includeRequestHeadersInCheck": HEADERS,
                 "includeRequestBodyInCheck": {"maxRequestBytes": 65536, "allowPartialMessage": False}}
     chart("istiod", "istio-control/istio-discovery", {"meshConfig": {"extensionProviders": [
         {"name": "appsec", "envoyExtAuthzHttp": provider}]}})
@@ -106,9 +106,22 @@ def gateway(version):
     raise TimeoutError("Envoy Gateway service")
 
 
+def wait_backend(ns, svc):
+    # A Service can exist before its first Pod is running. port-forward exits
+    # immediately for a Pending pod even with --pod-running-timeout.
+    for _ in range(90):
+        ready = kubectl("-n", ns, "get", "endpointslices", "-l", "kubernetes.io/service-name=" + svc,
+                        "-o", "jsonpath={.items[*].endpoints[?(@.conditions.ready==true)].addresses[*]}")
+        if ready:
+            return
+        time.sleep(2)
+    raise TimeoutError(f"No ready endpoints for {ns}/{svc}")
+
+
 def install(name, ips):
     service("edge", ips["edge"], 9080)
     service("app", ips["app"], 8000)
     ns, svc = {"ingress-nginx": ingress, "istio": istio, "envoy-gateway": gateway}[name](KUBE[name])
+    wait_backend(ns, svc)
     return subprocess.Popen(["kubectl", "--context", CONTEXT, "-n", ns, "port-forward",
                              "--address=127.0.0.1", "service/" + svc, "18080:80", "--pod-running-timeout=180s"])

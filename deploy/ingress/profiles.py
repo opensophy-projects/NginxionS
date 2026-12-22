@@ -1,4 +1,5 @@
 """One inventory for builds, installation and the fail-fast-disabled matrix."""
+import argparse
 import json
 from pathlib import Path
 
@@ -7,7 +8,8 @@ NPMPLUS = "docker.io/zoeyvid/npmplus:latest@sha256:c09da833245f9b91ceef1e3831ddb
 NPM = "docker.io/jc21/nginx-proxy-manager:2.12.6@sha256:dc9ccd92d8c534a4b9da7283c1b28f57b76d7980a45583270e5da492819f47c2"
 NGINX = "docker.io/library/nginx:1.28.1-alpine@sha256:26bd4e6d51ae79a41ccb4d6e379be19fca8f7e34f6cb6e3fb7a140da2f73d6f3"
 KONG = "docker.io/library/kong:3.9.1@sha256:9f749b03265c67476119cbaae3966bb61beb3c1e474d9ba5aa2c1d6d4c28a66f"
-APISIX = "docker.io/apache/apisix:3.12.0-debian@sha256:f705bd2a59c7416072316f6ad26e322fd242ee03c4a0b79852888ad5734a3409"
+# forward-auth must buffer the original body for reuse by the application.
+APISIX = "docker.io/apache/apisix:3.16.0-debian@sha256:c39e7fef1056790737ab8c56d821fb8c0b0f222400949f1c8d56ff2b4590a346"
 ENVOY = "docker.io/envoyproxy/envoy:v1.36.2@sha256:6a52be0cfec632bf31fe3197db078f0b3ea039a5a6d9edf2779abcbe34d81e20"
 SWAG = "docker.io/linuxserver/swag:latest@sha256:e54436100d75ad504898c242d891947b7b88fd480291118356da6a7e4bbb6bf4"
 TRAEFIK = "docker.io/library/traefik:v3.6.13@sha256:6f4b3a3b43d82dd33ed740cc3d6b85ccae4c311b77f114e6c55c98d5dbf9b1b1"
@@ -77,5 +79,28 @@ def proxy(name, bundle):
     raise ValueError(name)
 
 
+KONG_PLUGIN = "share/lua/5.1/kong/plugins/open-appsec-waf-kong-plugin"
+REQUIRED_PLUGINS = ("nginx", "lib/libngx_module.so", "lib/libnano_attachment.so",
+                    "envoy/1.36/libenvoy_attachment.so", "lib/lua/5.1/lua_attachment_wrapper.so",
+                    f"{KONG_PLUGIN}/schema.lua", f"{KONG_PLUGIN}/handler.lua")
+
+
+def check_bundle(bundle):
+    """Check permissions for a container UID unrelated to the build runner."""
+    for name in REQUIRED_PLUGINS:
+        if not (bundle / name).is_file():
+            raise FileNotFoundError(bundle / name)
+    for path in (bundle, *bundle.rglob("*")):
+        mask = 0o005 if path.is_dir() or path == bundle / "nginx" else 0o004
+        if path.stat().st_mode & mask != mask:
+            raise PermissionError(f"Container UID cannot access {path}")
+
+
 if __name__ == "__main__":
-    print(json.dumps(PROFILES))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check-bundle", type=Path)
+    args = parser.parse_args()
+    if args.check_bundle:
+        check_bundle(args.check_bundle)
+    else:
+        print(json.dumps(PROFILES))
