@@ -26,7 +26,8 @@ GATEWAYS = {"gateway-envoy": "eg", "gateway-kgateway": "kgateway", "gateway-ngin
             "gateway-cilium": "cilium", "gateway-istio": "istio", "gateway-traefik": "traefik",
             "gateway-kong": "kong"}
 PROFILES = [*IMAGES, *KUBE, *PODS, *GATEWAYS]
-NATIVE = {"nginx-native", "kong-lua", "envoy-go", "kong-k8s", *MUSL}
+NGINX_NATIVE = {"nginx-native", *MUSL}
+NATIVE = {*NGINX_NATIVE, "kong-lua", "envoy-go", "kong-k8s"}
 HEADERS_ONLY = {*NGINX_FAMILY, "ingress-nginx"}
 
 
@@ -174,13 +175,15 @@ def summary(directory):
             if result["outage"] != 503:
                 raise ValueError(f"missing outage verdict for {profile}")
             body = "2 KiB + 64 KiB limit"
+        if profile in NGINX_NATIVE and result.get("native_pause") != 403:
+            raise ValueError(f"missing native fail-close verdict for {profile}")
         actions = {action for _, _, action in result["events"]}
         if actions != {"Prevent", "Detect"} or not required <= observed:
             raise ValueError(f"incomplete checks for {profile}")
         if result["origin"]["/i0-deny"] or result["origin"]["/i0-offline"]:
             raise ValueError(f"incomplete checks for {profile}")
         print(f"| {profile} | {protocol(profile)} | {len(result['responses'])} | {body} | "
-              f"{result['outage'] or 'untested'} | {result['recovery']} |")
+              f"{result.get('native_pause') or result['outage'] or 'untested'} | {result['recovery']} |")
     if missing:
         raise ValueError("missing profiles: " + ", ".join(missing))
 

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from shutil import copyfile
 
-from profiles import GATEWAYS, HERE, HEADERS_ONLY, KUBE, NATIVE, ORIGIN, PODS, PROFILES, model_identity, mount, protocol, proxy
+from profiles import GATEWAYS, HERE, HEADERS_ONLY, KUBE, NATIVE, NGINX_NATIVE, ORIGIN, PODS, PROFILES, model_identity, mount, protocol, proxy
 
 
 def docker(*args, check=True):
@@ -129,7 +129,21 @@ def warmup(logs, phase="initial", send=None):
     eventually(stable)
 
 
-def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=None, *, execute):
+def native_interruption(execute, send, logs):
+    from pods import paused_handler
+
+    with paused_handler(execute):
+        status, _ = send("/i0-offline")
+    if status != 403:
+        raise AssertionError(f"expected native fail-close 403, got {status}")
+    # Require a fresh Prevent event as well as a working origin before restart.
+    warmup(logs, "resume", send)
+    expect(200, "/i0-resumed", send=send)
+    expect(403, "/i0-deny", send=send)
+    return status
+
+
+def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=None, *, execute, reference=False):
     model = running_model(execute)
     responses = []
 
@@ -159,6 +173,11 @@ def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=N
 
     eventually(policy_matches, 35)
     outage = None
+    # The fork enforces fail-close on an unavailable handler (issue 149).
+    # This additional assertion is independent of the shared upstream probes.
+    native_pause = None
+    if name in NGINX_NATIVE and not reference:
+        native_pause = native_interruption(execute, send, logs)
     if name in GATEWAYS:
         check(200, "/i0-query?part=1&part=2", "edge.test", "ping")
         check(200, "/i0-boundary", "watch.test", "x" * 65536)
@@ -193,7 +212,7 @@ def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=N
     counts = origin_counts(responses, origin)
     if running_model(execute) != model:
         raise AssertionError("model changed during verification")
-    return {"profile": name, "model": model, "protocol": protocol(name), "responses": responses, "origin": counts,
+    return {"profile": name, "native_pause": native_pause, "model": model, "protocol": protocol(name), "responses": responses, "origin": counts,
             "events": sorted(observed), "outage": outage,
             "recovery": "rollout" if restart else "proxy-restart" if name in NATIVE else "ipc"}
 
@@ -273,7 +292,7 @@ def main():
     if opts.reference_bundle:
         from upstream import I0
         baseline = argparse.Namespace(profile=opts.profile, bundle=opts.reference_bundle, logs=opts.logs / "reference")
-        reference = run(baseline)
+        reference = run(baseline, reference=True)
         (baseline.logs / "result.json").write_text(json.dumps(reference, indent=2) + "\n")
         # Retain both observations for diagnosis even if the comparison fails.
         report.write_text(json.dumps(result, indent=2) + "\n")
@@ -282,7 +301,7 @@ def main():
     report.write_text(json.dumps(result, indent=2) + "\n")
 
 
-def run(opts):
+def run(opts, *, reference=False):
     name = opts.profile
     network = "kind" if name in (*KUBE, *PODS) else "i0"
     containers = []
@@ -337,7 +356,7 @@ def run(opts):
 
             eventually(policy_loaded, 150)
             check_agent_config()
-            return verify(name, lambda: docker("logs", "i0-agent"),
+            return verify(name, lambda: docker("logs", "i0-agent"), reference=reference,
                           execute=lambda *args: docker("exec", "i0-agent", *args))
         finally:
             if forward:

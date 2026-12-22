@@ -132,29 +132,11 @@ finally:
 """
 
 
-# Only in the disposable test cluster. Match the executable rather than the
-# truncated process name or a shell command that happens to contain it.
-HANDLER = """
-for exe in /proc/[0-9]*/exe; do
-    case "$(readlink "$exe")" in
-        */cp-nano-http-transaction-handler) echo "$exe" ;;
-    esac
-done
-"""
-
-
 def check_interruption(agent, send, read, origin_alive):
-    path, = agent("sh", "-ec", HANDLER).splitlines()
-    pid = path.split("/")[2]
-    if not pid.isdecimal() or int(pid) <= 1:
-        raise ValueError("unexpected handler pid")
     previous = len(read("edge").splitlines())
-    try:
-        agent("kill", "-STOP", pid)
+    with pods.paused_handler(agent):
         origin_alive()
         status, _ = send("/i0-offline")
-    finally:
-        agent("kill", "-CONT", pid)
     fresh = read("edge").splitlines()[previous:]
     if status != 503 or not any("protocol=gateway " in line and line.endswith(" status=503") for line in fresh):
         raise AssertionError(f"expected attachment 503 during handler interruption, got {status}: {fresh[-3:]}")

@@ -1,6 +1,8 @@
 """Pod-local open-appsec deployments for the disposable Kind compatibility cluster."""
 import argparse
+from contextlib import contextmanager
 import json
+import re
 import subprocess
 
 from cluster import CONTEXT, apply, kubectl, service, wait_backend
@@ -11,6 +13,35 @@ CTRL = "ingress-nginx-controller"
 CONTROLLER = "registry.k8s.io/ingress-nginx/controller:v1.14.1@sha256:f95a79b85fb93ac3de752c71a5c27d5ceae10a18b61904dec224c1c6a4581e47"
 IPC = {"name": "ipc", "mountPath": "/dev/shm"}
 TOKEN = "/var/run/secrets/kubernetes.io/serviceaccount"
+
+
+# Only in disposable test containers. Match the executable rather than the
+# truncated process name or a shell command that happens to contain it.
+HANDLER = """
+for exe in /proc/[0-9]*/exe; do
+    case "$(readlink "$exe")" in
+        */cp-nano-http-transaction-handler) echo "$exe" ;;
+    esac
+done
+"""
+
+
+@contextmanager
+def paused_handler(execute):
+    # Multiple workers can register separate transaction handlers.
+    pids = []
+    for path in execute("sh", "-ec", HANDLER).splitlines():
+        match = re.fullmatch(r"/proc/([1-9][0-9]*)/exe", path)
+        if not match or match[1] == "1":
+            raise ValueError("unexpected handler pid")
+        pids.append(match[1])
+    if not pids:
+        raise ValueError("no transaction handler")
+    try:
+        execute("kill", "-STOP", *pids)
+        yield
+    finally:
+        execute("kill", "-CONT", *pids)
 
 
 def environment(values):
@@ -59,6 +90,9 @@ def controller_values(repository="i0-controller", tag="local", agent_image="i0-a
     return {"fullnameOverride": "ingress-nginx", "controller": {
         "image": {"repository": repository, "tag": tag, "digest": "", "pullPolicy": pull},
         "config": {"main-snippet": "load_module /opt/appsec/lib/libngx_module.so;",
+                   # Leave the controller's Lua configuration listener alone.
+                   # Only generated Ingress locations inspect application traffic.
+                   "http-snippet": "cp-nano-nginx-attachment off;",
                    "location-snippet": "cp-nano-nginx-attachment on;", "worker-processes": "1"},
         "extraVolumes": mounts, "extraVolumeMounts": [IPC], "extraInitContainers": [sidecar],
         "service": {"type": "ClusterIP"}}}

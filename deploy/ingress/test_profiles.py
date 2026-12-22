@@ -171,7 +171,8 @@ class ProfilesTest(unittest.TestCase):
                 if name == "ingress-nginx-native":
                     controller = pods.controller_values()["controller"]
                     self.assertIn("load_module", controller["config"]["main-snippet"])
-                    self.assertIn("cp-nano-nginx-attachment on", controller["config"]["location-snippet"])
+                    self.assertEqual(controller["config"]["http-snippet"], "cp-nano-nginx-attachment off;")
+                    self.assertEqual(controller["config"]["location-snippet"], "cp-nano-nginx-attachment on;")
                     self.assertIn(pods.IPC, controller["extraVolumeMounts"])
                     containers = controller["extraInitContainers"]
                     self.assertIn({"name": "NGINXIONS_IPC_GID", "value": "82"}, containers[0]["env"])
@@ -210,6 +211,29 @@ class ProfilesTest(unittest.TestCase):
                 patch.object(smoke, "request", side_effect=lambda path, *_: (403 if len(path) > 128 else 200, b"")):
             smoke.warmup(lambda: "")
         self.assertEqual(calls, [True, False, True])
+
+    def test_native_interruption_requires_fail_close_and_recovery(self):
+        agent = Mock(side_effect=["/proc/42/exe\n/proc/58/exe", "", ""])
+        logs = Mock()
+        send = Mock(side_effect=[(403, b""), (200, b'["GET","/i0-resumed",""]'), (403, b"")])
+        with patch.object(smoke, "warmup") as warm:
+            self.assertEqual(smoke.native_interruption(agent, send, logs), 403)
+            warm.assert_called_once_with(logs, "resume", send)
+        self.assertEqual(send.call_args_list, [call("/i0-offline"), call("/i0-resumed"), call("/i0-deny")])
+        self.assertEqual(agent.call_args_list[-2:], [call("kill", "-STOP", "42", "58"),
+                                                    call("kill", "-CONT", "42", "58")])
+        for status in (200, 503):
+            agent = Mock(side_effect=["/proc/42/exe", "", ""])
+            with self.assertRaises(AssertionError):
+                smoke.native_interruption(agent, Mock(return_value=(status, b"")), logs)
+            self.assertEqual(agent.call_args, call("kill", "-CONT", "42"))
+
+    def test_handler_selection_rejects_invalid_processes_before_signalling(self):
+        for path in ("", "invalid", "/proc/1/exe", "/proc/42/exe\n/proc/0/exe"):
+            agent = Mock(return_value=path)
+            with self.assertRaises(ValueError), pods.paused_handler(agent):
+                self.fail("unexpected pause")
+            agent.assert_called_once()
 
     def test_interruption_requires_new_edge_evidence_and_resumes_handler(self):
         failed = 'protocol=gateway request_id="" status=503'
