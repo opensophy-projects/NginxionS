@@ -30,10 +30,34 @@ RUN curl -fsSL --retry 3 https://nginx.org/download/nginx-1.28.1.tar.gz -o nginx
     ./configure --with-compat --prefix=/tmp/nginx --without-http_rewrite_module --without-http_gzip_module && \
     make -j2 && cmake -S /src -B /build/nginx -DNGINX_SOURCE_DIR=/nginx -DCMAKE_INSTALL_PREFIX=/out && \
     cmake --build /build/nginx --target install -j2
+# Match the controller and Alpine NGINX ABIs. The glibc module cannot be
+# loaded by musl, even when the NGINX versions match.
+FROM alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS musl
+RUN apk add --no-cache build-base~=0.5 cmake~=4.2 pkgconf~=2.5 linux-headers~=7.0 \
+    brotli-dev~=1.2 zlib-ng-dev~=2.3 openssl-dev~=3.5 pcre2-dev~=10.49 zlib-dev~=1.4
+COPY . /src
+WORKDIR /nginx
+ARG VERSION
+RUN set -eu; case "$VERSION" in \
+        1.27.1) sha=bd7ba68a6ce1ea3768b771c7e2ab4955a59fb1b1ae8d554fedb6c2304104bdfc ;; \
+        1.28.1) sha=40e7a0916d121e8905ef50f2a738b675599e42b2224a582dd938603fed15788e ;; \
+        1.30.9) sha=ac9d2bdee6da1f98e12eedf25775048dab2ca2253a4979f54f0402eaaf414039 ;; \
+        *) exit 1 ;; esac; \
+    wget -q "https://nginx.org/download/nginx-$VERSION.tar.gz" -O nginx.tar.gz; \
+    echo "$sha  nginx.tar.gz" | sha256sum -c -; tar -xzf nginx.tar.gz --strip-components=1; \
+    ./configure --with-compat --with-threads --with-file-aio --with-http_ssl_module \
+        --with-http_realip_module --with-http_v2_module --with-http_v3_module --with-http_stub_status_module; \
+    cmake -S /src -B /build -DNGINX_SOURCE_DIR=/nginx -DCMAKE_INSTALL_PREFIX=/out \
+        -DCMAKE_INSTALL_RPATH=/opt/appsec/lib -DCMAKE_POLICY_VERSION_MINIMUM=3.5; \
+    cmake --build /build --target install -j2; \
+    cp -L /usr/lib/libbrotli*.so.1 /usr/lib/libz-ng.so.2 /usr/lib/libstdc++.so.6 /usr/lib/libgcc_s.so.1 /out/lib/
+FROM scratch AS musl-plugins
+COPY --from=musl /out/lib/ /
+
 FROM scratch AS plugins
 COPY --from=native /nginx/objs/nginx /nginx
 COPY --from=native /out/lib /lib
-COPY --from=native /usr/lib/x86_64-linux-gnu/libstdc++.so.6* /lib/
+COPY --from=native /usr/lib/x86_64-linux-gnu/libstdc++.so.6* /debian/
 
 COPY --from=build /out/share/lua /share/lua
 COPY --from=build /out/envoy /envoy

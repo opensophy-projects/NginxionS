@@ -219,7 +219,7 @@ flowchart LR
 - **`ingress/`** — отдельный стенд совместимости I0 для NGFW.
   - `Dockerfile` — сборка HTTP-адаптера и экспорт нативных модулей. `profiles.py` — версии, способы подключения и список заданий CI.
   - `upstream.py` — снимки исходных деревьев и отчёт сравнения. `test_profiles.py` — проверки реестра и генерации ресурсов.
-  - `app.py` — контрольное приложение. `smoke.py` — запуск и проверка событий. `cluster.py` — контроллеры в Kind.
+  - `app.py` — контрольное приложение. `smoke.py` — запуск и проверка событий. `cluster.py` — контроллеры в Kind. `pods.py` — агент и прокси в одном Pod.
   - `nginxions-agent.env`, `local_policy.yaml` — настройки и контрольная политика агента.
   - `nginx.conf`, `nginx-native.conf` — auth_request и динамический модуль. `forward-auth.yml` — Traefik.
   - `envoy.yaml`, `envoy-native.yaml` — внешняя авторизация и Go-фильтр.

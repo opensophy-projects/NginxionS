@@ -26,7 +26,7 @@ if [ -f $K8S_TOKEN_PATH ]; then
     IS_K8S_ENV=true
 fi
 IS_DOCKER_ENV=false
-if [ -f /.dockerenv ]; then
+if [ -f /.dockerenv ] || [ "${NGINXIONS_LOCAL_SIDECAR:-}" = true ]; then
     IS_DOCKER_ENV=true
 fi
 

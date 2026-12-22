@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import cluster
+import pods
 import profiles
 import smoke
 import upstream
@@ -13,7 +14,8 @@ import upstream
 class ProfilesTest(unittest.TestCase):
     def test_inventory(self):
         required = {"nginx", "nginx-native", "nginx-proxy-manager", "npmplus", "swag", "envoy", "envoy-go",
-                    "kong", "kong-lua", "apisix", "traefik", "ingress-nginx", "istio", "envoy-gateway"}
+                    "kong", "kong-lua", "apisix", "nginx-musl", "swag-native", "ingress-nginx-native", "traefik-ingress", "kong-k8s", "apisix-k8s",
+                    "traefik", "ingress-nginx", "istio", "envoy-gateway"}
         self.assertEqual(set(profiles.PROFILES), required)
         for name, image in profiles.IMAGES.items():
             with self.subTest(name=name):
@@ -26,9 +28,13 @@ class ProfilesTest(unittest.TestCase):
                 self.assertEqual("--ipc" in args, name in profiles.NATIVE)
                 self.assertEqual(profiles.protocol(name) == "native", name in profiles.NATIVE)
 
+    ready = json.dumps({"items": [{"endpoints": [{"conditions": {"ready": True}, "addresses": ["192.0.2.1"]}]}]})
+
     def test_controllers(self):
         for name in profiles.KUBE:
-            with self.subTest(name=name), patch.object(cluster, "kubectl", return_value="web") as cli, \
+            def responses(*args, **kwargs):
+                return self.ready if "endpointslices" in args else "web"
+            with self.subTest(name=name), patch.object(cluster, "kubectl", side_effect=responses) as cli, \
                     patch.object(cluster, "helm") as helm, patch.object(cluster.subprocess, "Popen"):
                 cluster.install(name, {"edge": "192.0.2.1", "app": "192.0.2.2"})
                 objects = [json.loads(c.kwargs["data"]) for c in cli.call_args_list if c.kwargs.get("data")]
@@ -44,11 +50,66 @@ class ProfilesTest(unittest.TestCase):
                     self.assertIn("auth-url", str(objects[-1]["metadata"]["annotations"]))
 
     def test_wait_for_ready_service_backend(self):
-        with patch.object(cluster, "kubectl", side_effect=["", "192.0.2.1"]) as cli, patch.object(cluster.time, "sleep"):
+        empty = ['{"items":[]}', '{"items":[{"endpoints":null}]}', '{"items":[{"endpoints":[]}]}',
+                 self.ready.replace("true", "false")]
+        with patch.object(cluster, "kubectl", side_effect=[*empty, self.ready]) as cli, patch.object(cluster.time, "sleep"):
             cluster.wait_backend("default", "gateway")
-            self.assertEqual(cli.call_count, 2)
+            self.assertEqual(cli.call_count, len(empty) + 1)
             self.assertIn("kubernetes.io/service-name=gateway", cli.call_args.args)
-            self.assertIn("conditions.ready==true", cli.call_args.args[-1])
+            self.assertEqual(cli.call_args.args[-1], "json")
+
+    def test_sidecar_is_local_and_shares_ipc(self):
+        for name in profiles.PODS:
+            files = pods.policy_files(name)
+            with self.subTest(name=name):
+                self.assertIn("NGINXIONS_FAIL_OPEN=false", files["nginxions-agent.env"])
+                if name == "ingress-nginx-native":
+                    controller = pods.controller_values()["controller"]
+                    self.assertIn("load_module", controller["config"]["main-snippet"])
+                    self.assertIn("cp-nano-nginx-attachment on", controller["config"]["location-snippet"])
+                    self.assertIn(pods.IPC, controller["extraVolumeMounts"])
+                    containers = controller["extraInitContainers"]
+                    self.assertIn({"name": "NGINXIONS_IPC_GID", "value": "82"}, containers[0]["env"])
+                else:
+                    spec = pods.gateway_pod(name)["spec"]
+                    containers = spec["initContainers"] + spec["containers"]
+                by_name = {c["name"]: c for c in containers}
+                self.assertIn(pods.IPC, by_name["appsec"]["volumeMounts"])
+                self.assertEqual(by_name["appsec"]["restartPolicy"], "Always")
+                self.assertIn("registration", str(by_name["appsec"]["startupProbe"]))
+                self.assertIn(pods.TOKEN, [m["mountPath"] for m in by_name["appsec"]["volumeMounts"]])
+                if name in profiles.NATIVE:
+                    self.assertNotIn("edge", by_name)
+                    if name == "kong-k8s":
+                        self.assertIn(pods.IPC, by_name["kong"]["volumeMounts"])
+                else:
+                    self.assertIn(pods.IPC, by_name["edge"]["volumeMounts"])
+                    self.assertIn("127.0.0.1:9080/check", str(files))
+
+    def test_controller_override_and_body_profiles(self):
+        controller = pods.controller_values("registry.test/controller", "build-1", "registry.test/agent:build-1",
+                                            "example-policy", "IfNotPresent")["controller"]
+        self.assertEqual(controller["image"]["repository"], "registry.test/controller")
+        self.assertEqual(controller["extraInitContainers"][0]["image"], "registry.test/agent:build-1")
+        self.assertIn({"name": "policy", "configMap": {"name": "example-policy"}}, controller["extraVolumes"])
+        self.assertTrue(profiles.HEADERS_ONLY.isdisjoint(profiles.PODS))
+        self.assertTrue(profiles.HEADERS_ONLY.isdisjoint(profiles.MUSL))
+        self.assertIn("forwardBody: true", pods.policy_files("traefik-ingress")["middleware.yml"])
+        self.assertNotIn("routers:", pods.policy_files("traefik-ingress")["middleware.yml"])
+
+    def test_warmup_needs_real_event(self):
+        calls = []
+        def check(fn, *_):
+            calls.append(fn())
+        with patch.object(smoke, "eventually", side_effect=check), patch.object(smoke.time, "sleep"), \
+                patch.object(smoke, "request", side_effect=lambda path, *_: (403 if len(path) > 128 else 200, b"")):
+            smoke.warmup(lambda: "")
+        self.assertEqual(calls, [True, False, True])
+
+    def test_runtime_libraries_are_isolated(self):
+        self.assertNotIn("debian", profiles.library_path("envoy-go"))
+        self.assertIn("/usr/local/kong/lib", profiles.library_path("kong-lua"))
+        self.assertIn("/opt/appsec/debian", profiles.library_path("nginx-native"))
 
     def test_only_gateway_can_translate_an_observed_auth_failure_to_403(self):
         failed = ['protocol=envoy request_id="a" status=503']
@@ -84,6 +145,11 @@ class ProfilesTest(unittest.TestCase):
                 profiles.check_bundle(bundle)
             bundle.chmod(0o755)
             profiles.check_bundle(bundle)
+            duplicate = bundle / "lib/libstdc++.so.6"
+            duplicate.touch()
+            with self.assertRaisesRegex(ValueError, "shadow"):
+                profiles.check_bundle(bundle)
+            duplicate.unlink()
             (bundle / "nginx").chmod(0o644)
             with self.assertRaises(PermissionError):
                 profiles.check_bundle(bundle)

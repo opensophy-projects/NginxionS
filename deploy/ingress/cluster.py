@@ -110,9 +110,10 @@ def wait_backend(ns, svc):
     # A Service can exist before its first Pod is running. port-forward exits
     # immediately for a Pending pod even with --pod-running-timeout.
     for _ in range(90):
-        ready = kubectl("-n", ns, "get", "endpointslices", "-l", "kubernetes.io/service-name=" + svc,
-                        "-o", "jsonpath={.items[*].endpoints[?(@.conditions.ready==true)].addresses[*]}")
-        if ready:
+        data = json.loads(kubectl("-n", ns, "get", "endpointslices", "-l",
+                                  "kubernetes.io/service-name=" + svc, "-o", "json"))
+        if any(ep.get("conditions", {}).get("ready") is True and ep.get("addresses")
+               for item in data["items"] for ep in item.get("endpoints") or []):
             return
         time.sleep(2)
     raise TimeoutError(f"No ready endpoints for {ns}/{svc}")

@@ -85,7 +85,7 @@ var_alpine_release=1
 var_which_cmd_exists=0
 var_cloud_storage=
 
-if [ -f /.dockerenv ]; then
+if [ -f /.dockerenv ] || [ "${NGINXIONS_LOCAL_SIDECAR:-}" = true ]; then
     var_container_mode=true
 fi
 

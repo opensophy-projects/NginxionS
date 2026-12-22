@@ -105,8 +105,21 @@ jobs:
           docker load -i images.tar
           tar -xpf plugins.tar
           python3 deploy/ingress/profiles.py --check-bundle plugins
+      - name: Build matching musl attachment
+        if: contains(fromJSON('["nginx-musl","swag-native","ingress-nginx-native"]'), matrix.profile)
+        run: |
+          version=$(PYTHONPATH=deploy/ingress python3 -c 'import os, profiles; print(profiles.MUSL[os.environ["PROFILE"]])')
+          docker buildx build --target musl-plugins --build-arg "VERSION=$version" \
+            --output "type=local,dest=plugins/musl/$version" -f deploy/ingress/Dockerfile openappsec/attachment
+          chmod 0755 plugins/musl "plugins/musl/$version"
+          python3 deploy/ingress/profiles.py --check-bundle plugins
+      - name: Get pinned Ingress NGINX Helm chart
+        if: matrix.profile == 'ingress-nginx-native'
+        run: |
+          curl -fsSL --retry 3 https://github.com/kubernetes/ingress-nginx/releases/download/helm-chart-4.14.1/ingress-nginx-4.14.1.tgz -o controller.tgz
+          echo 'a6737f43131ed85ab818f7f368d51da91755d7456e08e84c82802aa3885f37b9  controller.tgz' | sha256sum -c -
       - name: Create the disposable Kubernetes cluster
-        if: contains(fromJSON('["ingress-nginx","istio","envoy-gateway"]'), matrix.profile)
+        if: contains(fromJSON('["ingress-nginx","istio","envoy-gateway","ingress-nginx-native","traefik-ingress","kong-k8s","apisix-k8s"]'), matrix.profile)
         run: |
           curl -fsSL --retry 3 https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind
           echo '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind' | sha256sum -c -

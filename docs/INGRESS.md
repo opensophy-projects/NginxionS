@@ -44,7 +44,7 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 
 ## Матрица
 
-Имена соответствуют параметру `smoke.py`. Точные digest образов linux/amd64 указаны в [profiles.py](../deploy/ingress/profiles.py). Локальные проверки выполнялись через реальные процессы прокси. Для части проверок использованы извлечённые бинарники с локальными адресами и ранее собранный агент NginxionS. Результаты Kind приведены для [первого запуска CI](https://github.com/opensophy-projects/NginxionS/actions/runs/50956318710). Нужен также прогон полного workflow с агентом из текущего коммита.
+Имена соответствуют параметру `smoke.py`. Точные digest образов linux/amd64 указаны в [profiles.py](../deploy/ingress/profiles.py). Локальные проверки выполнялись через реальные процессы прокси. Для части проверок использованы извлечённые бинарники с локальными адресами и ранее собранный агент NginxionS. Для ранее добавленных профилей учтён [прогон 0ae970db](https://github.com/opensophy-projects/NginxionS/actions/runs/50963315754). Нужен также прогон полного workflow с агентом из текущего коммита.
 
 | Профиль | Платформа и подключение | Артефакт | Тело запроса | Проверка |
 | --- | --- | --- | --- | --- |
@@ -54,18 +54,50 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 | npmplus | zoeyvid, NGINX 1.31.11, auth_request | nginx.conf | нет | проверено |
 | swag | LinuxServer, NGINX 1.30.9, auth_request | nginx.conf | нет | проверено |
 | kong | Kong 3.9.1, плагин appsec-edge | kong-http.yaml, handler.lua, schema.lua | да | проверено |
-| kong-lua | Kong 3.9.1, исходный LuaJIT-плагин с C-обёрткой | kong.yaml, lua_attachment_wrapper.so | да | проверено |
+| kong-lua | Kong 3.9.1, исходный LuaJIT-плагин с C-обёрткой | kong.yaml, lua_attachment_wrapper.so | да | повторить с libada |
 | apisix | Apache APISIX 3.16.0, forward-auth | apisix-config.yaml, apisix.yaml | да | проверено |
 | envoy | Envoy 1.36.2, ext_authz | envoy.yaml | да | проверено |
-| envoy-go | Envoy Contrib 1.36.2, cp_nano_filter | envoy-native.yaml, libenvoy_attachment.so | да | проверено |
+| envoy-go | Envoy Contrib 1.36.2, cp_nano_filter | envoy-native.yaml, libenvoy_attachment.so | да | повторить с системной libstdc++ |
 | traefik | Traefik 3.6.13, ForwardAuth | forward-auth.yml | да | проверено |
 | ingress-nginx | Kubernetes, контроллер 1.14.1, auth-url | cluster.py, Ingress и ConfigMap | нет | пройдено в Kind |
-| istio | Kubernetes, Istio 1.28.2, шлюз и CUSTOM | cluster.py, AuthorizationPolicy | да | повторить отказ агента |
+| istio | Kubernetes, Istio 1.28.2, шлюз и CUSTOM | cluster.py, AuthorizationPolicy | да | пройдено в Kind |
 | envoy-gateway | Kubernetes, Envoy Gateway 1.6.1 | cluster.py, HTTPRoute и SecurityPolicy | тест в CI | повторить после готовности пода |
+| nginx-musl | NGINX 1.28.1 Alpine | модуль musl 1.28.1 | да | nginx -t пройден, нужен CI |
+| swag-native | SWAG с NGINX 1.30.9 | модуль musl 1.30.9 | да | nginx -t пройден, нужен CI |
+| ingress-nginx-native | Ingress NGINX 1.14.1, Helm 4.14.1 | модуль musl 1.27.1 и агент в Pod | да | бинарник и агент проверены локально, нужен Kind |
+| traefik-ingress | Traefik 3.6.13, Kubernetes Ingress | ForwardAuth, локальный адаптер и агент в Pod | да | нужен Kind |
+| kong-k8s | Kong Gateway 3.9.1 в Kubernetes | Lua-плагин и агент в Pod | да | нужен Kind |
+| apisix-k8s | APISIX 3.16.0 в Kubernetes | forward-auth, локальный адаптер и агент в Pod | да | нужен Kind |
 
 Для APISIX требуется версия `forward-auth`, сохраняющая тело POST после авторизации. В 3.12.0 плагин читал входной поток при проверке, после чего приложение ожидало уже прочитанные байты. Стенд с 3.16.0 сравнивает ответ приложения с исходным телом.
 
 Профили NPM, NPMplus и SWAG запускают сервер из соответствующего образа с контрольным конфигом. Они не проверяют создание хоста через панель и сохранение конфига после её перезапуска. В Kind агент и приложение доступны через Service и EndpointSlice в сети тестового кластера. Внешний балансировщик не нужен. Управление политикой через Kubernetes CRD сюда не входит.
+
+## Kubernetes и нативный Ingress NGINX
+
+[Схема open-appsec](https://docs.openappsec.io/getting-started/start-with-kubernetes) связывает объект Ingress с контроллером. В профиле `ingress-nginx-native` контроллер загружает `libngx_module.so`, а агент работает во втором контейнере того же Pod. В тестовом кластере Kubernetes 1.33+ используется постоянно работающий sidecar в initContainers. Прокси стартует после появления сокета регистрации агента. Обмен идёт через общий том `emptyDir` в памяти на `/dev/shm`. Агент назначает сокетам группу контроллера 82 через NGINXIONS_IPC_GID и сохраняет права 0660. Контроллер получает свой ServiceAccount. Агент получает локальную политику v1beta2 из ConfigMap и работает без токена Kubernetes. При изменении ConfigMap нужен перезапуск Pod из-за монтирования через subPath.
+
+Тестовый контроллер включает проверку во всех обслуживаемых location. Для отдельных политик по хосту и пути используйте правила локального файла. Профиль `ingress-nginx` с `auth-url` оставлен для сравнения. [Назначение политик через CRD и аннотации](https://docs.openappsec.io/getting-started/start-with-kubernetes/configuration-using-crds-v1beta2), автоматическая инъекция через webhook и Kong Ingress Controller в этом стенде не реализованы. Kong и APISIX в Pod получают статические маршруты. Traefik читает настоящий Ingress класса `traefik`.
+
+Для воспроизведения профиля в отдельном Kind нужны команды сборки ниже, локальный `./kind`, файл `controller.tgz` из шага Get pinned Ingress NGINX Helm chart и чистый кластер `i0`. Установка предназначена для изолированной проверки совместимости. Проект [Ingress NGINX снят с сопровождения](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/).
+
+```sh
+docker buildx build --target musl-plugins --build-arg VERSION=1.27.1 \
+  --output type=local,dest=plugins/musl/1.27.1 -f deploy/ingress/Dockerfile openappsec/attachment
+chmod 0755 plugins plugins/musl plugins/musl/1.27.1
+./kind create cluster --name i0 --wait 120s
+python3 deploy/ingress/smoke.py ingress-nginx-native --logs logs/ingress-nginx-native
+```
+
+Для проверки своих параметров Helm подготовьте образ закреплённого контроллера из `pods.CONTROLLER` с содержимым `plugins/musl/1.27.1/` в `/opt/appsec/lib/`, образ агента из этого форка и ConfigMap с ключами `local_policy.yaml` и `nginxions-agent.env`. Команда выводит манифесты без установки.
+
+```sh
+python3 deploy/ingress/pods.py --controller-repository registry.example/ingress \
+  --controller-tag test --agent-image registry.example/agent:test --policy-configmap local-policy \
+  | helm template demo ./controller.tgz -n tests -f -
+```
+
+Для `swag-native` и `nginx-musl` используйте тот же шаг сборки musl с версией из таблицы в аргументе VERSION и в пути экспорта. Для `traefik-ingress`, `kong-k8s`, `apisix-k8s` нужен отдельный Kind на профиль. Тест пересоздаёт Pod или выполняет rollout контроллера, затем сверяет блокировку и нормальный ответ. В остальных HTTP-профилях проверяется остановка агента.
 
 ## Как повторить
 

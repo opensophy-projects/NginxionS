@@ -20,8 +20,11 @@ NGINX_FAMILY = {"nginx": NGINX, "nginx-proxy-manager": NPM, "npmplus": NPMPLUS, 
 KUBE = {"ingress-nginx": "v1.14.1", "istio": "1.28.2", "envoy-gateway": "v1.6.1"}
 IMAGES = {**NGINX_FAMILY, "nginx-native": DEBIAN, "traefik": TRAEFIK, "envoy": ENVOY, "envoy-go": CONTRIB,
           "kong": KONG, "kong-lua": KONG, "apisix": APISIX}
-PROFILES = [*IMAGES, *KUBE]
-NATIVE = {"nginx-native", "kong-lua", "envoy-go"}
+PODS = ("ingress-nginx-native", "traefik-ingress", "kong-k8s", "apisix-k8s")
+MUSL = {"nginx-musl": "1.28.1", "swag-native": "1.30.9", "ingress-nginx-native": "1.27.1"}
+IMAGES.update({"nginx-musl": NGINX, "swag-native": SWAG})
+PROFILES = [*IMAGES, *KUBE, *PODS]
+NATIVE = {"nginx-native", "kong-lua", "envoy-go", "kong-k8s", *MUSL}
 HEADERS_ONLY = {*NGINX_FAMILY, "ingress-nginx"}
 
 
@@ -33,6 +36,16 @@ def protocol(name):
 
 def mount(file, target):
     return ["-v", f"{HERE / file}:{target}:ro"]
+
+
+def library_path(name):
+    # Keep each proxy's own C++ runtime and Kong's bundled ada library.
+    path = "/opt/appsec/lib"
+    if name == "nginx-native":
+        return path + ":/opt/appsec/debian"
+    if name in ("kong-lua", "kong-k8s"):
+        return path + ":/usr/local/openresty/luajit/lib:/usr/local/lib:/usr/local/kong/lib"
+    return path
 
 
 def proxy(name, bundle):
@@ -51,7 +64,12 @@ def proxy(name, bundle):
     args = []
     if name in NATIVE:
         args = ["--ipc", "container:i0-agent", "-v", f"{bundle}:/opt/appsec:ro",
-                "-e", "LD_LIBRARY_PATH=/opt/appsec/lib", "--user", "1000:0"]
+                "--user", "1000:0"]
+        if name in MUSL:
+            return [*args, "-v", f"{bundle}/musl/{MUSL[name]}:/opt/appsec/lib:ro",
+                    *mount("nginx-native.conf", "/tmp/i0.conf"), "--entrypoint", "/usr/sbin/nginx",
+                    image, "-e", "stderr", "-p", "/tmp", "-c", "/tmp/i0.conf"]
+        args.extend(["-e", "LD_LIBRARY_PATH=" + library_path(name)])
     if name == "nginx-native":
         return [*args, *mount("nginx-native.conf", "/tmp/i0.conf"), image,
                 "/opt/appsec/nginx", "-e", "stderr", "-p", "/tmp", "-c", "/tmp/i0.conf"]
@@ -66,7 +84,7 @@ def proxy(name, bundle):
             plugin = "open-appsec-waf-kong-plugin"
             conf = "kong.yaml"
             args.extend(["-e", "KONG_LUA_PACKAGE_PATH=/opt/appsec/share/lua/5.1/?.lua;;",
-                         "-e", "KONG_LUA_PACKAGE_CPATH=/opt/appsec/lib/lua/5.1/?.so;;"])
+                         "-e", "KONG_LUA_PACKAGE_CPATH=/opt/appsec/lib/lua/5.1/?.so;/usr/local/kong/lib/?.so;;"])
         else:
             plugin = "appsec-edge"
             conf = "kong-http.yaml"
@@ -80,13 +98,15 @@ def proxy(name, bundle):
 
 
 KONG_PLUGIN = "share/lua/5.1/kong/plugins/open-appsec-waf-kong-plugin"
-REQUIRED_PLUGINS = ("nginx", "lib/libngx_module.so", "lib/libnano_attachment.so",
+REQUIRED_PLUGINS = ("nginx", "debian/libstdc++.so.6", "lib/libngx_module.so", "lib/libnano_attachment.so",
                     "envoy/1.36/libenvoy_attachment.so", "lib/lua/5.1/lua_attachment_wrapper.so",
                     f"{KONG_PLUGIN}/schema.lua", f"{KONG_PLUGIN}/handler.lua")
 
 
 def check_bundle(bundle):
     """Check permissions for a container UID unrelated to the build runner."""
+    if (bundle / "lib/libstdc++.so.6").exists():
+        raise ValueError("Debian libstdc++ would shadow Envoy and Kong runtimes")
     for name in REQUIRED_PLUGINS:
         if not (bundle / name).is_file():
             raise FileNotFoundError(bundle / name)
