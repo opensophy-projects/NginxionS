@@ -26,8 +26,7 @@ GATEWAYS = {"gateway-envoy": "eg", "gateway-kgateway": "kgateway", "gateway-ngin
             "gateway-cilium": "cilium", "gateway-istio": "istio", "gateway-traefik": "traefik",
             "gateway-kong": "kong"}
 PROFILES = [*IMAGES, *KUBE, *PODS, *GATEWAYS]
-NGINX_NATIVE = {"nginx-native", *MUSL}
-NATIVE = {*NGINX_NATIVE, "kong-lua", "envoy-go", "kong-k8s"}
+NATIVE = {"nginx-native", *MUSL, "kong-lua", "envoy-go", "kong-k8s"}
 HEADERS_ONLY = {*NGINX_FAMILY, "ingress-nginx"}
 
 
@@ -170,20 +169,26 @@ def summary(directory):
         if profile not in HEADERS_ONLY:
             required.update({("/i0-body", 403), ("/i0-body", 200)})
             body = "2 KiB"
+        if profile in GATEWAYS or profile == "envoy-go":
+            required.update({("/i0-boundary", 200), ("/i0-oversize", 413)})
+            body = "2 KiB + 64 KiB limit"
         if profile in GATEWAYS:
-            required.update({("/i0-boundary", 200), ("/i0-oversize", 413), ("/i0-resumed", 200)})
+            required.add(("/i0-resumed", 200))
             if result["outage"] != 503:
                 raise ValueError(f"missing outage verdict for {profile}")
-            body = "2 KiB + 64 KiB limit"
-        if profile in NGINX_NATIVE and result.get("native_pause") != 403:
-            raise ValueError(f"missing native fail-close verdict for {profile}")
+        if profile in NATIVE:
+            if result.get("native_pause") != 403:
+                raise ValueError(f"missing native fail-close verdict for {profile}")
+            if result.get("native_resumed_hits") != 1:
+                raise ValueError(f"missing native recovery evidence for {profile}")
         actions = {action for _, _, action in result["events"]}
         if actions != {"Prevent", "Detect"} or not required <= observed:
             raise ValueError(f"incomplete checks for {profile}")
         if result["origin"]["/i0-deny"] or result["origin"]["/i0-offline"]:
             raise ValueError(f"incomplete checks for {profile}")
+        recovery = ("IPC + " if profile in NATIVE or profile in GATEWAYS else "") + result["recovery"]
         print(f"| {profile} | {protocol(profile)} | {len(result['responses'])} | {body} | "
-              f"{result.get('native_pause') or result['outage'] or 'untested'} | {result['recovery']} |")
+              f"{result.get('native_pause') or result['outage'] or 'untested'} | {recovery} |")
     if missing:
         raise ValueError("missing profiles: " + ", ".join(missing))
 

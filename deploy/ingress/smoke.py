@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from shutil import copyfile
 
-from profiles import GATEWAYS, HERE, HEADERS_ONLY, KUBE, NATIVE, NGINX_NATIVE, ORIGIN, PODS, PROFILES, model_identity, mount, protocol, proxy
+from profiles import GATEWAYS, HERE, HEADERS_ONLY, KUBE, NATIVE, ORIGIN, PODS, PROFILES, model_identity, mount, protocol, proxy
 
 
 def docker(*args, check=True):
@@ -176,12 +176,13 @@ def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=N
     # The fork enforces fail-close on an unavailable handler (issue 149).
     # This additional assertion is independent of the shared upstream probes.
     native_pause = None
-    if name in NGINX_NATIVE and not reference:
+    if name in NATIVE and not reference:
         native_pause = native_interruption(execute, send, logs)
-    if name in GATEWAYS:
+    if name in GATEWAYS or name == "envoy-go":
         check(200, "/i0-query?part=1&part=2", "edge.test", "ping")
         check(200, "/i0-boundary", "watch.test", "x" * 65536)
         check(413, "/i0-oversize", "watch.test", "x" * 65537)
+    if name in GATEWAYS:
         outage = interrupt()
         # Prove recovery and a fresh policy decision in the same Pod before
         # rolling the Deployment. A replacement Pod must not hide a dead IPC link.
@@ -209,10 +210,15 @@ def verify(name, logs, restart=None, send=request, origin_logs=None, interrupt=N
     check(403, "/i0-deny")
     check(200, "/i0-after")
     origin = origin_logs() if origin_logs else docker("logs", "i0-app")
-    counts = origin_counts(responses, origin)
+    # Keep the extra probe outside the shared upstream comparison, but count
+    # every origin hit, including delayed duplicates after the proxy restart.
+    recovery_rows = [{"path": "/i0-resumed", "status": 200}] if native_pause else []
+    counts = origin_counts(responses + recovery_rows, origin)
+    resumed_hits = counts.pop("/i0-resumed") if native_pause else None
     if running_model(execute) != model:
         raise AssertionError("model changed during verification")
-    return {"profile": name, "native_pause": native_pause, "model": model, "protocol": protocol(name), "responses": responses, "origin": counts,
+    return {"profile": name, "native_pause": native_pause, "native_resumed_hits": resumed_hits,
+            "model": model, "protocol": protocol(name), "responses": responses, "origin": counts,
             "events": sorted(observed), "outage": outage,
             "recovery": "rollout" if restart else "proxy-restart" if name in NATIVE else "ipc"}
 

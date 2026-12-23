@@ -29,6 +29,12 @@ static_resources:
                 "@type": type.googleapis.com/xds.type.v3.TypedStruct
                 value:
                   prefix_localreply_body: "Configured local reply from go"
+          # Keep headers and partial bodies away from the router until the
+          # preceding Go filter has inspected the final request chunk.
+          - name: envoy.filters.http.buffer
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer
+              max_request_bytes: 65536
           - name: envoy.filters.http.router
             typed_config:
               "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router

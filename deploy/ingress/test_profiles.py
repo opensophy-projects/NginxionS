@@ -228,6 +228,59 @@ class ProfilesTest(unittest.TestCase):
                 smoke.native_interruption(agent, Mock(return_value=(status, b"")), logs)
             self.assertEqual(agent.call_args, call("kill", "-CONT", "42"))
 
+    def test_native_recovery_evidence_for_every_adapter(self):
+        def probe(name, copies=1, reference=False):
+            hits = []
+            decisions = set()
+
+            def send(path, host="edge.test", body=None):
+                limited = path.startswith("/i0-limit-") or path == "/i0-body"
+                if limited or path == "/i0-deny":
+                    decisions.add((path, host, "Detect" if host == "watch.test" else "Prevent"))
+                    if host == "edge.test":
+                        return 403, b""
+                if path == "/i0-oversize":
+                    return 413, b""
+                if path == "/i0-offline":
+                    return 403, b""
+                payload = json.dumps(["POST" if body else "GET", path, body or ""])
+                hits.extend([payload] * (copies if path == "/i0-resumed" else 1))
+                return 200, payload.encode()
+
+            execute = Mock(side_effect=["/proc/42/exe", "", ""])
+            with patch.object(smoke, "warmup"), patch.object(smoke, "events", return_value=decisions), \
+                    patch.object(smoke, "running_model", return_value=model):
+                return smoke.verify(name, Mock(), restart=Mock(), send=send, execute=execute,
+                                    origin_logs=lambda: "\n".join(hits), reference=reference)
+
+        model = profiles.model_identity()
+        with tempfile.TemporaryDirectory() as root, patch("builtins.print"), \
+                patch.object(profiles, "PROFILES", sorted(profiles.NATIVE)):
+            directory = Path(root)
+            for name in profiles.PROFILES:
+                report = probe(name)
+                if name == "nginx-native":
+                    smoke.compare(probe(name, reference=True), report)
+                    report["reference"] = upstream.I0["attachment"]
+                result = directory / ("ingress-profile-" + name) / "result.json"
+                result.parent.mkdir()
+                result.write_text(json.dumps(report))
+            profiles.summary(directory)
+            for change in ({"native_pause": 200}, {"native_resumed_hits": 0}):
+                result.write_text(json.dumps({**report, **change}))
+                with self.assertRaisesRegex(ValueError, "missing native"):
+                    profiles.summary(directory)
+            for copies in (0, 2):
+                with self.assertRaisesRegex(AssertionError, "origin request mismatch"):
+                    probe("kong-k8s", copies)
+
+    def test_native_envoy_holds_headers_until_body_verdict(self):
+        config = (profiles.HERE / "envoy-native.yaml").read_text()
+        buffer = config.index("- name: envoy.filters.http.buffer")
+        self.assertLess(config.index("- name: envoy.filters.http.golang"), buffer)
+        self.assertLess(buffer, config.index("- name: envoy.filters.http.router"))
+        self.assertIn("max_request_bytes: 65536", config[buffer:])
+
     def test_handler_selection_rejects_invalid_processes_before_signalling(self):
         for path in ("", "invalid", "/proc/1/exe", "/proc/42/exe\n/proc/0/exe"):
             agent = Mock(return_value=path)
