@@ -1,4 +1,5 @@
-FROM kong
+ARG KONG_BASE_IMAGE=kong:3.9
+FROM ${KONG_BASE_IMAGE}
 
 USER root
 

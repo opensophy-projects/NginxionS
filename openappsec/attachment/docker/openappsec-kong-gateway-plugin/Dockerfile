@@ -1,4 +1,5 @@
-FROM kong/kong-gateway
+ARG KONG_BASE_IMAGE=kong/kong-gateway:3.10
+FROM ${KONG_BASE_IMAGE}
 
 USER root
 
