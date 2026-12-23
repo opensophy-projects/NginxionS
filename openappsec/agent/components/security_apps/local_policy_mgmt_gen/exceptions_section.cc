@@ -64,6 +64,22 @@ AppsecExceptionSpec::load(cereal::JSONInputArchive &archive_in)
 
     parseAppsecJSONKey<vector<string>>("url", url, archive_in);
     if (!url.empty()) conditions_number++;
+
+    // NginxionS: the legacy structure has no httpHeaders key; it used to become an empty AND match that silenced
+    // the other exceptions of the asset (issue 338). Reject it and any exception without a supported condition.
+    map<string, string> http_headers;
+    parseAppsecJSONKey<map<string, string>>("httpHeaders", http_headers, archive_in);
+    if (!http_headers.empty()) {
+        throw PolicyGenException(
+            "AppSec exception match key 'httpHeaders' is not supported; use condition keys headerName/headerValue"
+        );
+    }
+    if (conditions_number == 0) {
+        throw PolicyGenException(
+            "AppSec exception has no supported condition key (countryCode, countryName, hostName, paramName, "
+            "paramValue, protectionName, sourceIdentifier, sourceIp, url)"
+        );
+    }
 }
 
 const string &

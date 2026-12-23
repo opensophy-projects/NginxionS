@@ -28,6 +28,50 @@ typedef picojson::value JsVal;
 typedef picojson::value::array JsArr;
 typedef std::map<std::string, std::vector<std::string>> filtered_parameters_t;
 
+// NginxionS: a MIME type with parameters (audio/ogg; codecs=opus, text/html;profile=mcp-app) is a normal JSON API
+// value; its ';' used to score as an OS command separator and turn the request into a Remote Code Execution alert
+// (issue 337). Only a strict type/subtype; key=value syntax is skipped here, everything else is scanned as before.
+static bool
+isSimpleMimeToken(const std::string &value, size_t begin, size_t end)
+{
+    if (begin >= end) return false;
+    for (size_t i = begin; i < end; ++i) {
+        unsigned char c = value[i];
+        if (!(std::isalnum(c) || c == '+' || c == '-' || c == '.' || c == '_')) return false;
+    }
+    return true;
+}
+
+static bool
+isBenignMimeTypeWithParameters(const std::string &value)
+{
+    size_t semi = value.find(';');
+    if (semi == std::string::npos) return false;
+    size_t slash = value.find('/');
+    if (slash == std::string::npos || slash == 0 || slash >= semi) return false;
+    if (value.find('/', slash + 1) < semi) return false;
+    if (!isSimpleMimeToken(value, 0, slash) || !isSimpleMimeToken(value, slash + 1, semi)) return false;
+
+    size_t pos = semi;
+    bool parameter_found = false;
+    while (pos < value.size()) {
+        if (value[pos] == ';') ++pos;
+        while (pos < value.size() && value[pos] == ' ') ++pos;
+        if (pos >= value.size()) break;
+        size_t equals = value.find('=', pos);
+        size_t next_semi = value.find(';', pos);
+        if (equals == std::string::npos || (next_semi != std::string::npos && equals > next_semi)) return false;
+        if (!isSimpleMimeToken(value, pos, equals)) return false;
+        size_t end = next_semi == std::string::npos ? value.size() : next_semi;
+        size_t value_end = end;
+        while (value_end > equals + 1 && value[value_end - 1] == ' ') --value_end;
+        if (!isSimpleMimeToken(value, equals + 1, value_end)) return false;
+        parameter_found = true;
+        pos = end;
+    }
+    return parameter_found;
+}
+
 #ifdef WAF2_LOGGING_ENABLE
 static void
 print_filtered(std::string title, const std::set<std::string>& ignored_set, const std::vector<std::string>& v) {
@@ -865,6 +909,16 @@ WaapAssetState::apply(
     }
 
     dbgTrace(D_WAAP_SAMPLE_SCAN) << "WaapAssetState::apply('" << line << "'): passed the cache check.";
+
+    if (line.length() > 10 && isBenignMimeTypeWithParameters(line)) {
+        dbgTrace(D_WAAP_SAMPLE_SCAN)
+            << "WaapAssetState::apply('" << line << "'): benign MIME type with parameters - ignoring.";
+        if (shouldCache) {
+            m_cleanValuesCache.insert(CacheKey(line, scanStage, isBinaryData, splitType.ok() ? *splitType : ""));
+        }
+        res.clear();
+        return false;
+    }
 
     const std::set<std::string>* ignored_keywords = &m_Signatures->global_ignored_keywords;
     const std::set<std::string>* ignored_patterns = &m_Signatures->global_ignored_patterns;

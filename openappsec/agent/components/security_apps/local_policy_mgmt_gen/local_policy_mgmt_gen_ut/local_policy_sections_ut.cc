@@ -153,6 +153,25 @@ TEST(LocalPolicySections, rateLimitAnswersWithTheResponseOfTheRule)
     RateLimitSection any("Any", "Any", "Any", "Active", "p", "practice", {});
     EXPECT_THAT(saveOf(any), Not(HasSubstr("webUserResponseId")));
     EXPECT_TRUE(any.isAnyAsset());
+
+    // an AccessControlPractice without asset fields (Kubernetes CRD) must not produce assetId() without parameters
+    RateLimitSection empty_asset("", "", "", "Active", "p", "practice", {});
+    EXPECT_THAT(saveOf(empty_asset), HasSubstr("\"context\": \"All()\""));
+    EXPECT_THAT(saveOf(empty_asset), Not(HasSubstr("assetId()")));
+}
+
+TEST(LocalPolicySections, exceptionRejectsUnsupportedKeys)
+{
+    // issue 338: httpHeaders was silently dropped and became an empty AND match
+    EXPECT_THROW(
+        loadFrom<AppsecException>("{\"name\": \"websocket-upgrade\", \"action\": \"skip\","
+                                  " \"httpHeaders\": {\"Upgrade\": \"websocket\"}}"),
+        PolicyGenException
+    );
+    EXPECT_THROW(
+        loadFrom<AppsecException>("{\"name\": \"empty\", \"action\": \"skip\"}"),
+        PolicyGenException
+    );
 }
 
 TEST(LocalPolicySections, logServiceProtocol)

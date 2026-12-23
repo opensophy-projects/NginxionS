@@ -82,7 +82,8 @@ def get_sidecar_container():
         ]
     else:
         volume_mounts = [
-            {"name": "advanced-model", "mountPath": "/advanced-model"}
+            {"name": "advanced-model", "mountPath": "/advanced-model"},
+            {"name": "open-appsec-shm", "mountPath": "/dev/shm"}
         ]
 
     if persistence_enabled:
@@ -172,6 +173,17 @@ def get_envoy_sha(istio_version):
     else:
         raise Exception(f"Failed to get WORKSPACE file: {response.status_code}")
 
+def get_envoy_version_for_istio(istio_version):
+    # Istio 1.32+ (istio/proxy) keeps the Envoy version in ENVOY_VERSION.txt; older releases in WORKSPACE (ENVOY_SHA)
+    url = f"https://raw.githubusercontent.com/istio/proxy/{istio_version}/ENVOY_VERSION.txt"
+    response = requests.get(url)
+    if response.status_code == 200:
+        match = re.search(r'(\d+\.\d+)', response.text.strip())
+        if match:
+            return match.group(1)
+        raise Exception("Envoy version not found in ENVOY_VERSION.txt")
+    return get_envoy_version(get_envoy_sha(istio_version))
+
 def get_envoy_version(envoy_sha):
     url = f"https://raw.githubusercontent.com/envoyproxy/envoy/{envoy_sha}/VERSION.txt"
     response = requests.get(url)
@@ -203,15 +215,14 @@ def get_envoy_gateway_version(containers):
 
 def get_init_container(containers=None):
     # Define the initContainer you want to inject
+    envoy_version = os.getenv('DEFAULT_ENVOY_VERSION', '1.36')
     try:
         if is_istio_agent():
             istio_version = get_istio_version()
             app.logger.debug(f"Istio Version: {istio_version}")
 
-            envoy_sha = get_envoy_sha(istio_version)
-            app.logger.debug(f"Envoy SHA: {envoy_sha}")
-
-            envoy_version = get_envoy_version(envoy_sha)
+            envoy_version = get_envoy_version_for_istio(istio_version)
+            app.logger.debug(f"Envoy Version: {envoy_version}")
         elif is_envoy_gateway_agent() and containers:
             envoy_version = get_envoy_gateway_version(containers)
     except Exception as e:
@@ -274,6 +285,12 @@ def get_volume_definition():
                 "configMap": {
                     "name": "advanced-model-config",
                     "optional": True
+                }
+            },
+            {
+                "name": "open-appsec-shm",
+                "emptyDir": {
+                    "medium": "Memory"
                 }
             }
         ]
@@ -420,6 +437,30 @@ def remove_env_variable(containers, container_name, env_var_name, patches):
             app.logger.debug(f"{env_var_name} does not exist, nothing to remove.")
     else:
         app.logger.warning(f"{container_name} container not found; no environment variable modification applied.")
+
+def add_volume_mount(containers, container_name, volume_mount, patches):
+    """Adds a volumeMount to an existing container unless the mountPath is already mounted."""
+    container = next((c for c in containers if c.get('name') == container_name), None)
+    if container is None:
+        return False
+    mounts = container.get('volumeMounts') or []
+    if any(m.get('mountPath') == volume_mount['mountPath'] for m in mounts):
+        return True
+    container_index = containers.index(container)
+    if mounts:
+        patches.append({
+            "op": "add",
+            "path": f"/spec/containers/{container_index}/volumeMounts/-",
+            "value": volume_mount
+        })
+    else:
+        patches.append({
+            "op": "add",
+            "path": f"/spec/containers/{container_index}/volumeMounts",
+            "value": [volume_mount]
+        })
+    app.logger.debug(f"Added volumeMount {volume_mount['name']} to {container_name} container.")
+    return True
 
 def ensure_envoy_gateway_extension_apis():
     """Ensure the envoy-gateway-config ConfigMap has extensionApis.enableEnvoyPatchPolicy enabled"""
@@ -744,7 +785,8 @@ def mutate():
     patches = []
 
     # Extract deployment annotations and spec
-    annotations = obj.get('metadata', {}).get('annotations', {})
+    metadata = obj.get('metadata', {}) or {}
+    annotations = metadata.get('annotations') or {}
     spec = obj.get('spec', {})
     app.logger.debug("Current annotations: %s", json.dumps(annotations, indent=2))
     app.logger.debug("Deployment spec: %s", json.dumps(spec, indent=2))
@@ -754,11 +796,20 @@ def mutate():
         app.logger.debug("Original configuration annotation not found, storing original spec.")
         # Store the original spec in an annotation as a JSON string
         original_spec_json = json.dumps(spec)
-        patches.append({
-            "op": "add",
-            "path": "/metadata/annotations/original-configuration",
-            "value": original_spec_json
-        })
+        if 'annotations' in metadata and metadata.get('annotations') is not None:
+            annotation_patch = {
+                "op": "add",
+                "path": "/metadata/annotations/original-configuration",
+                "value": original_spec_json
+            }
+        else:
+            # A Pod may have no metadata.annotations object at all: add the whole map, not only the key
+            annotation_patch = {
+                "op": "add",
+                "path": "/metadata/annotations",
+                "value": {"original-configuration": original_spec_json}
+            }
+        patches.append(annotation_patch)
         app.logger.debug("Added original-configuration annotation patch: %s", patches[-1])
 
     # Extract containers and check if sidecar exists
@@ -768,8 +819,9 @@ def mutate():
     app.logger.debug("Current containers in the pod: %s", json.dumps(containers, indent=2))
     sidecar_exists = any(container['name'] == 'open-appsec-nano-agent' for container in containers)
     init_container_exist = any(init_container['name'] == 'prepare-attachment' for init_container in init_containers)
-    # Only check for envoy-attachment-shared volume if agent kind is Istio or Envoy Gateway
-    volume_exist = any(volume['name'] == 'envoy-attachment-shared' for volume in volumes) if is_envoy_based_proxy_agent() else False
+    # Only check for the shared IPC volume of the proxy kind
+    shared_volume_name = 'envoy-attachment-shared' if is_envoy_based_proxy_agent() else 'open-appsec-shm'
+    volume_exist = any(volume.get('name') == shared_volume_name for volume in volumes)
     app.logger.debug("Does sidecar 'open-appsec-nano-agent' exist? %s", sidecar_exists)
     app.logger.debug("Agent kind: %s", PROXY_KIND)
 
@@ -842,15 +894,14 @@ def mutate():
 
         if sidecar_exists:
             for idx, container in enumerate(containers):
-                volume_mounts = container.get('volumeMounts', [])
-                if is_envoy_based_proxy_agent():
-                    for idx_v, volume_mount in enumerate(volume_mounts):
-                        if volume_mount['name'] == 'envoy-attachment-shared':
-                            patches.append({
-                               "op": "remove",
-                               "path": f"/spec/containers/{idx}/volumeMounts/{idx_v}"
-                            })
-                            app.logger.debug(f"Removed volumeMount: {patches[-1]}")
+                volume_mounts = container.get('volumeMounts') or []
+                for idx_v, volume_mount in enumerate(volume_mounts):
+                    if volume_mount.get('name') in ('envoy-attachment-shared', 'open-appsec-shm'):
+                        patches.append({
+                           "op": "remove",
+                           "path": f"/spec/containers/{idx}/volumeMounts/{idx_v}"
+                        })
+                        app.logger.debug(f"Removed volumeMount: {patches[-1]}")
                 if container['name'] == 'open-appsec-nano-agent':
                     patches.append({
                        "op": "remove",
@@ -860,7 +911,7 @@ def mutate():
 
         if volume_exist:
             for idx, volume in enumerate(volumes):
-                if is_envoy_based_proxy_agent() and volume['name'] == 'envoy-attachment-shared':
+                if volume.get('name') == shared_volume_name:
                     patches.append({
                        "op": "remove",
                        "path": f"/spec/volumes/{idx}"
@@ -950,6 +1001,16 @@ def mutate():
                 })
                 app.logger.debug("Added automountServiceAccountToken=true for kong agent")
 
+            # Kong/K8s: the attachment inside the proxy and the injected sidecar exchange POSIX shared memory in
+            # /dev/shm; in Kubernetes every container has its own /dev/shm unless they mount the same volume
+            proxy_container_name = os.getenv('KONG_PROXY_CONTAINER_NAME', 'proxy')
+            proxy_containers = [c for c in containers if c.get('name') == proxy_container_name]
+            if not proxy_containers:
+                proxy_containers = [c for c in containers if c.get('name') != 'open-appsec-nano-agent']
+            for proxy_container in proxy_containers:
+                add_volume_mount(containers, proxy_container['name'],
+                                 {"name": "open-appsec-shm", "mountPath": "/dev/shm"}, patches)
+
         if not sidecar_exists:
             patches.append({
                 "op": "add",
@@ -958,13 +1019,23 @@ def mutate():
             })
             app.logger.debug("Added sidecar container patch: %s", patches[-1])
 
-            for volume in volume_def:
+            existing_volume_names = {volume.get('name') for volume in volumes}
+            new_volumes = [volume for volume in volume_def if volume['name'] not in existing_volume_names]
+            if 'volumes' in obj.get('spec', {}) and isinstance(obj['spec'].get('volumes'), list):
+                for volume in new_volumes:
+                    patches.append({
+                        "op": "add",
+                        "path": "/spec/volumes/-",
+                        "value": volume
+                    })
+                    app.logger.debug("Added volume definition patch: %s", patches[-1])
+            elif new_volumes:
                 patches.append({
                     "op": "add",
-                    "path": "/spec/volumes/-",
-                    "value": volume
+                    "path": "/spec/volumes",
+                    "value": new_volumes
                 })
-            app.logger.debug("Added volume definition patch: %s", patches[-1])
+                app.logger.debug("Added volume definition patches: %s", patches[-1])
         else:
             app.logger.debug("Before else: Sidecar 'open-appsec-nano-agent' already exists. Checking for image updates.")
 

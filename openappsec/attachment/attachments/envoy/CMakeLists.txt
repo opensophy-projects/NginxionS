@@ -1,7 +1,7 @@
 # Build only the selected ABI. The upstream templates hard-code gcc-5 and
 # write into the source checkout. Keep generated files in the build tree.
 set(ENVOY_ABI "1.36" CACHE STRING "Envoy Go filter ABI")
-if(NOT ENVOY_ABI MATCHES "^1[.]3[1-6]$")
+if(NOT ENVOY_ABI MATCHES "^1[.]3[1-9]$|^1[.]40$")
     message(FATAL_ERROR "No upstream filter for Envoy ${ENVOY_ABI}")
 endif()
 find_program(GO_EXECUTABLE go REQUIRED)

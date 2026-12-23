@@ -301,8 +301,14 @@ function nano.handle_start_transaction()
     local method = stream_info.get_method()
     local uri = stream_info.get_path_with_query()
     local scheme = stream_info.get_scheme()
-    local client_ip = kong.client.get_ip()
-    local client_port = kong.client.get_port()
+    local client_ip = kong.client.get_forwarded_ip()
+    local client_port = kong.client.get_forwarded_port()
+    if not client_ip or client_ip == "" then
+        client_ip = kong.client.get_ip()
+        client_port = kong.client.get_port()
+    end
+    -- NginxionS: Kong behind proxy_protocol/LB gave the proxy address as the source IP (issue 125); prefer the
+    -- forwarded client IP when Kong knows it, keeping the direct peer IP as the fallback
 
     local listening_ip = ngx.var.server_addr or "127.0.0.1"
     local listening_port = ngx.var.server_port or 80
