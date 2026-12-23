@@ -26,11 +26,11 @@ python3 deploy/ingress/upstream.py ../i0-sources --archives
 
 | Каталоги upstream | Назначение и зависимости | Решение |
 | --- | --- | --- |
-| `agent/deployment/docker-compose/{nginx,nginx-unified,swag}` | NGINX, IPC, образы панели, в части вариантов облачное управление | Основной Compose остаётся без изменений. Для независимой проверки есть нативная сборка и конфигурация внешней авторизации. Облачные варианты только в снимках |
+| `agent/deployment/docker-compose/{nginx,nginx-unified,swag,nginx-proxy-manager,apisix,kong,kong-lua-plugin,envoy}`, `agent/deployment/{nginx,swag,apisix}` | NGINX, SWAG, APISIX, Kong и Envoy: IPC, образы upstream, в исходном виде часть вариантов с облачным управлением | Примеры возвращены и очищены от облака (метка `NginxionS:`): `AGENT_TOKEN`, `--token`/`--fog`, `cloud: true` убраны, `COMPOSE_PROFILES=standalone`, `APPSEC_AUTO_POLICY_LOAD=true`. Облачный `nginx-proxy-manager-centrally-managed` только в снимке. Основной Compose NginxionS не изменён. Для независимой проверки — `deploy/ingress` |
 | `agent/deployment/docker-compose/{kong,kong-lua-plugin,apisix,envoy}`, `agent/build_system/apisix`, `agent/examples/juiceshop` | Примеры маршрутов, готовые образы upstream и демонстрационный backend | Отдельные конфигурации в `deploy/ingress`, локальный агент и тестовое приложение с журналом. Для APISIX и второго варианта Kong проверяется новый HTTP-путь. Паритет с оригинальными образами с модулем OpenResty ещё требует проверки |
-| `agent/build_system/charts/open-appsec-k8s-nginx-ingress`, `open-appsec-kong`, `attachment/docker/openappsec-waf-webhook` | Helm, CRD, webhook и сертификаты Kubernetes | Исходники доступны в снимках. В матрице устанавливаются контроллеры в Kind. Собственный webhook и Helm-поставка полного стека в неё пока не входят |
+| `agent/build_system/charts/open-appsec-k8s-nginx-ingress`, `open-appsec-kong`, `attachment/docker/openappsec-waf-webhook` | Helm, CRD, webhook и сертификаты Kubernetes | Исходники возвращены в форк и очищены от облака: чарты по умолчанию `appsec.mode: standalone`, sidecar с `--hybrid-mode`, `log-destination.cloud: false`, без `agentToken`/`customFog`. Задание `delivery` в `ingress.yml` проверяет `helm lint/template`, CRD, admission webhook (Service, порт, селектор, под) для ingress-nginx и Kong и собирает образ webhook; `webhook_check.py` внедряет sidecar в образце Deployment. В Kind-матрицу полноценная установка чартов и собственный webhook пока не входят |
 | `attachment/docker/openappsec-{envoy-attachments,kong-gateway-plugin,kong-plugin}` | Упаковка плагинов для конкретного ABI | Сборка из дерева форка, экспорт `plugins.tar`. Для Go-фильтра в CI выбран ABI 1.36. Исходники 1.31–1.35 доступны через параметр CMake `ENVOY_ABI`, совместимость этих версий ещё не подтверждена |
-| `agent/build_system/docker`, установщики, каталоги сборки smartsync | Упаковка сервисов | Сборка из checkout через существующий Dockerfile агента. Исходные установщики доступны в архивах |
+| `agent/build_system/docker`, установщики, каталоги сборки smartsync | Упаковка сервисов | Сборка из checkout через существующий `deploy/openappsec/Dockerfile`. `agent/build_system/docker/Dockerfile` возвращён как оригинал upstream (не используется образом NginxionS). Установщики `install-cp-agent-intelligence-service.sh` и `install-cp-crowdsec-aux.sh` — без исходников и с облаком вендора — не возвращены, `entry.sh` о них не знает |
 
 ## Контракт адаптера
 
@@ -155,6 +155,19 @@ python3 deploy/ingress/pods.py --controller-repository registry.example/ingress 
 В чистой установке все профили проверяют SHA‑256 из [карточки Gen‑3](../training/generations/gen-3/model-card.json), копии в `training/generations/gen-3`, ресурса сборки и файла `/etc/cp/conf/waap/waap.data` в контейнере до и после теста. CI также проверяет совпадение имени обучения с моделью и отметку `gate.passed` в карточке. Это проверка поставки файла. Качество классификации и обучение измеряются отдельно. Пользовательские модели в существующих установках этот тест не заменяет.
 
 Для `nginx-native` CI поочерёдно запускает модуль форка и модуль [upstream](https://github.com/openappsec/attachment/tree/4c88f6389e301fd1958b0448f0e0ce01888a20c5) с одним бинарником NGINX 1.28.1, одной версией агента NginxionS, одной политикой и отдельным чистым состоянием. Сравниваются статусы, сопоставленные события Detect и Prevent, число обращений к приложению и восстановление после перезапуска прокси. Сырые журналы и отчёт эталона находятся в `reference/` внутри артефакта профиля. Проверка не охватывает исходный агент open-appsec и установщики upstream.
+
+## Проверка поставки из форка
+
+Задание `delivery` workflow [`ingress.yml`](../.github/workflows/ingress.yml) проверяет возвращённые файлы upstream без установки в кластер:
+
+- `helm lint` и `helm template --include-crds` обоих чартов (закреплённый helm 3.16.4): 7 CRD `openappsec.io/v1beta1`, объекты политики с `log-destination.cloud: false`, sidecar агента с `--hybrid-mode` и без облачных переменных, `appsec.mode: standalone` и отсутствие `agentToken`/`customFog`;
+- admission webhook ingress-nginx (`validate.nginx.ingress.kubernetes.io`, Service, порт 443 → webhook, Job сертификата) и Kong (`validations.kong.konghq.com`, caBundle, Secret ключей): селектор Service находит под контроллера, порт `webhook` объявлен;
+- `docker compose config` всех 12 примеров Compose: нет `AGENT_TOKEN`/`--token`/`--fog`, `COMPOSE_PROFILES=standalone`, `APPSEC_AUTO_POLICY_LOAD=true`;
+- Dockerfile из форка (`docker buildx build --check`), `bash -n` и `shellcheck` `entry.sh`, `run.sh`, `prepare_attachment.sh`;
+- отсутствие маркеров облака (`my.openappsec.io`, Fog вендора, `AGENT_TOKEN`, `agentToken`, `customFog`, `--fog`/`--token`, `cloud: true`) в файлах поставки;
+- образ `openappsec-waf-webhook` собирается из форка, и `deploy/ingress/webhook_check.py` подтверждает, что `/mutate` внедряет sidecar `--hybrid-mode` и игнорирует `TOKEN`/`AGENT_TOKEN`/`CUSTOM_FOG_ENABLED`/`FOG_ADDRESS`.
+
+Локально: `python3 -m unittest discover -s deploy/ingress` и `python3 deploy/ingress/delivery.py --helm <helm> --shellcheck <shellcheck> --docker`. Сборочные цели `CMake` `attachment/CMakeLists.txt` (`add_subdirectory(docker)` — упаковка образов Kong/Envoy/webhook) и `agent/build_system/CMakeLists.txt` (`docker` + `charts`) включены; `nodes` в attachment остаётся выключенным: `nodes/packaging.cmake` вызывает `python3` на этапе конфигурации, а сборочные стадии образов идут без Python.
 
 ## Как повторить
 

@@ -68,8 +68,10 @@
 ## 3. Архитектура NginxionS
 
 Два правила проекта: **всё управляется через GUI** и **ничего не зависит от облака** (интернет — только опция,
-которую включает администратор: ACME, обновления hub CrowdSec и т. п.). Правила разработки — в
-[CONTRIBUTING.md](CONTRIBUTING.md) и [CLAUDE.md](CLAUDE.md).
+которую включает администратор: ACME, обновления hub CrowdSec и т. п.). NginxionS развивается сразу как NGFW:
+NGINX — один из вариантов точки входа, CLI и GUI появятся позже, GUI можно будет отключить, а ядро, политики и
+защита работают локально без панели. Правила разработки — в [CONTRIBUTING.md](CONTRIBUTING.md) и [CLAUDE.md](CLAUDE.md),
+курс — в [docs/roadmap2.md](docs/roadmap2.md).
 
 ### Контейнеры
 
@@ -219,6 +221,7 @@ flowchart LR
 - **`ingress/`** — отдельный стенд совместимости I0 для NGFW.
   - `Dockerfile` — сборка HTTP-адаптера и экспорт нативных модулей. `profiles.py` — версии, способы подключения и список заданий CI.
   - `upstream.py` — снимки исходных деревьев и отчёт сравнения. `test_profiles.py` — проверки реестра и генерации ресурсов.
+  - `delivery.py` — проверки файлов поставки из форка: Helm-чарты, CRD, admission webhook, Compose, Dockerfile, entrypoint, маркеры облака. `test_delivery.py` — их тесты. `webhook_check.py` — smoke-проверка внедрения локального sidecar в образе webhook.
   - `app.py` — контрольное приложение. `smoke.py` — запуск и проверка событий. `cluster.py` — контроллеры в Kind. `pods.py` — агент и прокси в одном Pod. `gateway.py` — манифесты Gateway API и проверка контроллеров.
   - `nginxions-agent.env`, `local_policy.yaml` — настройки и контрольная политика агента.
   - `nginx.conf`, `nginx-native.conf` — auth_request и динамический модуль. `forward-auth.yml` — Traefik.

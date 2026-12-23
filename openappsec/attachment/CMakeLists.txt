@@ -18,5 +18,10 @@ include_directories(core/include/attachments)
 
 add_subdirectory(core)
 add_subdirectory(attachments)
-#add_subdirectory(docker)
+# NginxionS: the Docker packaging targets of upstream (Kong, Envoy, webhook) are original upstream files; the image of
+# NginxionS stays deploy/ingress and nginxions/Dockerfile
+add_subdirectory(docker)
+# NginxionS: nodes/packaging.cmake calls python3 at configure time: the build stages of nginxions/Dockerfile and
+# deploy/ingress/Dockerfile have no Python. The target is kept for a build with python3 (the tests in deploy/ingress
+# build the NGINX module directly)
 #add_subdirectory(nodes)

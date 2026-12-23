@@ -7,12 +7,9 @@ CACHE_INSTALLATION_SCRIPT="install-cp-nano-agent-cache.sh"
 PROMETHEUS_INSTALLATION_SCRIPT="install-cp-nano-service-prometheus.sh"
 NGINX_CENTRAL_MANAGER_INSTALLATION_SCRIPT="install-cp-nano-central-nginx-manager.sh"
 
-var_fog_address=
 var_proxy=
-var_mode=
-var_token=
+var_mode="--hybrid_mode"
 var_ignore=
-init=
 active_watchdog_pid=
 
 cleanup() {
@@ -34,16 +31,11 @@ if [ ! -f /nano-service-installers/$ORCHESTRATION_INSTALLATION_SCRIPT ]; then
     exit 1
 fi
 
-if [ -z "$1" ]; then
-    var_mode="--hybrid_mode"
-fi
-
+# NginxionS: local-only agent. The cloud options of upstream (--token, --fog, AGENT_TOKEN) are refused:
+# the orchestration always runs in hybrid_mode (= --standalone in the open-appsec docs) and loads local_policy.yaml.
 while true; do
     if [ -z "$1" ]; then
         break
-    elif [ "$1" == "--fog" ]; then
-        shift
-        var_fog_address="$1"
     elif [ "$1" == "--proxy" ]; then
         shift
         var_proxy="$1"
@@ -51,29 +43,14 @@ while true; do
         var_mode="--hybrid_mode"
     elif [ "$1" == "--no-upgrade" ]; then
         var_ignore="--ignore all"
-    elif [ "$1" == "--token" ]; then
-        shift
-        var_token="$1"
+    elif [ "$1" == "--token" ] || [ "$1" == "--fog" ]; then
+        echo "NginxionS: cloud option $1 is not supported" >&2
+        exit 1
     fi
     shift
 done
 
-if [ -z "$var_token" ] && [ "$var_mode" != "--hybrid_mode" ]; then
-    var_token=$(env | grep 'AGENT_TOKEN=' | cut -d'=' -f2-)
-    if  [ -z "$var_token" ]; then
-        echo "Error: Token was not provided as input argument."
-        exit 1
-    fi
-fi
-
 orchestration_service_installation_flags="--container_mode --skip_registration"
-if [ -n "$var_token" ]; then
-    export AGENT_TOKEN="$var_token"
-    orchestration_service_installation_flags="$orchestration_service_installation_flags --token $var_token"
-fi
-if [ -n "$var_fog_address" ]; then
-    orchestration_service_installation_flags="$orchestration_service_installation_flags --fog $var_fog_address"
-fi
 if [ -n "$var_proxy" ]; then
     orchestration_service_installation_flags="$orchestration_service_installation_flags --proxy $var_proxy"
 fi
