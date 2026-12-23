@@ -185,7 +185,7 @@ flowchart LR
 - **`.github/`**
   - `workflows/ci.yml` — CI: быстрые проверки на каждый push; полный прогон (сборка образов, закрытый контур, скан
     образов, DAST, отчёт безопасности, публикация на Docker Hub) на `work`, тегах, PR, `security/**`, `[full]`
-  - `workflows/ingress.yml` — отдельная сборка адаптеров и матрица I0 на настоящих прокси и контроллерах.
+  - `workflows/ingress.yml` — отдельная сборка адаптеров, матрица I0 на настоящих прокси и контроллерах и задание `delivery` (проверка возвращённой из upstream поставки: Helm-чарты, CRD, admission webhook, Compose, Dockerfile, entrypoint, smoke webhook).
   - `workflows/nightly.yml` — каждую ночь: долгий фаззинг парсеров (`fuzz.test.mjs`, Lua File Security), опубликованный `develop` под длительной нагрузкой (`test-soak.sh`), отказы частей стека (`test-chaos.sh`), все группы smoke на одном стеке и интерфейс глазами пользователя (`gui-e2e.mjs`), отчёт о флейках последних прогонов CI (`flaky-report.mjs`)
   - `workflows/security-weekly.yml` — каждую неделю: ветка `security/<дата>` от `work`, полный CI на ней, issue с
     отчётом, удаление веток старше 8 недель
