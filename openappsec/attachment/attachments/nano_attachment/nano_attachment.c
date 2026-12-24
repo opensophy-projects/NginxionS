@@ -157,9 +157,9 @@ InitNanoAttachment(uint8_t attachment_type, int worker_id, int num_of_workers, i
     }
 
     attachment->logging_data = initLoggingData(
-        attachment->logging_fd,
         DBG_LEVEL_INFO,
-        attachment->worker_id
+        attachment->worker_id,
+        attachment->logging_fd
     );
     if (attachment->logging_data == NULL) {
         write_dbg(attachment, 0, DBG_LEVEL_WARNING, "Failed to initialize logging data");
