@@ -25,20 +25,14 @@ def main():
 	# First, generate keys
 	keygen.generate_keys("openappsec-waf-webhook-svc", os.environ["K8S_NAMESPACE"], GENERATED_CERTS_FOLDER)
 
-	found = None
-
 	api_instance = client.AdmissionregistrationV1Api()
 
 	try:
 		api_response = api_instance.list_mutating_webhook_configuration()
-
-		for result in api_response.items:
-			print(result.metadata.name)
-			if "openappsec-waf.injector" in result.metadata.name:
-				pprint(result)
-				found = result
-				break
-
+		found = next(
+			(result for result in api_response.items if "openappsec-waf.injector" in result.metadata.name),
+			None
+		)
 		if found is None:
 			raise Exception("Could not find webhook")
 
@@ -46,16 +40,15 @@ def main():
 		with open(os.path.sep.join((GENERATED_CERTS_FOLDER, "ca.crt")), "rb") as f:
 			cert = base64.b64encode(f.read()).decode("utf-8")
 
-		print("CA Cert:", cert)
-
-		# Update cert
-		for webhook in found.webhooks:
-			if "openappsec-waf.injector" in webhook.name:
-				webhook.client_config.ca_bundle = cert;
-
+		# Patch the plain dict, keeping every webhook and only replacing the injector caBundle. Patching the
+		# deserialized client model could fail silently on newer kubernetes clients and leave the old CA.
+		body = {"webhooks": client.ApiClient().sanitize_for_serialization(found.webhooks)}
+		for webhook in body["webhooks"]:
+			if "openappsec-waf.injector" in webhook.get("name", ""):
+				webhook.setdefault("clientConfig", {})["caBundle"] = cert
 
 		# Patch
-		response = api_instance.patch_mutating_webhook_configuration(found.metadata.name, found, pretty = "true")
+		response = api_instance.patch_mutating_webhook_configuration(found.metadata.name, body, pretty = "true")
 
 		pprint(response)
 	except ApiException as e:

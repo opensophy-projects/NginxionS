@@ -82,6 +82,25 @@ They can be found under the `lib` directory in the `<output path>` given to the 
    
 Later on, you can push the image to your registry and use it as needed.
 
+### Building the attachment for a Docker image (SWAG, nginx, ...)
+
+When the target nginx runs in a Docker image, use the image itself (in the same architecture) to read its `nginx -V`
+and configure flags; building with another nginx source or configure set ends in `not binary compatible`:
+
+```bash
+ ./attachments/nginx/ngx_module/nginx_version_configuration.sh --docker lscr.io/linuxserver/swag:latest build_out
+ cmake -DCMAKE_INSTALL_PREFIX=build_out .
+ make install
+ make package
+ # build_out/Dockerfile is already generated for the image and user; build it with build_out as the context
+ docker build -f build_out/Dockerfile -t swag-attachment build_out
+```
+
+`nginx_version_configuration.sh --docker <image>` extracts `nginx -V` from the image, builds the matching nginx source
+with the same configure flags and writes `Dockerfile` with `<DOCKER BASE IMAGE>` and `<DOCKER USER>` filled in. The
+prebuilt `swag-attachment` image of the upstream is external; for a newer SWAG tag build it the same way instead of
+copying a module from another image. The agent and attachment must share `/dev/shm` (`--ipc=host` or a shared volume).
+
 For deployment on docker you can deploy it using the same docker command you used before with a regular nginx container, just make sure to add the parameter `--ipc=host`. 
 
 
