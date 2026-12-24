@@ -10,17 +10,22 @@ def generate_keys(service, namespace, directory="generated"):
 	"Generate key material and configuration for Kubernetes admission controllers"
 
 	if not which("openssl"):
-		raise click.UsageError("Unable to detect the openssl CLI tool on the path")
+		raise RuntimeError("Unable to detect the openssl CLI tool on the path")
 
 	if not os.path.exists(directory):
 		os.makedirs(directory)
 
 	print("==> Generating CA")
 
-	command = """openssl genrsa -out ca.key 2048
-openssl req -x509 -new -nodes -key ca.key -days 100000 -out ca.crt -subj '/CN=admission_ca'"""
-
-	subprocess.run(command, cwd=directory, shell=True, stderr=subprocess.DEVNULL)
+	subprocess.run(
+		["openssl", "genrsa", "-out", "ca.key", "2048"],
+		cwd=directory, check=True, stderr=subprocess.DEVNULL
+	)
+	subprocess.run(
+		["openssl", "req", "-x509", "-new", "-nodes", "-key", "ca.key", "-days", "100000",
+		 "-out", "ca.crt", "-subj", "/CN=admission_ca"],
+		cwd=directory, check=True, stderr=subprocess.DEVNULL
+	)
 
 	print("==> Creating configuration")
 
@@ -51,13 +56,21 @@ DNS.3 = {service}.{namespace}.svc
 
 	address = "{}.{}.svc".format(service, namespace)
 
-	command = """openssl genrsa -out server.key 2048
-openssl req -out server.csr -newkey rsa:2048 -nodes -keyout server.key -config server.conf
-openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out server.crt -days 100000 -extensions req_ext -extfile server.conf""".format(
-		ADDRESS = address
+	subprocess.run(
+		["openssl", "genrsa", "-out", "server.key", "2048"],
+		cwd=directory, check=True, stderr=subprocess.DEVNULL
 	)
-
-	subprocess.run(command, cwd=directory, shell=True, stderr=subprocess.DEVNULL)
+	subprocess.run(
+		["openssl", "req", "-out", "server.csr", "-newkey", "rsa:2048", "-nodes",
+		 "-keyout", "server.key", "-config", "server.conf"],
+		cwd=directory, check=True, stderr=subprocess.DEVNULL
+	)
+	subprocess.run(
+		["openssl", "x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key",
+		 "-CAcreateserial", "-out", "server.crt", "-days", "100000",
+		 "-extensions", "req_ext", "-extfile", "server.conf"],
+		cwd=directory, check=True, stderr=subprocess.DEVNULL
+	)
 
 	print("==> Key material generated")
 

@@ -25,6 +25,12 @@ description = "reference sources removed from the repository (open-appsec, open-
 paths = ['''^(openappsec-main|open-appsec-npm-master|smartsync-tuning-main|newpayloads-newpayloads|NPMplus)/''']
 
 [[allowlists]]
+description = "the Helm chart CI fixtures of upstream openappsec (values and snapshots) hold a throwaway test TLS certificate and a test Secret for the chart tests; no real key, not used by NginxionS"
+paths = [
+  '''^openappsec/agent/build_system/charts/[^/]+/ci/''',
+]
+
+[[allowlists]]
 description = "the import of the upstream sources of open-appsec into openappsec/ (git subtree: the squashed contents and their merges): what they held (test keys of Helm charts, Go download caches, an unused key of the agent) was removed from the code after them; the code as it is now is scanned with the files"
 # The rewritten commits have the same trees and ordered parent trees as the originals.
 # Keep the original IDs for refs that still point to the previous history.

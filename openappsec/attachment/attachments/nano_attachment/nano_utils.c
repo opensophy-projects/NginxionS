@@ -81,7 +81,8 @@ write_dbg_impl(
         millisec -=1000;
         tv.tv_sec++;
     }
-    strftime(time_stamp, sizeof(time_stamp), "%FT%T", localtime(&ttime));
+    struct tm local_time;
+    strftime(time_stamp, sizeof(time_stamp), "%FT%T", localtime_r(&ttime, &local_time));
 
     if (!pid) pid = getpid();
 

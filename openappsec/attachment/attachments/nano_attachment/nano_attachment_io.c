@@ -1946,8 +1946,9 @@ nano_body_sender(
         body_type == REQUEST_BODY ? "request" : "response"
     );
 
-    for (body_index = 0; body_index < bodies->bodies_count ; body_index++) {
-        if (body_index == bodies->bodies_count - 1) {
+    size_t body_chunks = bodies->bodies_count < 255 ? bodies->bodies_count : 255;
+    for (body_index = 0; (size_t)body_index < body_chunks; body_index++) {
+        if ((size_t)body_index + 1 == body_chunks) {
             is_final_chunk = 1;
         }
 

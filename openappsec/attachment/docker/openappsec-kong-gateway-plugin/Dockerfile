@@ -1,6 +1,8 @@
 ARG KONG_BASE_IMAGE=kong/kong-gateway:3.10
 FROM ${KONG_BASE_IMAGE}
 
+# root is needed to install packages and the LuaRocks plugin; the image switches back to USER kong at the end
+# nosemgrep: dockerfile.security.last-user-is-root.last-user-is-root
 USER root
 
 RUN touch /etc/dual_docker

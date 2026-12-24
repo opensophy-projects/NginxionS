@@ -26,4 +26,7 @@ COPY entry.sh /entry.sh
 RUN chmod +x entry.sh /nano-service-installers/*
 RUN ln -s entry.sh cp-nano-agent
 
+# Upstream reference image (not used by NginxionS: deploy/openappsec/Dockerfile runs the agent as uid 1000). Its
+# installer writes to /etc/cp as root, so there is no USER transition here.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD [ "/cp-nano-agent" ]

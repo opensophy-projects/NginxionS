@@ -16,6 +16,7 @@
 #include "nano_initializer.h"
 
 #include <poll.h>
+#include <ctype.h>
 #include <stdint.h>
 #include <dirent.h>
 #include <arpa/inet.h>
@@ -795,7 +796,15 @@ set_logging_fd(NanoAttachment *attachment, int logging_fd)
         return NANO_ERROR;
     }
 
-    snprintf(full_logging_path, sizeof(full_logging_path), "%s-%s.dbg", LOGGING_FILE_PATH, attachment->container_id);
+    char safe_container_id[MAX_NGINX_UID_LEN];
+    size_t container_id_index = 0;
+    for (; attachment->container_id[container_id_index] != '\0' && container_id_index < sizeof(safe_container_id) - 1;
+         ++container_id_index) {
+        unsigned char c = (unsigned char)attachment->container_id[container_id_index];
+        safe_container_id[container_id_index] = (isalnum(c) || c == '.' || c == '_' || c == '-') ? (char)c : '_';
+    }
+    safe_container_id[container_id_index] = '\0';
+    snprintf(full_logging_path, sizeof(full_logging_path), "%s-%s.dbg", LOGGING_FILE_PATH, safe_container_id);
     attachment->logging_fd = open(full_logging_path, O_WRONLY | O_CREAT | O_APPEND, 0644);
 
     if (attachment->logging_fd < 0) {

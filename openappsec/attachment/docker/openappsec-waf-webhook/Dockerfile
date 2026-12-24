@@ -23,4 +23,6 @@ WORKDIR /app
 EXPOSE 443
 
 # Run the webhook server
+# The webhook listens on port 443 and writes certificates to /certs, so the container runs as root.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["/app/run.sh"]

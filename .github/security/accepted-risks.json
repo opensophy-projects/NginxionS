@@ -1021,6 +1021,22 @@
 			"where": ":latest",
 			"reason": "latest names the image of the release 1.0.2: it carries the same busybox (1.37.0-r34 of Alpine 3.24, 1.38.0-r10 of Alpine 3.25) with a heap overflow fixed in 1.37.0-r35 and 1.38.0-r12. The tag moves only when a release is published: the next patch release built from the fixed base replaces it. Accepted until then, and visible in the report among the accepted risks",
 			"until": "2027-01-15"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "codeql-js",
+			"id": "js/empty-password-in-configuration-file",
+			"where": "openappsec/agent/build_system/charts/",
+			"reason": "default values of the vendored upstream Bitnami PostgreSQL chart: an empty password means it is generated or taken from existingSecret; NginxionS does not deploy this subchart (the stack uses its own postgres credentials)",
+			"until": "2027-05-01"
+		},
+		{
+			"kind": "false-positive",
+			"tool": "codeql-cpp",
+			"id": "cpp/path-injection",
+			"where": "openappsec/attachment/attachments/nano_attachment/nano_initializer.c",
+			"reason": "the logging file path is the fixed LOGGING_DIRECTORY_PATH prefix plus the container id, which is sanitized to [A-Za-z0-9._-] before open(); the value comes from the container runtime (operator-controlled), not from an HTTP request",
+			"until": "2027-05-01"
 		}
 	]
 }
