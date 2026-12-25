@@ -11,7 +11,7 @@ RUN --mount=type=secret,id=ca_bundle,required=false sh /seed.sh
 
 # Backend dependencies NginxionS adds to upstream's (node_modules of the upstream image lack them).
 # Versions come from our package.json; all of them are pure JS without dependencies of their own.
-FROM docker.io/library/node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS backend-deps
+FROM docker.io/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS backend-deps
 ARG NGINXIONS_BACKEND_DEPS="yaml nodemailer"
 COPY backend/package.json /src/package.json
 WORKDIR /deps
