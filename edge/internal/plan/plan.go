@@ -42,7 +42,7 @@ func buildL3(cfg config.File, l3 config.L3Guard, lines *[]string) {
 	if l3.FragmentGuard {
 		*lines = append(*lines,
 			"        ip frag-off & 0x1fff != 0"+dropSuffix(l3.Mode),
-			"        ip6 exthdr frag exists"+dropSuffix(l3.Mode),
+			"        ip6 nexthdr 44"+dropSuffix(l3.Mode),
 		)
 	}
 	*lines = append(*lines,
@@ -50,7 +50,7 @@ func buildL3(cfg config.File, l3 config.L3Guard, lines *[]string) {
 	)
 	if l3.IPv6Guard {
 		*lines = append(*lines,
-			"        icmpv6 type { router-advertisement, router-solicitation }"+dropSuffix(l3.Mode),
+			"        icmpv6 type { nd-router-advert, nd-router-solicit }"+dropSuffix(l3.Mode),
 		)
 	}
 	*lines = append(*lines, "    }", "}")

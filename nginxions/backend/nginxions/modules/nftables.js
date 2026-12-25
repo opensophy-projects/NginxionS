@@ -20,11 +20,11 @@ const renderL3 = (pack) => {
 		"        type filter hook prerouting priority -150; policy accept;",
 		modeLine("l3-guard", pack.mode),
 	];
-	lines.push(`        ct state invalid count${drop}`);
+	lines.push(`        ct state invalid${drop}`);
 	if (s.fragmentGuard) {
 		lines.push("        # fragment guard: overlapping/invalid fragments and IP fragments are refused");
 		lines.push(`        ip frag-off & 0x1fff != 0${drop}`);
-		lines.push(`        ip6 exthdr frag exists${drop}`);
+		lines.push(`        ip6 nexthdr 44${drop}`);
 	}
 	lines.push("        # ICMP rate policy (per source address)");
 	lines.push(
@@ -32,7 +32,7 @@ const renderL3 = (pack) => {
 	);
 	if (s.ipv6Guard) {
 		lines.push("        # IPv6 RA/ND are accepted only from the configured router addresses in the edge policy");
-		lines.push(`        icmpv6 type { router-advertisement, router-solicitation }${drop}`);
+		lines.push(`        icmpv6 type { nd-router-advert, nd-router-solicit }${drop}`);
 	}
 	lines.push("    }", "}");
 	return lines;

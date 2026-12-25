@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"nginxions/edge/internal/config"
+	"nginxions/edge/internal/detect"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/state"
 )
@@ -15,6 +16,7 @@ import (
 type Server struct {
 	ConfigPath string
 	Manager    *state.Manager
+	Detector   *detect.Observer
 }
 
 func (s *Server) Handler() http.Handler {
@@ -29,6 +31,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /bans", s.listBans)
 	mux.HandleFunc("POST /bans", s.addBan)
 	mux.HandleFunc("DELETE /bans/{ip}", s.removeBan)
+	mux.HandleFunc("POST /l4/observe", s.l4Observe)
 	return mux
 }
 
@@ -82,6 +85,9 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
+	}
+	if s.Detector != nil {
+		s.Detector.SetConfig(cfg.L4Flow())
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"ruleset": p, "pendingUntil": until})
 }
@@ -167,6 +173,34 @@ func (s *Server) removeBan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) l4Observe(w http.ResponseWriter, r *http.Request) {
+	if s.Detector == nil {
+		writeError(w, http.StatusServiceUnavailable, errors.New("l4 detector is not configured"))
+		return
+	}
+	var ev detect.Event
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&ev); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	detections := s.Detector.Observe(ev)
+	bans := []state.Ban{}
+	for _, d := range detections {
+		if d.Action != "block" || d.TTLSeconds <= 0 {
+			continue
+		}
+		ban, err := s.Manager.AddBan(r.Context(), d.Entity, time.Duration(d.TTLSeconds)*time.Second, d.Layer+"/"+d.Attack)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		bans = append(bans, ban)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"detections": detections, "bans": bans})
 }
 
 // Run implements the background reconciliation timer: unconfirmed rules and expired bans are rolled back.

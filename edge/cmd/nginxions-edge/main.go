@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"nginxions/edge/internal/config"
+	"nginxions/edge/internal/detect"
 	"nginxions/edge/internal/enforcer"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/server"
@@ -40,8 +41,12 @@ func main() {
 	}
 
 	e := enforcer.Nftables{DryRun: *dryRun}
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		log.Fatal(err)
+	}
 	manager := state.New(*stateDir, e, *confirmWindow)
-	srv := &server.Server{ConfigPath: *configPath, Manager: manager}
+	srv := &server.Server{ConfigPath: *configPath, Manager: manager, Detector: detect.New(cfg.L4Flow())}
 
 	if err := os.MkdirAll(filepath.Dir(*socket), 0o750); err != nil {
 		log.Fatalf("create socket directory: %v", err)
