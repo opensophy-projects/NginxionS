@@ -30,6 +30,14 @@ go build ./cmd/nginxions-edge
 docker run --rm -v "$PWD/edge:/src" -w /src golang:1.25-alpine go test ./...
 ```
 
+## XDP/eBPF и любые интерфейсы
+
+`edge` не привязан к nginx: XDP-программа `bpf/xdp_l4.c` прикрепляется к любому интерфейсу (`--xdp-interface eth0`,
+можно на WAN/DMZ/LAN) и режет пакеты по картам `banned_v4`/`banned_v6` до стека ОС, nginx и любых других сервисов.
+`nginxions-edge` пишет баны и в nftables set, и в XDP-карту через `bpftool`; TTL общий (`banDurationMinutes` или
+запрос `POST /bans`). Повторяющиеся пакеты от забаненного IP отбрасываются на L3/L4, даже если сервис за интерфейсом
+не является nginx. Для сборки образа XDP-объект компилируется в `edge/Dockerfile` (`clang -target bpf`).
+
 ## Запуск (только на стенде/хосте с правами)
 
 ```bash
@@ -37,7 +45,8 @@ nginxions-edge \
   --config /data/nginxions/modules.json \
   --state-dir /var/lib/nginxions/edge \
   --socket /run/nginxions-edge/edge.sock \
-  --confirm-window 30s
+  --confirm-window 30s \
+  --xdp-interface eth0
 ```
 
 Предпросмотр без прав:

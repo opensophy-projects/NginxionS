@@ -29,6 +29,9 @@ func main() {
 	confirmWindow := flag.Duration("confirm-window", 30*time.Second, "time to confirm an applied ruleset before rollback")
 	printPlan := flag.Bool("print-plan", false, "print the nftables plan and exit")
 	dryRun := flag.Bool("dry-run", false, "validate the ruleset with nft -c but do not apply it")
+	xdpInterface := flag.String("xdp-interface", "", "attach the XDP L4 guard to this interface (empty: nftables only)")
+	xdpObject := flag.String("xdp-object", "/usr/lib/nginxions-edge/xdp_l4.o", "compiled XDP object")
+	xdpPin := flag.String("xdp-pin", "/sys/fs/bpf/nginxions-edge", "bpffs path for pinned XDP maps")
 	flag.Parse()
 
 	if *printPlan {
@@ -40,7 +43,16 @@ func main() {
 		return
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 	e := enforcer.Nftables{DryRun: *dryRun}
+	if *xdpInterface != "" {
+		xdp := &enforcer.XDP{Interface: *xdpInterface, Object: *xdpObject, PinDir: *xdpPin, DryRun: *dryRun}
+		if err := xdp.Load(ctx); err != nil {
+			log.Fatalf("load XDP guard on %s: %v", *xdpInterface, err)
+		}
+		e.XDP = xdp
+	}
 	cfg, err := config.Load(*configPath)
 	if err != nil {
 		log.Fatal(err)
@@ -65,8 +77,6 @@ func main() {
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		if err := srv.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			log.Printf("reconcile loop: %v", err)

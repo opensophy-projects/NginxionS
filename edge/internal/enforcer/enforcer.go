@@ -24,6 +24,12 @@ type Enforcer interface {
 type Nftables struct {
 	Binary string
 	DryRun bool
+	// XDP is optional: when set, bans are written to the kernel XDP map as well as the nftables set.
+	XDP *XDP
+}
+
+func runCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return exec.CommandContext(ctx, name, args...).CombinedOutput()
 }
 
 func (n Nftables) bin() string {
@@ -134,6 +140,11 @@ func (n Nftables) Ban(ctx context.Context, ip string, ttl time.Duration) error {
 	if out, err := exec.CommandContext(ctx, n.bin(), "-f", path).CombinedOutput(); err != nil {
 		return fmt.Errorf("nft ban failed: %w: %s", err, string(out))
 	}
+	if n.XDP != nil {
+		if err := n.XDP.Ban(ctx, ip, ttl); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -152,6 +163,11 @@ func (n Nftables) Unban(ctx context.Context, ip string) error {
 	defer os.Remove(path)
 	if out, err := exec.CommandContext(ctx, n.bin(), "-f", path).CombinedOutput(); err != nil {
 		return fmt.Errorf("nft unban failed: %w: %s", err, string(out))
+	}
+	if n.XDP != nil {
+		if err := n.XDP.Unban(ctx, ip); err != nil {
+			return err
+		}
 	}
 	return nil
 }
