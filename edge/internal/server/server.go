@@ -1,0 +1,137 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"nginxions/edge/internal/config"
+	"nginxions/edge/internal/plan"
+	"nginxions/edge/internal/state"
+)
+
+type Server struct {
+	ConfigPath string
+	Manager    *state.Manager
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /status", s.status)
+	mux.HandleFunc("GET /plan", s.getPlan)
+	mux.HandleFunc("POST /apply", s.apply)
+	mux.HandleFunc("POST /confirm", s.confirm)
+	mux.HandleFunc("POST /rollback", s.rollback)
+	mux.HandleFunc("POST /rollback-pending", s.rollbackPending)
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func writeError(w http.ResponseWriter, status int, err error) {
+	writeJSON(w, status, map[string]any{"error": map[string]any{"code": status, "message": err.Error()}})
+}
+
+func (s *Server) healthz(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+}
+
+func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
+	st, err := s.Manager.Status()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+func (s *Server) loadPlan() (config.File, plan.Ruleset, error) {
+	cfg, err := config.Load(s.ConfigPath)
+	if err != nil {
+		return config.File{}, plan.Ruleset{}, err
+	}
+	return cfg, plan.Build(cfg), nil
+}
+
+func (s *Server) getPlan(w http.ResponseWriter, _ *http.Request) {
+	_, p, err := s.loadPlan()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
+func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
+	cfg, err := config.Load(s.ConfigPath)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	p, until, err := s.Manager.Apply(r.Context(), cfg)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{"ruleset": p, "pendingUntil": until})
+}
+
+func (s *Server) confirm(w http.ResponseWriter, r *http.Request) {
+	if err := s.Manager.Confirm(r.Context()); err != nil {
+		code := http.StatusConflict
+		if !errors.Is(err, state.ErrNoPending) {
+			code = http.StatusInternalServerError
+		}
+		writeError(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) rollback(w http.ResponseWriter, r *http.Request) {
+	if err := s.Manager.Rollback(r.Context()); err != nil {
+		code := http.StatusConflict
+		if !errors.Is(err, state.ErrNoHistory) {
+			code = http.StatusInternalServerError
+		}
+		writeError(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (s *Server) rollbackPending(w http.ResponseWriter, r *http.Request) {
+	if err := s.Manager.RollbackPending(r.Context()); err != nil {
+		code := http.StatusConflict
+		if !errors.Is(err, state.ErrNoPending) {
+			code = http.StatusInternalServerError
+		}
+		writeError(w, code, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// Run implements the background reconciliation timer: unconfirmed rules are rolled back after their deadline.
+func (s *Server) Run(ctx context.Context) error {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			if _, err := s.Manager.ExpirePending(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				// the state manager records LastError; keep the daemon running
+				_ = err
+			}
+		}
+	}
+}

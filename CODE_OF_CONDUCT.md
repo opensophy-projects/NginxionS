@@ -344,6 +344,7 @@ flowchart LR
 - `test-lua.sh`, `lua/` — тесты Lua-модулей nginx (File Security) на LuaJIT с подставным nginx: вердикты clamd, критичность, архивы, документы Office, файлы без имени, эмуляция угроз
 - `audit-logs.mjs` — разбор логов тестового стека: ошибки и предупреждения контейнеров, debug-логов агента и nginx сводятся к сигнатурам и сверяются с `deploy/test/log-allowlist.tsv`; новые — в отчёт CI
 - `test-go.sh` — `go vet` и `go test` Go-сервисов агента (`openappsec/`) в Go-образе их Dockerfile, покрытие для отчёта
+- `test-edge.sh` — `go vet` и `go test` модуля `edge/` (NGFW edge-контроллер) в том же Go-образе без сети
 - `check-i18n.mjs` — проверка CI: у каждой строки `en` есть `ru`, в разметке нет текста мимо переводов
 - `crowdsec-hub-snapshot.sh` — снимок hub CrowdSec для серверов без интернета
 - `gen-world-map.mjs` — генерация `worldMap.json` (контуры стран для карты Аналитики)
@@ -436,7 +437,7 @@ flowchart LR
 - `LEARNING-RESEARCH.md` — исследование обучения агента open-appsec (перед фазой 8)
 - `tutor.md` — черновик статьи об open-appsec
 - `adr/` — архитектурные решения: `0001-network.md`, `0007-rbac.md`, `0008-waf-policy.md`, `0009-pki-mtls.md`,
-  `0010-crowdsec.md`, `0011-learning.md`, `0012-nodes.md`
+  `0010-crowdsec.md`, `0011-learning.md`, `0012-nodes.md`, `0013-ngfw-edge.md`
 
 ### `nginxions/` — образ nginxions (NPMplus + NginxionS)
 

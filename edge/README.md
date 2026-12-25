@@ -1,0 +1,49 @@
+# nginxions-edge
+
+Go-сервис сетевого периметра NGFW (ADR-0013). Он читает `/data/nginxions/modules.json` (конфигурацию, которую
+пишут `nginxions` CLI и API) и применяет план защиты L3/L4 транзакционно: `plan → validate → apply → confirm`
+с откатом по таймауту.
+
+## Что реализовано в каркасе
+
+- `internal/config` — разбор `modules.json`, режимы `off/learn/monitor/prevent`, параметры `l3-guard`/`l4-flow`;
+- `internal/plan` — неизменяемый план с SHA-256-ревизией и рендер nftables; `learn`/`monitor` не содержат `drop`,
+  `prevent` содержит `counter drop`;
+- `internal/enforcer` — интерфейс и nftables-реализация (`nft -c -f` перед `nft -f`);
+- `internal/state` — `state.json` (0600, атомарная запись), `Pending/Current/Previous`, confirm, rollback,
+  истечение срока подтверждения, журнал действий;
+- `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /plan`, `POST /apply`,
+  `POST /confirm`, `POST /rollback`, `POST /rollback-pending`.
+
+## Сборка и тесты
+
+```bash
+cd edge
+go test ./...
+go build ./cmd/nginxions-edge
+```
+
+Через Docker (без установленного Go):
+
+```bash
+docker run --rm -v "$PWD/edge:/src" -w /src golang:1.25-alpine go test ./...
+```
+
+## Запуск (только на стенде/хосте с правами)
+
+```bash
+nginxions-edge \
+  --config /data/nginxions/modules.json \
+  --state-dir /var/lib/nginxions/edge \
+  --socket /run/nginxions-edge/edge.sock \
+  --confirm-window 30s
+```
+
+Предпросмотр без прав:
+
+```bash
+nginxions-edge --config /data/nginxions/modules.json --print-plan
+```
+
+`--dry-run` проверяет правила через `nft -c`, но не применяет их. Для боевого применения нужны `CAP_NET_ADMIN`
+и установленный `nft`; XDP/eBPF-карты и HA/зоны подключаются следующими шагами (см. ADR-0013).

@@ -1,0 +1,75 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"nginxions/edge/internal/config"
+	"nginxions/edge/internal/enforcer"
+	"nginxions/edge/internal/plan"
+	"nginxions/edge/internal/server"
+	"nginxions/edge/internal/state"
+)
+
+func main() {
+	configPath := flag.String("config", "/data/nginxions/modules.json", "module configuration written by nginxions CLI/API")
+	stateDir := flag.String("state-dir", "/var/lib/nginxions/edge", "directory of the transactional state journal")
+	socket := flag.String("socket", "/run/nginxions-edge/edge.sock", "Unix socket of the HTTP control API")
+	confirmWindow := flag.Duration("confirm-window", 30*time.Second, "time to confirm an applied ruleset before rollback")
+	printPlan := flag.Bool("print-plan", false, "print the nftables plan and exit")
+	dryRun := flag.Bool("dry-run", false, "validate the ruleset with nft -c but do not apply it")
+	flag.Parse()
+
+	if *printPlan {
+		cfg, err := config.Load(*configPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(plan.Build(cfg).Nftables)
+		return
+	}
+
+	e := enforcer.Nftables{DryRun: *dryRun}
+	manager := state.New(*stateDir, e, *confirmWindow)
+	srv := &server.Server{ConfigPath: *configPath, Manager: manager}
+
+	if err := os.MkdirAll(filepath.Dir(*socket), 0o750); err != nil {
+		log.Fatalf("create socket directory: %v", err)
+	}
+	_ = os.Remove(*socket)
+	ln, err := net.Listen("unix", *socket)
+	if err != nil {
+		log.Fatalf("listen %s: %v", *socket, err)
+	}
+	if err := os.Chmod(*socket, 0o660); err != nil {
+		log.Fatalf("chmod %s: %v", *socket, err)
+	}
+	defer ln.Close()
+
+	httpServer := &http.Server{
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		if err := srv.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			log.Printf("reconcile loop: %v", err)
+		}
+	}()
+
+	log.Printf("nginxions-edge listening on %s, config %s", *socket, *configPath)
+	if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
