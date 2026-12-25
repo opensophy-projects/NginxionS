@@ -111,14 +111,16 @@ export const validateConfig = (input) => {
 		if (!MODES.includes(mode)) throw new ModuleError(`${id}.mode must be one of: ${MODES.join(", ")}`);
 		if (!def.modes.includes(mode))
 			throw new ModuleError(`${id}.mode "${mode}" is not allowed (allowed: ${def.modes.join(", ")})`);
-		const settings = defaultSettings(id);
 		const rawSettings = raw.settings ?? {};
 		if (!rawSettings || typeof rawSettings !== "object" || Array.isArray(rawSettings))
 			throw new ModuleError(`${id}.settings must be an object`);
-		for (const [key, value] of Object.entries(rawSettings)) {
-			const schema = def.settings?.[key];
-			if (!schema) throw new ModuleError(`Unknown setting ${id}.settings.${key}`);
-			settings[key] = checkSetting(id, key, schema, value);
+		const knownSettings = def.settings || {};
+		for (const key of Object.keys(rawSettings)) {
+			if (!Object.hasOwn(knownSettings, key)) throw new ModuleError(`Unknown setting ${id}.settings.${key}`);
+		}
+		const settings = defaultSettings(id);
+		for (const [key, schema] of Object.entries(knownSettings)) {
+			if (Object.hasOwn(rawSettings, key)) settings[key] = checkSetting(id, key, schema, rawSettings[key]);
 		}
 		packs[id] = { mode, settings };
 	}
@@ -205,10 +207,12 @@ export const setPackMode = (config, id, mode) => {
 export const setPackSettings = (config, id, values) => {
 	const next = clone(config);
 	if (!PACKS[id]) throw new ModuleError(`Unknown module: ${id} (known: ${packIds().join(", ")})`);
-	for (const [key, value] of Object.entries(values)) {
-		const schema = PACKS[id].settings?.[key];
-		if (!schema) throw new ModuleError(`Unknown setting ${id}.settings.${key}`);
-		next.packs[id].settings[key] = checkSetting(id, key, schema, value);
+	const knownSettings = PACKS[id].settings || {};
+	for (const key of Object.keys(values)) {
+		if (!Object.hasOwn(knownSettings, key)) throw new ModuleError(`Unknown setting ${id}.settings.${key}`);
+	}
+	for (const [key, schema] of Object.entries(knownSettings)) {
+		if (Object.hasOwn(values, key)) next.packs[id].settings[key] = checkSetting(id, key, schema, values[key]);
 	}
 	next.profile = "custom";
 	return validateConfig(next);
