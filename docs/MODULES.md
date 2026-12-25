@@ -42,7 +42,7 @@ nginxions doctor
 
 | Профиль | Что включает |
 |---|---|
-| `l7-only` | текущий стек: аналитика, `l7-waf`, обучение, уведомления |
+| `l7-only` | текущий стек: аналитика, `l7-waf`, `file-security`, обучение, уведомления |
 | `sensor` | телеметрия, IDS и детекторы в `monitor/learn` без блокировки |
 | `net-guard` | L2–L4 + egress + аналитика/телеметрия без L7 |
 | `edge` | L2–L7, WAAP, guard, TLS, sandbox, DNS, egress |

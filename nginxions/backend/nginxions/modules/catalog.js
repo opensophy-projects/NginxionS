@@ -304,6 +304,7 @@ export const PROFILES = {
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
+			"file-security": "monitor",
 			learning: "learn",
 			notifications: "monitor",
 		},
