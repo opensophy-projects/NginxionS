@@ -1193,17 +1193,20 @@ router
 	.all(panelLimiter, jwtdecode())
 	.post(handle((_, res) => internalSystem.apply(res.locals.access), 202));
 
-// NginxionS: analytics can be switched off in the module configuration (CLI/API). A disabled module returns 404
-// instead of reading the database and exposing the analytics endpoints.
-router.use("/analytics", async (_req, res, next) => {
+// NginxionS: a disabled protection pack hides its API routes (the CLI/API module configuration switches them off).
+const requireModule = (id) => async (_req, res, next) => {
 	try {
 		const config = await currentModuleConfig();
-		if (config.packs.analytics?.mode !== "off") return next();
-		return res.status(404).json({ error: { code: 404, message: "Analytics module is disabled" } });
+		if (config.packs[id]?.mode !== "off") return next();
+		return res.status(404).json({ error: { code: 404, message: `Module "${id}" is disabled` } });
 	} catch (err) {
 		return next(err);
 	}
-});
+};
+router.use("/analytics", requireModule("analytics"));
+router.use("/waf", requireModule("l7-waf"));
+router.use("/learning", requireModule("learning"));
+router.use("/notifications", requireModule("notifications"));
 
 /**
  * GET /api/nginxions/analytics?period=1h|24h|7d|30d&host=<domain> — KPI, timeline, top lists
