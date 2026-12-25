@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { renderNftables } from "./nftables.js";
 import {
 	ModuleError,
 	applyProfile,
@@ -72,6 +73,32 @@ test("save/load roundtrip and broken JSON are reported", async () => {
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+test("nftables preview renders enabled L3/L4 packs and never drops in learn mode", () => {
+	const l7 = buildConfig("l7-only");
+	assert.match(renderNftables(l7), /No network guard packs are enabled/);
+	assert.doesNotMatch(renderNftables(l7), /table inet nginxions_l[34]/);
+
+	const net = applyProfile(l7, "net-guard");
+	const prevent = renderNftables(net);
+	assert.match(prevent, /table inet nginxions_l3/);
+	assert.match(prevent, /table inet nginxions_l4/);
+	assert.match(prevent, /limit rate over 20000\/second/);
+	assert.match(prevent, /limit rate over 200\/second/);
+	assert.match(prevent, /counter drop/);
+	assert.match(prevent, /timeout 10m/);
+	assert.match(prevent, /rp_filter=1/);
+
+	const learning = setPackMode(
+		setPackMode(setPackSettings(net, "l4-flow", { banDurationMinutes: 30 }), "l4-flow", "learn"),
+		"l3-guard",
+		"learn",
+	);
+	const preview = renderNftables(learning);
+	assert.match(preview, /mode learn \(no drop\)/);
+	assert.match(preview, /timeout 30m/);
+	assert.doesNotMatch(preview, /counter drop/);
 });
 
 test("CLI toggles analytics, network pack mode and settings, and prints JSON", async () => {

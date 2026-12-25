@@ -4,6 +4,7 @@
 // Works with the local module configuration (/data/nginxions/modules.json in the container, or --config);
 // the backend API reads and writes the same file. No external dependencies: runnable on the host with node.
 import { LAYERS, MODES, PACKS, PROFILES, packIds, profileIds } from "./modules/catalog.js";
+import { renderNftables } from "./modules/nftables.js";
 import {
 	ModuleError,
 	applyProfile,
@@ -42,6 +43,7 @@ const USAGE = `Использование: nginxions [--config <file>] [--json] 
   learn stop <module>                перевести модуль в режим monitor
   learn reset [module]               сбросить настройки обучения
   config path|show|validate          путь, содержимое и проверка конфигурации
+  render [nftables]                  предпросмотр правил nftables для включённых L3/L4-пакетов
   doctor                             проверка конфигурации и предупреждения
 
 Глобальные флаги: --config <file> (или NGINXIONS_MODULES_FILE), --json, --dry-run, --help`;
@@ -338,6 +340,15 @@ const cmdConfig = async (flags, args) => {
 	throw new CliError("config: path | show | validate | reset");
 };
 
+const cmdRender = async (flags, args) => {
+	const kind = args[0] || "nftables";
+	if (kind !== "nftables") throw new CliError("render: поддерживается только nftables");
+	const config = await load(flags);
+	const text = renderNftables(config);
+	if (flags.json) output(flags, { kind, content: text }, () => {});
+	else process.stdout.write(text);
+};
+
 const cmdDoctor = async (flags) => {
 	const config = await load(flags);
 	const d = describeConfig(config);
@@ -406,6 +417,9 @@ const main = async () => {
 			break;
 		case "config":
 			await cmdConfig(flags, args);
+			break;
+		case "render":
+			await cmdRender(flags, args);
 			break;
 		case "doctor":
 			await cmdDoctor(flags);

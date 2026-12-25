@@ -473,7 +473,7 @@ flowchart LR
     - `routes.js` — все маршруты `/api/nginxions/*`
     - `cli.js` — CLI `nginxions`: модули, профили, режимы, обучение, валидация конфигурации
     - `settings.js` — настройки NginxionS в таблице `nginxions_setting`
-    - `modules/` — каталог пакетов защиты (`catalog.js`), конфигурация и проверка (`store.js`), тесты (`store.test.js`)
+    - `modules/` — каталог пакетов защиты (`catalog.js`), конфигурация и проверка (`store.js`), предпросмотр nftables (`nftables.js`), тесты (`store.test.js`)
     - `rename.js` — перевод базы времён названия NPMOS (таблицы `npmos_*`, имена миграций и встроенных объектов) на имена NginxionS при запуске
     - **`test/`** — `postgres.js`: тесты SQL на PostgreSQL (`events/postgres.test.js`, `waf/postgres.test.js`): у каждого файла тестов своя база рядом с базой `DB_POSTGRES_NAME`, мигрированная как при запуске; идут при `NGINXIONS_TEST_POSTGRES=1` (в CI — сервис postgres), без базы пропускаются. `access-list-schema.test.js` проверяет схемы запросов создания и изменения списков доступа.
     - `rate-limit.js` — ограничение частоты запросов на маршрутах, которые отдают секреты или входят от имени другого пользователя (скачивание сертификата, вход за пользователя)

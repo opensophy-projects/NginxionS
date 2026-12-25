@@ -22,6 +22,7 @@ nginxions learning set shadowDays=14 maxFpr=0.0001
 nginxions learn start l4-flow             # перевести модуль в обучение
 nginxions learn promote l4-flow           # перевести в блокировку
 nginxions config show|validate|path
+nginxions render                       # предпросмотр nftables для включённых L3/L4-пакетов
 nginxions doctor
 ```
 
