@@ -26,6 +26,8 @@ test("default l7-only config enables analytics, WAF and learning, leaves network
 	assert.equal(config.profile, "l7-only");
 	assert.equal(config.packs.analytics.mode, "monitor");
 	assert.equal(config.packs["l7-waf"].mode, "prevent");
+	assert.equal(config.packs.crowdsec.mode, "monitor");
+	assert.equal(config.packs["file-security"].mode, "monitor");
 	assert.equal(config.packs.learning.mode, "learn");
 	for (const id of ["l2-guard", "l3-guard", "l4-flow", "l5-tls", "l6-guard", "ids-ips", "dns-guard"]) {
 		assert.equal(config.packs[id].mode, "off", id);

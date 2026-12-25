@@ -1204,7 +1204,9 @@ const requireModule = (id) => async (_req, res, next) => {
 	}
 };
 router.use("/analytics", requireModule("analytics"));
+router.use("/waf/files", requireModule("file-security"));
 router.use("/waf", requireModule("l7-waf"));
+router.use("/crowdsec", requireModule("crowdsec"));
 router.use("/learning", requireModule("learning"));
 router.use("/notifications", requireModule("notifications"));
 

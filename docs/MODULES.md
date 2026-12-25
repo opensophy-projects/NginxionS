@@ -42,7 +42,7 @@ nginxions doctor
 
 | Профиль | Что включает |
 |---|---|
-| `l7-only` | текущий стек: аналитика, `l7-waf`, `file-security`, обучение, уведомления |
+| `l7-only` | текущий стек: аналитика, `l7-waf`, `crowdsec`, `file-security`, обучение, уведомления |
 | `sensor` | телеметрия, IDS и детекторы в `monitor/learn` без блокировки |
 | `net-guard` | L2–L4 + egress + аналитика/телеметрия без L7 |
 | `edge` | L2–L7, WAAP, guard, TLS, sandbox, DNS, egress |
@@ -57,4 +57,4 @@ nginxions doctor
 - `PUT /api/nginxions/modules` — заменить конфигурацию с проверкой (право `settings:manage`, запись в аудит);
 - `POST /api/nginxions/modules/validate` — проверить конфигурацию без сохранения.
 
-При выключенном `analytics` маршруты `/api/nginxions/analytics/*` отвечают `404`; остальные сетевые пакеты подключаются к исполнению по мере реализации фаз 14/M5–M6 из `docs/roadmap2.md`.
+При выключенном пакете его API отвечает `404`: `analytics` — `/api/nginxions/analytics/*`, `l7-waf` — `/api/nginxions/waf/*`, `crowdsec` — `/api/nginxions/crowdsec/*`, `file-security` — `/api/nginxions/waf/files*`, `learning` — `/api/nginxions/learning/*`, `notifications` — `/api/nginxions/notifications/*`. Фоновые сервисы (`learning`, `notifications`, метрики агента, чтение находок ClamAV, WAF-испытания) запускаются только для включённых пакетов; сетевые пакеты L2–L7 подключаются к исполнению по мере реализации фаз 14/M5–M6 из `docs/roadmap2.md`.
