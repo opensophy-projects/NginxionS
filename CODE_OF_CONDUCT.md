@@ -428,6 +428,7 @@ flowchart LR
   рабочие точки, разбор результата прогона
 - `ROADMAP.md` — план разработки по фазам
 - `roadmap2.md` — план развития балансировки, управления несколькими серверами и сетевой защиты NGFW
+- `MODULES.md` — модульные пакеты защиты, профили, режимы `off/learn/monitor/prevent` и CLI `nginxions`
 - `ROADMAP-NGINXIONS.md` — порядок работ над моделью и переносом в open-appsec: тренинг «фаззинг»-набора, доработка
   модели, перенос функционала NginxionS в оригинальный open-appsec (с интеграциями оригинала), потом NGFW
 - `OPENAPSEC-PORT.md` — классификация 56 коммитов NginxionS в `openappsec/agent`: что в upstream, что в продукт,
@@ -470,7 +471,9 @@ flowchart LR
   - `internal/`, `routes/`, `lib/`, `models/`, `templates/` — код NPMplus: логика хостов, маршруты API, шаблоны конфигов nginx; наши крючки помечены `NginxionS:`
   - **`nginxions/`** — модули NginxionS
     - `routes.js` — все маршруты `/api/nginxions/*`
+    - `cli.js` — CLI `nginxions`: модули, профили, режимы, обучение, валидация конфигурации
     - `settings.js` — настройки NginxionS в таблице `nginxions_setting`
+    - `modules/` — каталог пакетов защиты (`catalog.js`), конфигурация и проверка (`store.js`), тесты (`store.test.js`)
     - `rename.js` — перевод базы времён названия NPMOS (таблицы `npmos_*`, имена миграций и встроенных объектов) на имена NginxionS при запуске
     - **`test/`** — `postgres.js`: тесты SQL на PostgreSQL (`events/postgres.test.js`, `waf/postgres.test.js`): у каждого файла тестов своя база рядом с базой `DB_POSTGRES_NAME`, мигрированная как при запуске; идут при `NGINXIONS_TEST_POSTGRES=1` (в CI — сервис postgres), без базы пропускаются. `access-list-schema.test.js` проверяет схемы запросов создания и изменения списков доступа.
     - `rate-limit.js` — ограничение частоты запросов на маршрутах, которые отдают секреты или входят от имени другого пользователя (скачивание сертификата, вход за пользователя)

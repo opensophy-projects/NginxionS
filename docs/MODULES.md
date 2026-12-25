@@ -1,0 +1,60 @@
+# Модули защиты и CLI
+
+NginxionS собирается из независимых **пакетов защиты** (`ProtectionPack`): каждый уровень L2–L7, аналитику, обучение и уведомления можно включить, выключить или перевести в режим `off / learn / monitor / prevent` отдельно. Выбор хранится в `/data/nginxions/modules.json`; его читают CLI `nginxions`, backend API и будущий GUI.
+
+## CLI
+
+В образе `nginxions` доступна команда `nginxions` (на хосте можно запускать `node nginxions/backend/nginxions/cli.js --config <file>`):
+
+```bash
+nginxions modules                         # все модули, уровни, статус и режим
+nginxions module show l4-flow             # параметры и режимы модуля
+nginxions module enable l4-flow           # включить (режим по умолчанию)
+nginxions module mode l4-flow learn       # off | learn | monitor | prevent
+nginxions module set l4-flow synFloodPps=30000 maxNewConnectionsPerSec=500
+nginxions analytics off                   # быстрый переключатель аналитики
+nginxions layers                          # сводка по L2–L7
+nginxions profile list
+nginxions profile apply edge --dry-run    # показать план без записи
+nginxions profile apply edge
+nginxions learning show
+nginxions learning set shadowDays=14 maxFpr=0.0001
+nginxions learn start l4-flow             # перевести модуль в обучение
+nginxions learn promote l4-flow           # перевести в блокировку
+nginxions config show|validate|path
+nginxions doctor
+```
+
+Флаги: `--config <file>` (или `NGINXIONS_MODULES_FILE`), `--json` для машинного вывода, `--dry-run` для проверки без записи. Ошибки возвращают ненулевой код; конфигурация пишется атомарно с правами `0600`.
+
+## Режимы
+
+| Режим | Смысл |
+|---|---|
+| `off` | модуль выключен, трафик не меняет |
+| `learn` | собирает baseline/shadow-решения, не блокирует |
+| `monitor` | детектит и пишет события, не блокирует |
+| `prevent` | блокирует по правилам/модели |
+
+Для наблюдательных модулей (`analytics`, `notifications`, `telemetry`) доступны только `off`/`monitor`. В каталоге есть и запланированные пакеты L2–L6 (например, `l4-flow`, `l3-guard`, `l2-guard`, `l5-tls`, `l6-guard`, `ids-ips`, `dns-guard`): их режимы и параметры можно сохранить уже сейчас, CLI выводит предупреждение, что сетевое исполнение для них ещё не реализовано.
+
+## Профили
+
+| Профиль | Что включает |
+|---|---|
+| `l7-only` | текущий стек: аналитика, `l7-waf`, обучение, уведомления |
+| `sensor` | телеметрия, IDS и детекторы в `monitor/learn` без блокировки |
+| `net-guard` | L2–L4 + egress + аналитика/телеметрия без L7 |
+| `edge` | L2–L7, WAAP, guard, TLS, sandbox, DNS, egress |
+| `edge-full` | `edge` + inline `ids-ips`, `behavior`, `file-security` |
+| `host` | локальный узел: egress и L4-контроль |
+
+`profile apply` меняет только режимы, сохраняя уже заданные параметры пакетов. Зависимости проверяются: например, `file-security` требует включённый `l7-waf`, `behavior` — `analytics`.
+
+## API
+
+- `GET /api/nginxions/modules` — каталог, профили, слои и текущая конфигурация (право `settings:view`);
+- `PUT /api/nginxions/modules` — заменить конфигурацию с проверкой (право `settings:manage`, запись в аудит);
+- `POST /api/nginxions/modules/validate` — проверить конфигурацию без сохранения.
+
+При выключенном `analytics` маршруты `/api/nginxions/analytics/*` отвечают `404`; остальные сетевые пакеты подключаются к исполнению по мере реализации фаз 14/M5–M6 из `docs/roadmap2.md`.

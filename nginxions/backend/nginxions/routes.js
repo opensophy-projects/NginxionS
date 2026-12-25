@@ -55,6 +55,12 @@ import { getAgentMetrics } from "./waf/metrics.js";
 import internalWafObjects, { simulateHostMode } from "./waf/objects/api.js";
 import internalWafSchemas from "./waf/schemas.js";
 import internalWafTrial from "./waf/trial.js";
+import {
+	currentConfig as currentModuleConfig,
+	describeConfig as describeModuleConfig,
+	saveConfig as saveModuleConfig,
+	validateConfig as validateModuleConfig,
+} from "./modules/store.js";
 
 const router = express.Router({
 	caseSensitive: true,
@@ -174,6 +180,49 @@ router
 	.options((_, res) => res.sendStatus(204))
 	.all(panelLimiter, jwtdecode())
 	.get(handle((_, res) => internalServices.list(res.locals.access)));
+
+/**
+ * GET  /api/nginxions/modules — protection packs, profiles and the current module configuration
+ * PUT  /api/nginxions/modules — replace the configuration (validated before writing modules.json)
+ * POST /api/nginxions/modules/validate — validate a configuration without saving it
+ */
+router
+	.route("/modules")
+	.options((_, res) => res.sendStatus(204))
+	.all(panelLimiter, jwtdecode())
+	.get(
+		handle(async (_, res) => {
+			await assertGlobalAccess(res.locals.access, "settings:view");
+			const config = await currentModuleConfig();
+			return describeModuleConfig(config);
+		}),
+	)
+	.put(
+		handle(async (req, res) => {
+			await assertGlobalAccess(res.locals.access, "settings:manage");
+			const input = req.body?.config ?? req.body;
+			const config = validateModuleConfig(input);
+			const saved = await saveModuleConfig(undefined, config);
+			await internalAuditLog.add(res.locals.access, {
+				action: "updated",
+				object_type: "setting",
+				meta: { name: "modules", profile: saved.profile },
+			});
+			return describeModuleConfig(saved);
+		}),
+	);
+
+router
+	.route("/modules/validate")
+	.options((_, res) => res.sendStatus(204))
+	.all(panelLimiter, jwtdecode())
+	.post(
+		handle(async (req, res) => {
+			await assertGlobalAccess(res.locals.access, "settings:view");
+			const config = validateModuleConfig(req.body?.config ?? req.body);
+			return { ok: true, config, description: describeModuleConfig(config) };
+		}),
+	);
 
 /**
  * GET /api/nginxions/apps — containers outside the stack in a network of nginxions: name, image, addresses, ports
@@ -1143,6 +1192,18 @@ router
 	.options((_, res) => res.sendStatus(204))
 	.all(panelLimiter, jwtdecode())
 	.post(handle((_, res) => internalSystem.apply(res.locals.access), 202));
+
+// NginxionS: analytics can be switched off in the module configuration (CLI/API). A disabled module returns 404
+// instead of reading the database and exposing the analytics endpoints.
+router.use("/analytics", async (_req, res, next) => {
+	try {
+		const config = await currentModuleConfig();
+		if (config.packs.analytics?.mode !== "off") return next();
+		return res.status(404).json({ error: { code: 404, message: "Analytics module is disabled" } });
+	} catch (err) {
+		return next(err);
+	}
+});
 
 /**
  * GET /api/nginxions/analytics?period=1h|24h|7d|30d&host=<domain> — KPI, timeline, top lists

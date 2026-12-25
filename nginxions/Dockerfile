@@ -362,6 +362,7 @@ RUN git config --global advice.detachedHead false && \
     ln -s /app/password-reset.js /usr/local/bin/password-reset.js && \
     ln -s /app/sqlite-vaccum.js /usr/local/bin/sqlite-vaccum.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
+    ln -s /app/nginxions/cli.js /usr/local/bin/nginxions && \
     \
     chmod +x /usr/local/bin/*
 
