@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"sync"
@@ -25,6 +26,13 @@ var (
 	ErrNoHistory = errors.New("no previous ruleset to roll back to")
 )
 
+type Ban struct {
+	IP        string    `json:"ip"`
+	Reason    string    `json:"reason"`
+	AddedAt   time.Time `json:"addedAt"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
 type Entry struct {
 	At       time.Time `json:"at"`
 	Action   string    `json:"action"`
@@ -32,25 +40,27 @@ type Entry struct {
 }
 
 type State struct {
-	Current       *plan.Ruleset `json:"current,omitempty"`
-	Previous      *plan.Ruleset `json:"previous,omitempty"`
-	Pending       *plan.Ruleset `json:"pending,omitempty"`
-	PendingUntil  *time.Time    `json:"pendingUntil,omitempty"`
-	UpdatedAt     time.Time     `json:"updatedAt"`
-	ConfirmedAt   *time.Time    `json:"confirmedAt,omitempty"`
-	History       []Entry       `json:"history,omitempty"`
-	LastError     string        `json:"lastError,omitempty"`
-	ConfigProfile string        `json:"configProfile,omitempty"`
+	Current       *plan.Ruleset  `json:"current,omitempty"`
+	Previous      *plan.Ruleset  `json:"previous,omitempty"`
+	Pending       *plan.Ruleset  `json:"pending,omitempty"`
+	PendingUntil  *time.Time     `json:"pendingUntil,omitempty"`
+	UpdatedAt     time.Time      `json:"updatedAt"`
+	ConfirmedAt   *time.Time     `json:"confirmedAt,omitempty"`
+	History       []Entry        `json:"history,omitempty"`
+	LastError     string         `json:"lastError,omitempty"`
+	ConfigProfile string         `json:"configProfile,omitempty"`
+	Bans          map[string]Ban `json:"bans,omitempty"`
 }
 
 type Status struct {
-	Current      *plan.Ruleset `json:"current,omitempty"`
-	Previous     *plan.Ruleset `json:"previous,omitempty"`
-	Pending      *plan.Ruleset `json:"pending,omitempty"`
-	PendingUntil *time.Time    `json:"pendingUntil,omitempty"`
-	UpdatedAt    time.Time     `json:"updatedAt"`
-	LastError    string        `json:"lastError,omitempty"`
-	History      []Entry       `json:"history,omitempty"`
+	Current      *plan.Ruleset  `json:"current,omitempty"`
+	Previous     *plan.Ruleset  `json:"previous,omitempty"`
+	Pending      *plan.Ruleset  `json:"pending,omitempty"`
+	PendingUntil *time.Time     `json:"pendingUntil,omitempty"`
+	UpdatedAt    time.Time      `json:"updatedAt"`
+	LastError    string         `json:"lastError,omitempty"`
+	History      []Entry        `json:"history,omitempty"`
+	Bans         map[string]Ban `json:"bans,omitempty"`
 }
 
 type Manager struct {
@@ -291,5 +301,98 @@ func (m *Manager) Status() (Status, error) {
 		UpdatedAt:    s.UpdatedAt,
 		LastError:    s.LastError,
 		History:      s.History,
+		Bans:         s.Bans,
 	}, nil
+}
+
+// AddBan records a ban and pushes it to the enforcer (nftables set now, XDP ban map with the edge data plane).
+func (m *Manager) AddBan(ctx context.Context, ip string, ttl time.Duration, reason string) (Ban, error) {
+	if net.ParseIP(ip) == nil {
+		return Ban{}, fmt.Errorf("invalid IP address: %q", ip)
+	}
+	if ttl < time.Second {
+		return Ban{}, fmt.Errorf("ban TTL must be at least 1s")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, err := m.load()
+	if err != nil {
+		return Ban{}, err
+	}
+	if err := m.Enforcer.Ban(ctx, ip, ttl); err != nil {
+		s.LastError = err.Error()
+		_ = m.save(s)
+		return Ban{}, err
+	}
+	now := m.Now()
+	ban := Ban{IP: ip, Reason: reason, AddedAt: now, ExpiresAt: now.Add(ttl)}
+	if s.Bans == nil {
+		s.Bans = map[string]Ban{}
+	}
+	s.Bans[ip] = ban
+	m.logEntry(&s, "ban", ip)
+	s.UpdatedAt = now
+	s.LastError = ""
+	if err := m.save(s); err != nil {
+		return Ban{}, err
+	}
+	return ban, nil
+}
+
+// RemoveBan removes an IP from the ban store and from the enforcer.
+func (m *Manager) RemoveBan(ctx context.Context, ip string) error {
+	if net.ParseIP(ip) == nil {
+		return fmt.Errorf("invalid IP address: %q", ip)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, err := m.load()
+	if err != nil {
+		return err
+	}
+	if _, ok := s.Bans[ip]; !ok {
+		return fmt.Errorf("no ban for %s", ip)
+	}
+	if err := m.Enforcer.Unban(ctx, ip); err != nil {
+		s.LastError = err.Error()
+		_ = m.save(s)
+		return err
+	}
+	delete(s.Bans, ip)
+	s.UpdatedAt = m.Now()
+	m.logEntry(&s, "unban", ip)
+	s.LastError = ""
+	return m.save(s)
+}
+
+// ExpireBans removes expired bans from the store and the enforcer.
+func (m *Manager) ExpireBans(ctx context.Context) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, err := m.load()
+	if err != nil {
+		return 0, err
+	}
+	now := m.Now()
+	removed := 0
+	for ip, ban := range s.Bans {
+		if now.Before(ban.ExpiresAt) {
+			continue
+		}
+		if err := m.Enforcer.Unban(ctx, ip); err != nil {
+			s.LastError = err.Error()
+			_ = m.save(s)
+			return removed, err
+		}
+		delete(s.Bans, ip)
+		m.logEntry(&s, "ban-expired", ip)
+		removed++
+	}
+	if removed > 0 {
+		s.UpdatedAt = now
+		if err := m.save(s); err != nil {
+			return removed, err
+		}
+	}
+	return removed, nil
 }

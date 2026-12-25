@@ -10,6 +10,7 @@ import (
 
 type fakeEnforcer struct {
 	applied []string
+	banned  map[string]bool
 	fail    bool
 }
 
@@ -27,6 +28,23 @@ func (f *fakeEnforcer) Apply(_ context.Context, ruleset string) error {
 	return nil
 }
 func (f *fakeEnforcer) Status(_ context.Context) (string, error) { return "", nil }
+func (f *fakeEnforcer) Ban(_ context.Context, ip string, _ time.Duration) error {
+	if f.fail {
+		return errFake
+	}
+	if f.banned == nil {
+		f.banned = map[string]bool{}
+	}
+	f.banned[ip] = true
+	return nil
+}
+func (f *fakeEnforcer) Unban(_ context.Context, ip string) error {
+	if f.fail {
+		return errFake
+	}
+	delete(f.banned, ip)
+	return nil
+}
 
 type fakeError string
 
@@ -105,6 +123,44 @@ func TestExpiryRollsBackPending(t *testing.T) {
 	st, _ := m.Status()
 	if st.Pending != nil || st.Current != nil {
 		t.Fatalf("pending should be cleared: %+v", st)
+	}
+}
+
+func TestBansApplyAndExpire(t *testing.T) {
+	e := &fakeEnforcer{}
+	m := New(t.TempDir(), e, time.Second)
+	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	m.Now = func() time.Time { return now }
+	ctx := context.Background()
+	if _, err := m.AddBan(ctx, "192.0.2.10", time.Minute, "l7-waap"); err != nil {
+		t.Fatal(err)
+	}
+	if !e.banned["192.0.2.10"] {
+		t.Fatal("ban was not pushed to enforcer")
+	}
+	st, _ := m.Status()
+	if _, ok := st.Bans["192.0.2.10"]; !ok {
+		t.Fatal("ban not stored")
+	}
+	if _, err := m.AddBan(ctx, "not-an-ip", time.Minute, "x"); err == nil {
+		t.Fatal("invalid IP must be rejected")
+	}
+	now = now.Add(2 * time.Minute)
+	removed, err := m.ExpireBans(ctx)
+	if err != nil || removed != 1 {
+		t.Fatalf("expire bans: %d %v", removed, err)
+	}
+	if e.banned["192.0.2.10"] {
+		t.Fatal("expired ban was not removed from enforcer")
+	}
+	if _, err := m.AddBan(ctx, "192.0.2.11", time.Minute, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RemoveBan(ctx, "192.0.2.11"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RemoveBan(ctx, "192.0.2.11"); err == nil {
+		t.Fatal("removing a missing ban must fail")
 	}
 }
 

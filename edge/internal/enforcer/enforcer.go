@@ -6,14 +6,18 @@ package enforcer
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
+	"time"
 )
 
 type Enforcer interface {
 	Validate(ctx context.Context, ruleset string) error
 	Apply(ctx context.Context, ruleset string) error
 	Status(ctx context.Context) (string, error)
+	Ban(ctx context.Context, ip string, ttl time.Duration) error
+	Unban(ctx context.Context, ip string) error
 }
 
 // Nftables applies a ruleset atomically with `nft -f`; it always validates with `nft -c -f` first.
@@ -89,4 +93,65 @@ func (n Nftables) Status(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("nft status failed: %w: %s", err, string(out))
 	}
 	return string(out), nil
+}
+
+func (n Nftables) banFile(ip string, ttl *time.Duration) (string, error) {
+	if net.ParseIP(ip) == nil {
+		return "", fmt.Errorf("invalid IP address: %q", ip)
+	}
+	setName := "banned_v4"
+	if net.ParseIP(ip).To4() == nil {
+		setName = "banned_v6"
+	}
+	if ttl == nil {
+		return fmt.Sprintf("delete element inet nginxions_l4 %s { %s }\n", setName, ip), nil
+	}
+	seconds := int(ttl.Seconds())
+	if seconds < 1 {
+		seconds = 1
+	}
+	return fmt.Sprintf("add element inet nginxions_l4 %s { %s timeout %ds }\n", setName, ip, seconds), nil
+}
+
+// Ban adds an IP to the nginxions_l4 banned set with the TTL from the state manager. The same rule is emitted
+// in both the nftables set and later the XDP ban map.
+func (n Nftables) Ban(ctx context.Context, ip string, ttl time.Duration) error {
+	rule, err := n.banFile(ip, &ttl)
+	if err != nil {
+		return err
+	}
+	if err := n.Validate(ctx, rule); err != nil {
+		return err
+	}
+	if n.DryRun {
+		return nil
+	}
+	path, err := n.writeTemp(rule)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(path)
+	if out, err := exec.CommandContext(ctx, n.bin(), "-f", path).CombinedOutput(); err != nil {
+		return fmt.Errorf("nft ban failed: %w: %s", err, string(out))
+	}
+	return nil
+}
+
+func (n Nftables) Unban(ctx context.Context, ip string) error {
+	rule, err := n.banFile(ip, nil)
+	if err != nil {
+		return err
+	}
+	if n.DryRun {
+		return nil
+	}
+	path, err := n.writeTemp(rule)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(path)
+	if out, err := exec.CommandContext(ctx, n.bin(), "-f", path).CombinedOutput(); err != nil {
+		return fmt.Errorf("nft unban failed: %w: %s", err, string(out))
+	}
+	return nil
 }

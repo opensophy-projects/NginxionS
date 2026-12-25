@@ -26,6 +26,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /confirm", s.confirm)
 	mux.HandleFunc("POST /rollback", s.rollback)
 	mux.HandleFunc("POST /rollback-pending", s.rollbackPending)
+	mux.HandleFunc("GET /bans", s.listBans)
+	mux.HandleFunc("POST /bans", s.addBan)
+	mux.HandleFunc("DELETE /bans/{ip}", s.removeBan)
 	return mux
 }
 
@@ -119,7 +122,54 @@ func (s *Server) rollbackPending(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-// Run implements the background reconciliation timer: unconfirmed rules are rolled back after their deadline.
+type banRequest struct {
+	IP         string `json:"ip"`
+	TTLSeconds int    `json:"ttlSeconds"`
+	Reason     string `json:"reason"`
+}
+
+func (s *Server) listBans(w http.ResponseWriter, _ *http.Request) {
+	st, err := s.Manager.Status()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if st.Bans == nil {
+		st.Bans = map[string]state.Ban{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"bans": st.Bans})
+}
+
+func (s *Server) addBan(w http.ResponseWriter, r *http.Request) {
+	var req banRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	if req.TTLSeconds <= 0 {
+		writeError(w, http.StatusBadRequest, errors.New("ttlSeconds must be positive"))
+		return
+	}
+	ban, err := s.Manager.AddBan(r.Context(), req.IP, time.Duration(req.TTLSeconds)*time.Second, req.Reason)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, ban)
+}
+
+func (s *Server) removeBan(w http.ResponseWriter, r *http.Request) {
+	ip := r.PathValue("ip")
+	if err := s.Manager.RemoveBan(r.Context(), ip); err != nil {
+		writeError(w, http.StatusNotFound, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// Run implements the background reconciliation timer: unconfirmed rules and expired bans are rolled back.
 func (s *Server) Run(ctx context.Context) error {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -130,6 +180,9 @@ func (s *Server) Run(ctx context.Context) error {
 		case <-ticker.C:
 			if _, err := s.Manager.ExpirePending(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				// the state manager records LastError; keep the daemon running
+				_ = err
+			}
+			if _, err := s.Manager.ExpireBans(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				_ = err
 			}
 		}

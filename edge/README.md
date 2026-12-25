@@ -13,7 +13,8 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
 - `internal/state` — `state.json` (0600, атомарная запись), `Pending/Current/Previous`, confirm, rollback,
   истечение срока подтверждения, журнал действий;
 - `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /plan`, `POST /apply`,
-  `POST /confirm`, `POST /rollback`, `POST /rollback-pending`.
+  `POST /confirm`, `POST /rollback`, `POST /rollback-pending`, `GET /bans`, `POST /bans` (IP, `ttlSeconds`, `reason`),
+  `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (далее — и в XDP ban map).
 
 ## Сборка и тесты
 

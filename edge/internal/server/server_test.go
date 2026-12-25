@@ -16,9 +16,11 @@ import (
 
 type okEnforcer struct{}
 
-func (okEnforcer) Validate(context.Context, string) error { return nil }
-func (okEnforcer) Apply(context.Context, string) error    { return nil }
-func (okEnforcer) Status(context.Context) (string, error) { return "", nil }
+func (okEnforcer) Validate(context.Context, string) error           { return nil }
+func (okEnforcer) Apply(context.Context, string) error              { return nil }
+func (okEnforcer) Status(context.Context) (string, error)           { return "", nil }
+func (okEnforcer) Ban(context.Context, string, time.Duration) error { return nil }
+func (okEnforcer) Unban(context.Context, string) error              { return nil }
 
 func TestApplyConfirmRollbackHTTP(t *testing.T) {
 	dir := t.TempDir()
