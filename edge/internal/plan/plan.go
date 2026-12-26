@@ -102,7 +102,7 @@ func buildL4(l4 config.L4Flow, lines *[]string) {
 // ManagedTables are the nftables tables owned exclusively by nginxions-edge. Every plan starts by recreating
 // (add + delete) them so Apply is idempotent and a plan with fewer packs (or an empty rollback) removes stale
 // rules atomically instead of duplicating/appending them.
-var ManagedTables = []string{"nginxions_l3", "nginxions_l4", "nginxions_fwd"}
+var ManagedTables = []string{"nginxions_l3", "nginxions_l4", "nginxions_fwd", "nginxions_nat"}
 
 func resetTables(lines []string) []string {
 	lines = append(lines, "# replace nginxions-edge managed tables atomically")

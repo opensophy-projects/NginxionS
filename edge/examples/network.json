@@ -10,5 +10,13 @@
     { "name": "web-in", "from": "wan", "to": "dmz", "protocol": "tcp", "ports": ["80", "443"], "action": "accept" },
     { "name": "lan-to-wan", "from": "lan", "to": "wan", "protocol": "any", "action": "accept" },
     { "name": "lan-to-dmz", "from": "lan", "to": "dmz", "protocol": "any", "action": "accept" }
-  ]
+  ],
+  "nat": {
+    "masquerade": [
+      { "from": "lan", "to": "wan", "source": "192.168.0.0/16" }
+    ],
+    "portForwards": [
+      { "name": "web", "from": "wan", "to": "dmz", "protocol": "tcp", "ports": ["443"], "destIp": "10.10.1.10", "destPort": "443" }
+    ]
+  }
 }

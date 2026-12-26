@@ -145,4 +145,28 @@ if nft list tables | grep -q nginxions; then
 	exit 1
 fi
 
+# --- NAT: destination port-forward and source masquerade in prevent mode ------------------------------------------
+dnat_probe() {
+	ip netns exec cli nc -w 2 10.0.0.1 8443 </dev/null >/dev/null 2>&1
+}
+if dnat_probe; then echo "FAIL: DNAT target reachable before NAT policy" >&2; exit 1; fi
+
+cat > "$WORK/network.json" <<'EOF'
+{"mode":"prevent","defaultAction":"drop","zones":{"lan":{"interfaces":["cli0"]},"dmz":{"interfaces":["srv0"]}},"rules":[{"name":"allow-8080","from":"lan","to":"dmz","protocol":"tcp","ports":["8080"],"action":"accept"}],"nat":{"masquerade":[{"from":"lan","to":"dmz","source":"10.0.0.0/24"}],"portForwards":[{"name":"web","from":"lan","to":"dmz","protocol":"tcp","ports":["8443"],"destIp":"10.0.1.2","destPort":"8080"}]}}
+EOF
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+if ! dnat_probe; then echo "FAIL: port-forward 10.0.0.1:8443 -> 10.0.1.2:8080 did not work" >&2; exit 1; fi
+
+ip netns exec srv tcpdump -i srv1 -n -l -c 1 'tcp[tcpflags] & tcp-syn != 0 and dst port 8080' >"$WORK/tcpdump.txt" 2>/dev/null &
+TPID=$!
+sleep 0.5
+expect_open 8080 "direct connection under NAT"
+sleep 0.3
+kill "$TPID" 2>/dev/null || true
+if ! grep -q '10\.0\.1\.1\..* > 10\.0\.1\.2\.8080' "$WORK/tcpdump.txt"; then
+	echo "FAIL: masquerade did not translate source to 10.0.1.1: $(cat "$WORK/tcpdump.txt")" >&2
+	exit 1
+fi
+
 echo "PRIVILEGED_FORWARD_INTEGRATION_OK"

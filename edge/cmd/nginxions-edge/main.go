@@ -67,6 +67,9 @@ func main() {
 		log.Fatal(err)
 	}
 	manager := state.New(*stateDir, e, *confirmWindow)
+	if err := manager.Reconcile(ctx); err != nil {
+		log.Fatalf("reconcile kernel state with %s: %v", *stateDir, err)
+	}
 	srv := &server.Server{ConfigPath: *configPath, NetworkConfigPath: *networkPath, Manager: manager, Detector: detect.New(cfg.L4Flow())}
 
 	if err := os.MkdirAll(filepath.Dir(*socket), 0o750); err != nil {

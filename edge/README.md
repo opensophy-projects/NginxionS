@@ -12,7 +12,8 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
   `prevent` содержит `counter drop`;
 - `internal/enforcer` — интерфейс и nftables-реализация (`nft -c -f` перед `nft -f`);
 - `internal/state` — `state.json` (0600, атомарная запись), `Pending/Current/Previous`, confirm, rollback,
-  истечение срока подтверждения, журнал действий;
+  истечение срока подтверждения, журнал действий; при старте `Reconcile` откатывает неподтверждённый `Pending`
+  и идемпотентно переприменяет `Current` (включая активные баны) после рестарта/перезагрузки;
 - `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /plan`, `POST /apply`,
   `POST /confirm`, `POST /rollback`, `POST /rollback-pending`, `GET /bans`, `POST /bans` (IP, `ttlSeconds`, `reason`),
   `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (далее — и в XDP ban map).
@@ -64,6 +65,11 @@ nginxions-edge \
 сетевой forward-политики нет; пример — `edge/examples/network.json`. В режиме `prevent` политика режет
 запрещённый транзит и default-drop, в `learn`/`monitor` только считает и комментирует без drop.
 
+Опциональный блок `nat` включает `masquerade` (SNAT из зоны в зону, можно сузить `source` CIDR) и
+`portForwards` (DNAT по протоколу/портам на `destIp[:destPort]`; для IPv6 `destPort` поддерживается в синтаксисе
+`[addr]:port`). NAT применяется только в `prevent`; в `learn`/`monitor` он не меняет пакеты и только фиксируется
+комментарием. Для DNAT правило `forward` должно разрешать уже транслированный порт назначения (`destPort`).
+
 Предпросмотр без прав:
 
 ```bash
@@ -81,8 +87,9 @@ scripts/test-edge-privileged.sh
 
 Запускает во временном privileged-контейнере Alpine два теста на реальном ядре: захват `AF_PACKET` на loopback и
 end-to-end транзит между netns `cli` и `srv` через edge-хост (зоны `lan`/`dmz`, `forward`, default drop,
-apply/confirm/rollback, бан в forward-цепочке и его сохранение при пересоздании таблиц). Проверяется, что повторное
-применение не дублирует правила, а rollback без истории удаляет все таблицы `nginxions_*`.
+apply/confirm/rollback, бан в forward-цепочке и его сохранение при пересоздании таблиц, DNAT port-forward и
+masquerade). Проверяется, что повторное применение не дублирует правила, а rollback без истории удаляет все
+таблицы `nginxions_*`.
 
 Каждый план начинается с атомарного пересоздания управляемых таблиц (`nginxions_l3`, `nginxions_l4`,
 `nginxions_fwd`): `add table` + `delete table` в одной транзакции `nft -f`, поэтому применённый набор правил

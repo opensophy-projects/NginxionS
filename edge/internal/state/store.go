@@ -191,6 +191,40 @@ func (m *Manager) ApplyPlan(ctx context.Context, next plan.Ruleset) (*plan.Rules
 	return &next, &until, nil
 }
 
+// Reconcile brings the kernel in sync with state.json at daemon start. An unconfirmed Pending ruleset is rolled
+// back to Current (or cleared) so a crash between Apply and Confirm cannot leave unreviewed rules active; Current
+// is then re-applied idempotently, which also restores unexpired bans in the nftables set.
+func (m *Manager) Reconcile(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, err := m.load()
+	if err != nil {
+		return err
+	}
+	target := plan.Clear().Nftables
+	action, revision := "reconcile", ""
+	switch {
+	case s.Pending != nil:
+		target = currentNft(s)
+		action = "restart-rollback"
+		if s.Current != nil {
+			revision = s.Current.Revision
+		}
+	case s.Current != nil:
+		target = s.Current.Nftables
+		revision = s.Current.Revision
+	}
+	if err := m.applyLocked(ctx, &s, target); err != nil {
+		_ = m.save(s)
+		return err
+	}
+	s.Pending = nil
+	s.PendingUntil = nil
+	s.UpdatedAt = m.Now()
+	m.logEntry(&s, action, revision)
+	return m.save(s)
+}
+
 // Confirm promotes Pending to Current and keeps the old Current as Previous for explicit rollback.
 func (m *Manager) Confirm(ctx context.Context) error {
 	m.mu.Lock()

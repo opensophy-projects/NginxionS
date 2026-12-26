@@ -195,6 +195,69 @@ func TestApplyReSyncsActiveBans(t *testing.T) {
 	}
 }
 
+func TestReconcileRollsBackPendingOnRestart(t *testing.T) {
+	dir := t.TempDir()
+	e := &fakeEnforcer{}
+	m := New(dir, e, time.Minute)
+	ctx := context.Background()
+	if _, _, err := m.Apply(ctx, configWith("prevent", "prevent")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a daemon restart while the applied ruleset is still unconfirmed.
+	e2 := &fakeEnforcer{}
+	m2 := New(dir, e2, time.Minute)
+	if err := m2.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	st, err := m2.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Pending != nil || st.Current != nil {
+		t.Fatalf("unconfirmed pending must be rolled back on restart: %+v", st)
+	}
+	if len(e2.applied) != 1 || !strings.Contains(e2.applied[0], "delete table inet nginxions_l4") {
+		t.Fatalf("restart reconcile must clear managed tables, applied: %v", e2.applied)
+	}
+	if last := st.History[len(st.History)-1]; last.Action != "restart-rollback" {
+		t.Fatalf("expected restart-rollback history entry, got %+v", last)
+	}
+}
+
+func TestReconcileReappliesCurrentAndBans(t *testing.T) {
+	dir := t.TempDir()
+	e := &fakeEnforcer{}
+	m := New(dir, e, time.Minute)
+	ctx := context.Background()
+	if _, _, err := m.Apply(ctx, configWith("off", "prevent")); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Confirm(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AddBan(ctx, "192.0.2.30", time.Minute, "l7-waap"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate reboot: kernel tables and ban set are gone, state.json still has Current and the ban.
+	e2 := &fakeEnforcer{}
+	m2 := New(dir, e2, time.Minute)
+	if err := m2.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(e2.applied) != 1 || !strings.Contains(e2.applied[0], "table inet nginxions_l4") {
+		t.Fatalf("current ruleset must be re-applied on restart: %v", e2.applied)
+	}
+	if !e2.banned["192.0.2.30"] {
+		t.Fatal("active ban must be restored into the kernel set on restart")
+	}
+	st, _ := m2.Status()
+	if st.Current == nil || st.Pending != nil {
+		t.Fatalf("unexpected state after reconcile: %+v", st)
+	}
+}
+
 func TestEnforcerFailureKeepsPendingClear(t *testing.T) {
 	e := &fakeEnforcer{fail: true}
 	m := New(t.TempDir(), e, time.Second)
