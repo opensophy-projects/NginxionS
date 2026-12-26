@@ -203,10 +203,17 @@ func BuildWithNetwork(cfg config.File, netcfg network.Config) Ruleset {
 	if len(lines) == baseLen {
 		lines = append(lines, "# No network guard packs are enabled.")
 	}
-	netRules := netcfg.RenderNftables()
+	eg := cfg.EgressGuard()
+	renderNet := netcfg
+	if eg.Mode != "off" && netcfg.Egress != nil && !eg.DefaultDeny {
+		copyEgress := *netcfg.Egress
+		copyEgress.DefaultAction = "accept"
+		renderNet.Egress = &copyEgress
+	}
+	netRules := renderNet.RenderEgressNftables(eg.Mode)
 	if netRules != "" {
 		lines = append(lines, "", netRules)
-		drops = drops || (netcfg.Mode == "prevent" && strings.Contains(netRules, " drop"))
+		drops = drops || (netcfg.Mode == "prevent" && strings.Contains(netRules, " drop")) || (eg.Mode == "prevent" && strings.Contains(netRules, " drop"))
 	}
 	if idsCfg.Mode == "prevent" && idsCfg.Inline {
 		lines = append(lines, "")

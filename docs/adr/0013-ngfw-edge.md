@@ -64,6 +64,9 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
     Без `network.json` транзитная политика выключена (`off`) и поведение L7-only не меняется. Пример —
     `edge/examples/network.json`. Опциональный `nat` (`masquerade` и `portForwards`) рендерит таблицу
     `inet nginxions_nat` (`postrouting`/`prerouting`) только в `prevent`; в `learn`/`monitor` NAT не применяется.
+    Опциональный блок `egress` (`defaultAction` и правила `from`/`to`/`protocol`/`ports`/`destinations`) рендерит
+    подцепочку `egress` в `nginxions_fwd`; ей управляет пакет `egress-guard` (`prevent` — drop, `learn`/`monitor` —
+    только счётчики, `off` — выключено), а зоновая forward-политика продолжает применяться после `return`.
 
 ## Последствия
 

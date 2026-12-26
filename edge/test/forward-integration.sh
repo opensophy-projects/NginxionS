@@ -316,4 +316,35 @@ if api GET /bans | grep -q '"10.0.0.2"'; then
 	exit 1
 fi
 
+# --- Egress guard: default-deny allowlist in prevent, count-only in monitor ----------------------------------------
+kill "$EDGE_PID" 2>/dev/null || true
+wait "$EDGE_PID" 2>/dev/null || true
+unset EDGE_PID
+cat > "$WORK/modules.json" <<'EOF'
+{"version":1,"profile":"net-guard","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":1000,"banDurationMinutes":5}},"egress-guard":{"mode":"prevent","settings":{"defaultDeny":true}}}}
+EOF
+cat > "$WORK/network.json" <<'EOF'
+{"mode":"prevent","defaultAction":"drop","zones":{"lan":{"interfaces":["cli0"]},"dmz":{"interfaces":["srv0"]}},"rules":[{"name":"lan-to-dmz","from":"lan","to":"dmz","protocol":"any","action":"accept"}],"egress":{"defaultAction":"drop","rules":[{"name":"allow-web","from":"lan","to":"dmz","protocol":"tcp","ports":["8080"],"destinations":["10.0.1.2"],"action":"accept"}]}}
+EOF
+"$BIN" --config "$WORK/modules.json" --network-config "$WORK/network.json" --state-dir "$WORK/state" --socket "$SOCK" --confirm-window 60s >"$WORK/edge-egress.log" 2>&1 &
+EDGE_PID=$!
+for _ in $(seq 1 50); do
+	if curl -fsS --unix-socket "$SOCK" "$API/healthz" >/dev/null 2>&1; then break; fi
+	sleep 0.1
+done
+api GET /healthz >/dev/null
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+expect_open 8080 "egress allowlist allows 8080"
+expect_closed 9090 "egress default-deny blocks 9090 despite forward accept"
+
+# Switch egress-guard to monitor: traffic must be counted but not dropped.
+cat > "$WORK/modules.json" <<'EOF'
+{"version":1,"profile":"net-guard","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":1000,"banDurationMinutes":5}},"egress-guard":{"mode":"monitor","settings":{"defaultDeny":true}}}}
+EOF
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+expect_open 9090 "egress monitor mode does not drop"
+expect_open 8080 "egress monitor mode allows 8080"
+
 echo "PRIVILEGED_FORWARD_INTEGRATION_OK"

@@ -90,6 +90,71 @@ func TestValidateAndRenderNAT(t *testing.T) {
 	}
 }
 
+func TestEgressGuardRender(t *testing.T) {
+	cfg := Config{
+		Mode: "prevent", DefaultAction: "drop",
+		Zones: map[string]Zone{"lan": {Interfaces: []string{"eth0"}}, "wan": {Interfaces: []string{"eth1"}}},
+		Rules: []Rule{{From: "lan", To: "wan", Protocol: "any", Action: "accept"}},
+		Egress: &Egress{
+			DefaultAction: "drop",
+			Rules: []EgressRule{
+				{Name: "web", From: "lan", To: "wan", Protocol: "tcp", Ports: []string{"80", "443"}, Destinations: []string{"203.0.113.0/24", "2001:db8::/32"}, Action: "accept"},
+				{Name: "dns", From: "lan", To: "wan", Protocol: "udp", Ports: []string{"53"}, Destinations: []string{"198.51.100.53"}, Action: "accept"},
+				{Name: "no-telnet", From: "lan", To: "wan", Protocol: "tcp", Ports: []string{"23"}, Action: "drop"},
+			},
+		},
+	}
+	if err := Validate(&cfg); err != nil {
+		t.Fatal(err)
+	}
+	prevent := cfg.RenderEgressNftables("prevent")
+	for _, want := range []string{
+		"chain egress {",
+		"        jump egress",
+		`iifname { "eth0" } oifname { "eth1" } meta l4proto tcp tcp dport { 80, 443 } ip daddr { 203.0.113.0/24 } counter return`,
+		`iifname { "eth0" } oifname { "eth1" } meta l4proto tcp tcp dport { 80, 443 } ip6 daddr { 2001:db8::/32 } counter return`,
+		`iifname { "eth0" } oifname { "eth1" } meta l4proto udp udp dport { 53 } ip daddr { 198.51.100.53 } counter return`,
+		`iifname { "eth0" } oifname { "eth1" } meta l4proto tcp tcp dport { 23 } counter drop`,
+		`iifname { "eth0" } oifname { "eth1" } counter drop`,
+	} {
+		if !strings.Contains(prevent, want) {
+			t.Errorf("prevent egress missing %q:\n%s", want, prevent)
+		}
+	}
+	monitor := cfg.RenderEgressNftables("monitor")
+	if !strings.Contains(monitor, "jump egress") ||
+		strings.Contains(monitor, "tcp dport { 23 } counter drop") {
+		t.Fatalf("monitor egress must count without drop:\n%s", monitor)
+	}
+	egressPart := monitor[strings.Index(monitor, "chain egress {"):]
+	if strings.Contains(egressPart, "counter drop") {
+		t.Fatalf("egress chain must not drop in monitor mode:\n%s", monitor)
+	}
+	if !strings.Contains(monitor, "not enforced in mode monitor") {
+		t.Fatalf("monitor comment missing:\n%s", monitor)
+	}
+	if strings.Contains(cfg.RenderEgressNftables("off"), "jump egress") || strings.Contains(cfg.RenderNftables(), "jump egress") {
+		t.Fatal("egress must be off without egress-guard mode")
+	}
+}
+
+func TestRejectsBadEgress(t *testing.T) {
+	zones := map[string]Zone{"lan": {Interfaces: []string{"eth0"}}, "wan": {Interfaces: []string{"eth1"}}}
+	bad := []*Egress{
+		{DefaultAction: "maybe", Rules: []EgressRule{{From: "lan", To: "wan", Protocol: "any", Action: "accept"}}},
+		{Rules: []EgressRule{{From: "lan", To: "lan", Protocol: "any", Action: "accept"}}},
+		{Rules: []EgressRule{{From: "lan", To: "wan", Protocol: "any", Ports: []string{"80"}, Action: "accept"}}},
+		{Rules: []EgressRule{{From: "lan", To: "wan", Protocol: "tcp", Destinations: []string{"not-a-cidr"}, Action: "accept"}}},
+		{Rules: []EgressRule{{From: "lan", To: "wan", Protocol: "tcp", Action: "allow"}}},
+	}
+	for i, e := range bad {
+		c := Config{Mode: "prevent", DefaultAction: "drop", Zones: zones, Egress: e}
+		if err := Validate(&c); err == nil {
+			t.Errorf("egress case %d should fail", i)
+		}
+	}
+}
+
 func TestRejectsBadNAT(t *testing.T) {
 	zones := map[string]Zone{"wan": {Interfaces: []string{"eth0"}}, "lan": {Interfaces: []string{"eth1"}}}
 	bad := []Config{

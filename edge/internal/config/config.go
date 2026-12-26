@@ -51,7 +51,8 @@ var defaults = map[string]map[string]any{
 		"synproxy": true, "maxNewConnectionsPerSec": 200, "synFloodPps": 20000,
 		"portScanThreshold": 20, "conntrackMax": 200000, "banDurationMinutes": 10,
 	},
-	"ids-ips": {"engine": "suricata", "inline": false, "ruleSet": "et-open"},
+	"ids-ips":      {"engine": "suricata", "inline": false, "ruleSet": "et-open"},
+	"egress-guard": {"defaultDeny": true},
 }
 
 // Load reads modules.json. A missing file means an L7-only host with no network packs enabled.
@@ -85,7 +86,7 @@ func Validate(file *File) error {
 		if mod.Mode != "" && !validModes[mod.Mode] {
 			return fmt.Errorf("%s.mode must be off|learn|monitor|prevent", id)
 		}
-		if id != "l3-guard" && id != "l4-flow" && id != "ids-ips" {
+		if id != "l3-guard" && id != "l4-flow" && id != "ids-ips" && id != "egress-guard" {
 			continue
 		}
 		if mod.Mode == "" {
@@ -127,7 +128,7 @@ func validateSettings(id string, settings map[string]any) error {
 				return fmt.Errorf("%s.%s must be off|loose|strict", id, key)
 			}
 		}
-		if full == "ids-ips:inline" {
+		if full == "ids-ips:inline" || full == "egress-guard:defaultDeny" {
 			if _, ok := value.(bool); !ok {
 				return fmt.Errorf("%s.%s must be a boolean", id, key)
 			}
@@ -221,6 +222,19 @@ func (f File) IDS() IDS {
 		Mode:    f.mode("ids-ips"),
 		Inline:  f.boolSetting("ids-ips", "inline"),
 		RuleSet: f.strSetting("ids-ips", "ruleSet"),
+	}
+}
+
+// EgressGuard is the mode of the optional default-deny egress allowlist (policy lives in network.json).
+type EgressGuard struct {
+	Mode        string
+	DefaultDeny bool
+}
+
+func (f File) EgressGuard() EgressGuard {
+	return EgressGuard{
+		Mode:        f.mode("egress-guard"),
+		DefaultDeny: f.boolSetting("egress-guard", "defaultDeny"),
 	}
 }
 

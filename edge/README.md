@@ -126,8 +126,9 @@ scripts/test-edge-privileged.sh
 пересоздании таблиц, DNAT port-forward и masquerade, а также захват `--capture-interfaces` → детектор порт-скана →
 бан → блокировка forward-трафика и корректное завершение по SIGTERM; чужие nftables-таблицы не затрагиваются).
 Отдельно проверяется Suricata: пассивный режим ловит сигнатуру во входящем трафике → EVE → бан источника,
-inline-режим через NFQUEUE роняет трафик по `drop`-правилу при работающем benign-трафике и без ложного бана.
-Проверяется, что повторное применение не дублирует правила, а rollback без истории удаляет все таблицы
+inline-режим через NFQUEUE роняет трафик по `drop`-правилу при работающем benign-трафике и без ложного бана;
+egress-guard режет запрещённые направления в `prevent` и пропускает их в `monitor`. Проверяется, что повторное
+применение не дублирует правила, а rollback без истории удаляет все таблицы
 `nginxions_*`. Контейнеру нужен смонтированный bpffs (`mount -t bpf bpf /sys/fs/bpf`, скрипт делает это сам) и
 `clang`/`bpftool` для сборки и загрузки XDP; Suricata ставится из Alpine-пакета.
 
@@ -135,3 +136,28 @@ inline-режим через NFQUEUE роняет трафик по `drop`-пр�
 `nginxions_fwd`, `nginxions_nat`, `nginxions_ids`): `add table` + `delete table` в одной транзакции `nft -f`,
 поэтому применённый набор правил идемпотентен, чужие таблицы не удаляются, а активные баны из `state.json`
 после применения заново добавляются в set `nginxions_l4`.
+
+## Egress guard
+
+Блок `egress` в `network.json` задаёт allowlist/denylist исходящего трафика по зонам:
+
+```json
+"egress": {
+  "defaultAction": "drop",
+  "rules": [
+    { "name": "web", "from": "lan", "to": "wan", "protocol": "tcp", "ports": ["80", "443"],
+      "destinations": ["203.0.113.0/24", "2001:db8::/32"], "action": "accept" },
+    { "name": "dns", "from": "lan", "to": "wan", "protocol": "udp", "ports": ["53"],
+      "destinations": ["198.51.100.53"], "action": "accept" }
+  ]
+}
+```
+
+Правила проверяются по порядку (`protocol`, `ports`, `destinations` — CIDR/адреса IPv4/IPv6, `action`
+`accept|drop`). `defaultAction` (по умолчанию `drop`) применяется к парам зон `from -> to`, для которых задано
+хотя бы одно egress-правило: всё, что не разрешено явно, режется. Блок исполняется под управлением пакета
+`egress-guard`: в `prevent` правила и default-deny дропают, в `learn`/`monitor` только считаются, в `off`
+блок игнорируется. Настройка `defaultDeny=false` у `egress-guard` отключает только неявный default-deny, явные
+`drop`-правила продолжают работать. Egress-цепочка вызывается из `nginxions_fwd forward` до обычных правил
+(`jump egress`), а разрешённые egress-правила делают `return`, поэтому зоновая forward-политика продолжает
+применяться; default-deny egress не действует на established/related соединения.

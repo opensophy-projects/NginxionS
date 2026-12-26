@@ -55,12 +55,31 @@ type NAT struct {
 	PortForwards []PortForward `json:"portForwards,omitempty"`
 }
 
+type EgressRule struct {
+	Name         string   `json:"name,omitempty"`
+	From         string   `json:"from"`
+	To           string   `json:"to"`
+	Protocol     string   `json:"protocol"`
+	Ports        []string `json:"ports,omitempty"`
+	Destinations []string `json:"destinations,omitempty"`
+	Action       string   `json:"action"`
+}
+
+// Egress is the optional egress allowlist/denylist policy. Rules are evaluated in order; DefaultAction (default
+// "drop") applies to traffic from/to pairs that have at least one egress rule. Execution mode comes from the
+// egress-guard pack in modules.json, not from network.json.
+type Egress struct {
+	DefaultAction string       `json:"defaultAction,omitempty"`
+	Rules         []EgressRule `json:"rules"`
+}
+
 type Config struct {
 	Mode          string          `json:"mode"`
 	DefaultAction string          `json:"defaultAction"`
 	Zones         map[string]Zone `json:"zones"`
 	Rules         []Rule          `json:"rules"`
 	NAT           NAT             `json:"nat,omitempty"`
+	Egress        *Egress         `json:"egress,omitempty"`
 }
 
 // Interfaces returns the sorted unique interface names of all zones.
@@ -166,7 +185,10 @@ func Validate(c *Config) error {
 			}
 		}
 	}
-	return validateNAT(c)
+	if err := validateNAT(c); err != nil {
+		return err
+	}
+	return validateEgress(c)
 }
 
 func validatePortSpec(p string) error {
@@ -177,6 +199,54 @@ func validatePortSpec(p string) error {
 		n, _ := strconv.Atoi(part)
 		if n < 1 || n > 65535 {
 			return fmt.Errorf("port %q out of range", p)
+		}
+	}
+	return nil
+}
+
+func validateEgress(c *Config) error {
+	e := c.Egress
+	if e == nil {
+		return nil
+	}
+	if e.DefaultAction == "" {
+		e.DefaultAction = "drop"
+	}
+	if e.DefaultAction != "accept" && e.DefaultAction != "drop" {
+		return fmt.Errorf("egress defaultAction must be accept|drop")
+	}
+	for i, r := range e.Rules {
+		if r.From == "" || r.To == "" || r.From == r.To {
+			return fmt.Errorf("egress rule %d: from/to must be different zones", i)
+		}
+		if _, ok := c.Zones[r.From]; !ok {
+			return fmt.Errorf("egress rule %d: unknown zone %q", i, r.From)
+		}
+		if _, ok := c.Zones[r.To]; !ok {
+			return fmt.Errorf("egress rule %d: unknown zone %q", i, r.To)
+		}
+		if r.Protocol == "" {
+			e.Rules[i].Protocol = "any"
+			r.Protocol = "any"
+		}
+		if r.Protocol != "any" && r.Protocol != "tcp" && r.Protocol != "udp" && r.Protocol != "icmp" && r.Protocol != "icmpv6" {
+			return fmt.Errorf("egress rule %d: protocol must be any|tcp|udp|icmp|icmpv6", i)
+		}
+		if r.Action != "accept" && r.Action != "drop" {
+			return fmt.Errorf("egress rule %d: action must be accept|drop", i)
+		}
+		if len(r.Ports) > 0 && r.Protocol != "tcp" && r.Protocol != "udp" {
+			return fmt.Errorf("egress rule %d: ports are only valid for tcp/udp", i)
+		}
+		for _, p := range r.Ports {
+			if err := validatePortSpec(p); err != nil {
+				return fmt.Errorf("egress rule %d: %w", i, err)
+			}
+		}
+		for _, d := range r.Destinations {
+			if _, _, err := net.ParseCIDR(d); err != nil && net.ParseIP(d) == nil {
+				return fmt.Errorf("egress rule %d: invalid destination %q", i, d)
+			}
 		}
 	}
 	return nil
@@ -277,13 +347,24 @@ func renderRule(c Config, r Rule) string {
 	return "        " + strings.Join(parts, " ")
 }
 
-// RenderNftables returns the forward policy ruleset, or an empty string when the network policy is off.
-func (c Config) RenderNftables() string {
+// RenderNftables returns the forward/NAT ruleset for the network policy alone (egress-guard off).
+func (c Config) RenderNftables() string { return c.renderNftables("off") }
+
+// RenderEgressNftables returns the forward/NAT ruleset plus egress-guard rules for the given egress-guard mode
+// (off|learn|monitor|prevent). Egress only drops in prevent; learn/monitor count candidates.
+func (c Config) RenderEgressNftables(egressMode string) string { return c.renderNftables(egressMode) }
+
+func (c Config) renderNftables(egressMode string) string {
 	if c.Mode == "" || c.Mode == "off" || len(c.Zones) == 0 {
 		return ""
 	}
+	egressActive := egressMode != "" && egressMode != "off" && c.Egress != nil && len(c.Egress.Rules) > 0
+	header := fmt.Sprintf("# zones/forward policy (mode %s, default %s)", c.Mode, c.DefaultAction)
+	if egressActive {
+		header = fmt.Sprintf("# zones/forward policy (mode %s, default %s, egress %s)", c.Mode, c.DefaultAction, egressMode)
+	}
 	lines := []string{
-		fmt.Sprintf("# zones/forward policy (mode %s, default %s)", c.Mode, c.DefaultAction),
+		header,
 		"table inet nginxions_fwd {",
 		"    chain forward {",
 		"        type filter hook forward priority filter; policy accept;",
@@ -292,6 +373,9 @@ func (c Config) RenderNftables() string {
 		lines = append(lines, "        ct state established,related counter accept")
 	} else {
 		lines = append(lines, "        ct state established,related counter")
+	}
+	if egressActive {
+		lines = append(lines, "        jump egress")
 	}
 	for _, r := range c.Rules {
 		lines = append(lines, renderRule(c, r))
@@ -303,12 +387,99 @@ func (c Config) RenderNftables() string {
 			lines = append(lines, fmt.Sprintf("        # default drop is not enforced in mode %s", c.Mode))
 		}
 	}
-	lines = append(lines, "    }", "}")
+	lines = append(lines, "    }")
+	if egressActive {
+		lines = append(lines, c.renderEgressChain(egressMode)...)
+	}
+	lines = append(lines, "}")
 	out := strings.Join(lines, "\n") + "\n"
 	if nat := c.renderNAT(); nat != "" {
 		out += "\n" + nat
 	}
 	return out
+}
+
+func splitDestinations(dests []string) (v4, v6 []string) {
+	for _, d := range dests {
+		ip := net.ParseIP(d)
+		if ip == nil {
+			ip, _, _ = net.ParseCIDR(d)
+		}
+		if ip != nil && ip.To4() != nil {
+			v4 = append(v4, d)
+		} else if ip != nil {
+			v6 = append(v6, d)
+		}
+	}
+	return v4, v6
+}
+
+func (c Config) renderEgressRule(r EgressRule, mode string) []string {
+	var out []string
+	if r.Action == "drop" && mode != "prevent" {
+		out = append(out, fmt.Sprintf("        # egress rule %q: drop is not enforced in mode %s", r.Name, mode))
+	}
+	base := fmt.Sprintf("iifname { %s } oifname { %s }", quoteList(c.Zones[r.From].Interfaces), quoteList(c.Zones[r.To].Interfaces))
+	switch r.Protocol {
+	case "tcp", "udp":
+		base += " meta l4proto " + r.Protocol
+		if len(r.Ports) > 0 {
+			base += fmt.Sprintf(" %s dport { %s }", r.Protocol, strings.Join(r.Ports, ", "))
+		}
+	case "icmp":
+		base += " meta l4proto icmp"
+	case "icmpv6":
+		base += " meta l4proto ipv6-icmp"
+	}
+	verdict := ""
+	if r.Action == "accept" {
+		verdict = " return"
+	} else if r.Action == "drop" && mode == "prevent" {
+		verdict = " drop"
+	}
+	v4, v6 := splitDestinations(r.Destinations)
+	if len(r.Destinations) == 0 {
+		out = append(out, "        "+base+" counter"+verdict)
+		return out
+	}
+	if len(v4) > 0 {
+		out = append(out, fmt.Sprintf("        %s ip daddr { %s } counter%s", base, strings.Join(v4, ", "), verdict))
+	}
+	if len(v6) > 0 {
+		out = append(out, fmt.Sprintf("        %s ip6 daddr { %s } counter%s", base, strings.Join(v6, ", "), verdict))
+	}
+	return out
+}
+
+func (c Config) renderEgressChain(mode string) []string {
+	e := c.Egress
+	lines := []string{"    chain egress {"}
+	type pair struct{ from, to string }
+	var pairs []pair
+	seen := map[pair]bool{}
+	for _, r := range e.Rules {
+		p := pair{r.From, r.To}
+		if !seen[p] {
+			seen[p] = true
+			pairs = append(pairs, p)
+		}
+		lines = append(lines, c.renderEgressRule(r, mode)...)
+	}
+	if e.DefaultAction == "drop" {
+		for _, p := range pairs {
+			if mode == "prevent" {
+				lines = append(lines, fmt.Sprintf("        iifname { %s } oifname { %s } counter drop",
+					quoteList(c.Zones[p.from].Interfaces), quoteList(c.Zones[p.to].Interfaces)))
+			} else {
+				lines = append(lines,
+					fmt.Sprintf("        # egress default drop for %s->%s is not enforced in mode %s", p.from, p.to, mode),
+					fmt.Sprintf("        iifname { %s } oifname { %s } counter",
+						quoteList(c.Zones[p.from].Interfaces), quoteList(c.Zones[p.to].Interfaces)))
+			}
+		}
+	}
+	lines = append(lines, "        return", "    }")
+	return lines
 }
 
 // renderNAT renders the optional NAT table. NAT modifies packets, so it is only emitted in prevent mode; in
