@@ -342,6 +342,21 @@ func (m *Manager) AddBan(ctx context.Context, ip string, ttl time.Duration, reas
 	return ban, nil
 }
 
+// HasActiveBan reports whether ip currently has an unexpired ban in state.json.
+func (m *Manager) HasActiveBan(ip string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, err := m.load()
+	if err != nil {
+		return false
+	}
+	ban, ok := s.Bans[ip]
+	if !ok {
+		return false
+	}
+	return m.Now().Before(ban.ExpiresAt)
+}
+
 // RemoveBan removes an IP from the ban store and from the enforcer.
 func (m *Manager) RemoveBan(ctx context.Context, ip string) error {
 	if net.ParseIP(ip) == nil {

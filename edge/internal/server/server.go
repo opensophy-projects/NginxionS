@@ -186,17 +186,11 @@ func (s *Server) removeBan(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func (s *Server) l4Observe(w http.ResponseWriter, r *http.Request) {
+// HandleL4 runs the L4 detector for one flow event and promotes prevent-mode detections to bans.
+// It is shared by POST /l4/observe (external collectors) and the built-in AF_PACKET capture loop.
+func (s *Server) HandleL4(ctx context.Context, ev detect.Event) ([]detect.Detection, []state.Ban, error) {
 	if s.Detector == nil {
-		writeError(w, http.StatusServiceUnavailable, errors.New("l4 detector is not configured"))
-		return
-	}
-	var ev detect.Event
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&ev); err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
+		return nil, nil, errors.New("l4 detector is not configured")
 	}
 	detections := s.Detector.Observe(ev)
 	bans := []state.Ban{}
@@ -204,12 +198,34 @@ func (s *Server) l4Observe(w http.ResponseWriter, r *http.Request) {
 		if d.Action != "block" || d.TTLSeconds <= 0 {
 			continue
 		}
-		ban, err := s.Manager.AddBan(r.Context(), d.Entity, time.Duration(d.TTLSeconds)*time.Second, d.Layer+"/"+d.Attack)
+		if s.Manager.HasActiveBan(d.Entity) {
+			continue
+		}
+		ban, err := s.Manager.AddBan(ctx, d.Entity, time.Duration(d.TTLSeconds)*time.Second, d.Layer+"/"+d.Attack)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, err)
-			return
+			return detections, bans, err
 		}
 		bans = append(bans, ban)
+	}
+	return detections, bans, nil
+}
+
+func (s *Server) l4Observe(w http.ResponseWriter, r *http.Request) {
+	var ev detect.Event
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&ev); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	detections, bans, err := s.HandleL4(r.Context(), ev)
+	if err != nil {
+		if s.Detector == nil {
+			writeError(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"detections": detections, "bans": bans})
 }

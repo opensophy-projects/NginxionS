@@ -28,6 +28,7 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
    подтверждения возвращают `Current`/пустое правило. Восстановление локальное и не зависит от Manager/GUI.
 5. **Data plane (целевой порядок):**
    - XDP/TC eBPF — ранний drop по картам банов, счётчики SYN/новых соединений/портов, баны с TTL;
+     события потока для детектора L4 снимаются через AF_PACKET + классический BPF (SYN/UDP) на любом интерфейсе;
    - nftables + conntrack — зоны, stateful ACL, NAT, synproxy, лимиты, conntrack max;
    - Suricata — отдельный опциональный процесс (IDS → контролируемый inline);
    - nginx/guard — ClientHello/JA3-JA4, HTTP/1-2-3, sandbox;

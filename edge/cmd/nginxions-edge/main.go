@@ -11,9 +11,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
+	"nginxions/edge/internal/capture"
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
 	"nginxions/edge/internal/enforcer"
@@ -34,6 +36,7 @@ func main() {
 	xdpInterface := flag.String("xdp-interface", "", "attach the XDP L4 guard to this interface (empty: nftables only)")
 	xdpObject := flag.String("xdp-object", "/usr/lib/nginxions-edge/xdp_l4.o", "compiled XDP object")
 	xdpPin := flag.String("xdp-pin", "/sys/fs/bpf/nginxions-edge", "bpffs path for pinned XDP maps")
+	captureIfaces := flag.String("capture-interfaces", "", "comma-separated interfaces captured via AF_PACKET for L4 detection (empty: only /l4/observe)")
 	flag.Parse()
 
 	if *printPlan {
@@ -89,8 +92,42 @@ func main() {
 		}
 	}()
 
+	if names := splitInterfaces(*captureIfaces); len(names) > 0 {
+		cap := &capture.Capture{
+			Interfaces: names,
+			OnEvent: func(ev detect.Event) {
+				detections, bans, err := srv.HandleL4(ctx, ev)
+				if err != nil {
+					log.Printf("l4 capture event: %v", err)
+					return
+				}
+				for _, d := range detections {
+					log.Printf("l4 detection: %s %s src=%s action=%s", d.Layer, d.Attack, d.Entity, d.Action)
+				}
+				for _, b := range bans {
+					log.Printf("l4 ban: %s until %s reason=%s", b.IP, b.ExpiresAt.Format(time.RFC3339), b.Reason)
+				}
+			},
+		}
+		go func() {
+			if err := cap.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				log.Fatalf("capture L4 traffic: %v", err)
+			}
+		}()
+	}
+
 	log.Printf("nginxions-edge listening on %s, config %s", *socket, *configPath)
 	if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+}
+
+func splitInterfaces(raw string) []string {
+	var out []string
+	for _, name := range strings.Split(raw, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
 }

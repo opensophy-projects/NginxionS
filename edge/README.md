@@ -7,6 +7,7 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
 ## Что реализовано в каркасе
 
 - `internal/config` — разбор `modules.json`, режимы `off/learn/monitor/prevent`, параметры `l3-guard`/`l4-flow`;
+- `internal/network` — зоны/интерфейсы и транзитная политика `network.json` (`forward`, stateful ACL, default action);
 - `internal/plan` — неизменяемый план с SHA-256-ревизией и рендер nftables; `learn`/`monitor` не содержат `drop`,
   `prevent` содержит `counter drop`;
 - `internal/enforcer` — интерфейс и nftables-реализация (`nft -c -f` перед `nft -f`);
@@ -15,6 +16,9 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
 - `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /plan`, `POST /apply`,
   `POST /confirm`, `POST /rollback`, `POST /rollback-pending`, `GET /bans`, `POST /bans` (IP, `ttlSeconds`, `reason`),
   `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (далее — и в XDP ban map).
+- `internal/capture` — захват реального трафика с интерфейсов через `AF_PACKET` с классическим BPF-фильтром
+  (только TCP SYN без ACK и UDP, IPv4/IPv6, опционально 802.1Q/802.1ad VLAN); события идут в тот же детектор L4,
+  что и `POST /l4/observe`, и в `prevent` создают баны.
 
 ## Сборка и тесты
 
@@ -47,8 +51,14 @@ nginxions-edge \
   --state-dir /var/lib/nginxions/edge \
   --socket /run/nginxions-edge/edge.sock \
   --confirm-window 30s \
-  --xdp-interface eth0
+  --xdp-interface eth0 \
+  --capture-interfaces eth0,eth1
 ```
+
+`--capture-interfaces` включает встроенный детектор L4 на реальном трафике (нужен `CAP_NET_RAW`, интерфейсы
+можно перечислить через запятую для WAN/DMZ/LAN). Без него события L4 приходят только через `POST /l4/observe`.
+Проверка привилегированного захвата: `NGINXIONS_PRIVILEGED=1 go test ./internal/capture -run Loopback -v`
+(нужен `CAP_NET_RAW`/root).
 
 `network.json` задаёт зоны (`wan`, `dmz`, `lan`) по интерфейсам и правила `forward` между зонами. Без файла
 сетевой forward-политики нет; пример — `edge/examples/network.json`. В режиме `prevent` политика режет
