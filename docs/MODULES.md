@@ -24,9 +24,18 @@ nginxions learn promote l4-flow           # перевести в блокиро
 nginxions config show|validate|path
 nginxions render                       # предпросмотр nftables для включённых L3/L4-пакетов
 nginxions doctor
+nginxions edge status                  # состояние nginxions-edge: ревизия, pending, баны
+nginxions edge plan                    # план nftables, который применит edge
+nginxions edge apply                   # применить конфигурацию (pending до confirm)
+nginxions edge confirm                 # подтвердить применение
+nginxions edge rollback                # откатить к предыдущей ревизии
+nginxions edge rollback-pending        # отменить неподтверждённое применение
+nginxions edge bans
+nginxions edge ban 203.0.113.9 --ttl 600 --reason scan
+nginxions edge unban 203.0.113.9
 ```
 
-Флаги: `--config <file>` (или `NGINXIONS_MODULES_FILE`), `--json` для машинного вывода, `--dry-run` для проверки без записи. Ошибки возвращают ненулевой код; конфигурация пишется атомарно с правами `0600`.
+Флаги: `--config <file>` (или `NGINXIONS_MODULES_FILE`), `--socket <file>` (или `NGINXIONS_EDGE_SOCKET`, по умолчанию `/run/nginxions-edge/edge.sock`), `--json` для машинного вывода, `--dry-run` для проверки без записи. Ошибки возвращают ненулевой код; конфигурация пишется атомарно с правами `0600`. Команды `edge` работают через Unix-сокет edge-демона и не требуют GUI или сети.
 
 ## Режимы
 

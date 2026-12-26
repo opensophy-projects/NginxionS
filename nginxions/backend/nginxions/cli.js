@@ -4,6 +4,7 @@
 // Works with the local module configuration (/data/nginxions/modules.json in the container, or --config);
 // the backend API reads and writes the same file. No external dependencies: runnable on the host with node.
 import { LAYERS, MODES, PACKS, PROFILES, packIds, profileIds } from "./modules/catalog.js";
+import { edgeRequest, edgeSocket } from "./edge-client.js";
 import { renderNftables } from "./modules/nftables.js";
 import {
 	ModuleError,
@@ -45,8 +46,15 @@ const USAGE = `Использование: nginxions [--config <file>] [--json] 
   config path|show|validate          путь, содержимое и проверка конфигурации
   render [nftables]                  предпросмотр правил nftables для включённых L3/L4-пакетов
   doctor                             проверка конфигурации и предупреждения
+  edge status                        состояние nginxions-edge (ревизия, pending, баны)
+  edge plan                          показать план nftables от edge
+  edge apply|confirm|rollback|rollback-pending  транзакционное применение правил edge
+  edge bans                          активные баны
+  edge ban <ip> [--ttl <сек>] [--reason <текст>]  забанить IP (по умолчанию 3600с)
+  edge unban <ip>                    снять бан
 
-Глобальные флаги: --config <file> (или NGINXIONS_MODULES_FILE), --json, --dry-run, --help`;
+Глобальные флаги: --config <file> (или NGINXIONS_MODULES_FILE), --socket <file>
+(или NGINXIONS_EDGE_SOCKET, по умолчанию /run/nginxions-edge/edge.sock), --json, --dry-run, --help`;
 
 class CliError extends Error {}
 
@@ -63,6 +71,10 @@ const parseArgs = (argv) => {
 			out.flags.config = argv[++i];
 			if (!out.flags.config) throw new CliError("--config requires a path");
 		} else if (arg.startsWith("--config=")) out.flags.config = arg.slice("--config=".length);
+		else if (arg === "--socket") {
+			out.flags.socket = argv[++i];
+			if (!out.flags.socket) throw new CliError("--socket requires a path");
+		} else if (arg.startsWith("--socket=")) out.flags.socket = arg.slice("--socket=".length);
 		else out.rest.push(arg);
 	}
 	return out;
@@ -376,6 +388,98 @@ const cmdDoctor = async (flags) => {
 	if (!report.ok) process.exitCode = 1;
 };
 
+const edgeCall = async (flags, method, path, body) => {
+	const socket = edgeSocket(flags);
+	let res;
+	try {
+		res = await edgeRequest(method, path, body, { socketPath: socket });
+	} catch (err) {
+		throw new CliError(`edge (${socket}): ${err?.message || err}`);
+	}
+	if (res.status < 200 || res.status >= 300) {
+		const message = res.data?.error?.message || `HTTP ${res.status}`;
+		throw new CliError(`edge: ${message}`);
+	}
+	return res.data;
+};
+
+const shortRev = (rev) => (rev ? rev.slice(0, 12) : "—");
+
+const cmdEdge = async (flags, args) => {
+	const action = args[0];
+	const rest = args.slice(1);
+	if (!action) throw new CliError("edge: status|plan|apply|confirm|rollback|rollback-pending|bans|ban|unban");
+	if (action === "status") {
+		const st = await edgeCall(flags, "GET", "/status");
+		output(flags, st, (s) => {
+			console.log(`ревизия: ${shortRev(s.current?.revision)}`);
+			if (s.pending) console.log(`pending: ${shortRev(s.pending.revision)} до ${s.pendingUntil || "?"}`);
+			console.log(`банов: ${Object.keys(s.bans || {}).length}`);
+			if (s.lastError) console.log(`ошибка: ${s.lastError}`);
+		});
+		return;
+	}
+	if (action === "plan") {
+		const p = await edgeCall(flags, "GET", "/plan");
+		output(flags, p, (plan) => process.stdout.write(plan.nftables || ""));
+		return;
+	}
+	if (action === "apply") {
+		const d = await edgeCall(flags, "POST", "/apply");
+		output(flags, d, (res) => {
+			console.log(`применено: ${shortRev(res.ruleset?.revision)}`);
+			console.log(res.pendingUntil ? `подтвердите до ${res.pendingUntil}` : "без изменений");
+		});
+		return;
+	}
+	if (action === "confirm" || action === "rollback" || action === "rollback-pending") {
+		const d = await edgeCall(flags, "POST", `/${action}`);
+		output(flags, d, () => console.log("ok"));
+		return;
+	}
+	if (action === "bans") {
+		const d = await edgeCall(flags, "GET", "/bans");
+		output(flags, d, (res) => {
+			const bans = Object.values(res.bans || {});
+			if (!bans.length) {
+				console.log("банов нет");
+				return;
+			}
+			printTable(
+				bans.map((b) => [b.ip, b.expiresAt, b.reason]),
+				["IP", "Истекает", "Причина"],
+			);
+		});
+		return;
+	}
+	if (action === "ban") {
+		const ip = rest[0];
+		if (!ip) throw new CliError("edge ban: нужен IP");
+		let ttl = 3600;
+		let reason = "manual";
+		for (let i = 1; i < rest.length; i++) {
+			const arg = rest[i];
+			if (arg === "--ttl") {
+				ttl = Number(rest[++i]);
+				if (!Number.isInteger(ttl) || ttl <= 0) throw new CliError("edge ban: --ttl должен быть целым числом секунд > 0");
+			} else if (arg === "--reason") {
+				reason = requireArg(rest, ++i, "причина бана");
+			} else throw new CliError(`edge ban: неизвестный аргумент: ${arg}`);
+		}
+		const d = await edgeCall(flags, "POST", "/bans", { ip, ttlSeconds: ttl, reason });
+		output(flags, d, (ban) => console.log(`забанен ${ban.ip} до ${ban.expiresAt} (${ban.reason})`));
+		return;
+	}
+	if (action === "unban") {
+		const ip = rest[0];
+		if (!ip) throw new CliError("edge unban: нужен IP");
+		const d = await edgeCall(flags, "DELETE", `/bans/${encodeURIComponent(ip)}`);
+		output(flags, d, () => console.log(`разбанен ${ip}`));
+		return;
+	}
+	throw new CliError("edge: status|plan|apply|confirm|rollback|rollback-pending|bans|ban|unban");
+};
+
 const main = async () => {
 	const { flags, rest } = parseArgs(process.argv.slice(2));
 	if (flags.help || !rest.length) {
@@ -423,6 +527,9 @@ const main = async () => {
 			break;
 		case "doctor":
 			await cmdDoctor(flags);
+			break;
+		case "edge":
+			await cmdEdge(flags, args);
 			break;
 		default:
 			throw new CliError(`Неизвестная команда: ${cmd}\n\n${USAGE}`);

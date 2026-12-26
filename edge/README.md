@@ -77,7 +77,8 @@ nginxions-edge --config /data/nginxions/modules.json --print-plan
 ```
 
 `--dry-run` проверяет правила через `nft -c`, но не применяет их. Для боевого применения нужны `CAP_NET_ADMIN`
-и установленный `nft`; XDP/eBPF-карты и HA/зоны подключаются следующими шагами (см. ADR-0013).
+и установленный `nft`; XDP/eBPF-карты и HA/зоны подключаются следующими шагами (см. ADR-0013). Управлять edge
+можно и из CLI без GUI: `nginxions --socket /run/nginxions-edge/edge.sock edge status|plan|apply|confirm|rollback|bans|ban|unban`.
 
 ## Привилегированные интеграционные тесты
 

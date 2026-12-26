@@ -345,6 +345,7 @@ flowchart LR
 - `audit-logs.mjs` — разбор логов тестового стека: ошибки и предупреждения контейнеров, debug-логов агента и nginx сводятся к сигнатурам и сверяются с `deploy/test/log-allowlist.tsv`; новые — в отчёт CI
 - `test-go.sh` — `go vet` и `go test` Go-сервисов агента (`openappsec/`) в Go-образе их Dockerfile, покрытие для отчёта
 - `test-edge.sh` — `go vet` и `go test` модуля `edge/` (NGFW edge-контроллер) в том же Go-образе без сети
+- `test-edge-privileged.sh` — привилегированные интеграционные тесты edge в отдельном контейнере: `AF_PACKET`-захват на loopback, зоны/forward/NAT/default-drop между netns, apply/confirm/rollback и баны
 - `check-i18n.mjs` — проверка CI: у каждой строки `en` есть `ru`, в разметке нет текста мимо переводов
 - `crowdsec-hub-snapshot.sh` — снимок hub CrowdSec для серверов без интернета
 - `gen-world-map.mjs` — генерация `worldMap.json` (контуры стран для карты Аналитики)
@@ -472,7 +473,8 @@ flowchart LR
   - `internal/`, `routes/`, `lib/`, `models/`, `templates/` — код NPMplus: логика хостов, маршруты API, шаблоны конфигов nginx; наши крючки помечены `NginxionS:`
   - **`nginxions/`** — модули NginxionS
     - `routes.js` — все маршруты `/api/nginxions/*`
-    - `cli.js` — CLI `nginxions`: модули, профили, режимы, обучение, валидация конфигурации
+    - `cli.js` — CLI `nginxions`: модули, профили, режимы, обучение, валидация конфигурации, управление `edge`
+    - `edge-client.js`, `edge-client.test.js` — клиент Unix-сокета `nginxions-edge` для команд `nginxions edge ...` и его тесты
     - `settings.js` — настройки NginxionS в таблице `nginxions_setting`
     - `modules/` — каталог пакетов защиты (`catalog.js`), конфигурация и проверка (`store.js`), предпросмотр nftables (`nftables.js`), тесты (`store.test.js`)
     - `rename.js` — перевод базы времён названия NPMOS (таблицы `npmos_*`, имена миграций и встроенных объектов) на имена NginxionS при запуске
