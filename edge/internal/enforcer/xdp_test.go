@@ -3,7 +3,6 @@ package enforcer
 import (
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -31,8 +30,17 @@ func TestXDPBanUnbanCommands(t *testing.T) {
 	if err := x.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 1 || calls[0].name != "xdp-loader" || !strings.Contains(strings.Join(calls[0].args, " "), "eth0") {
-		t.Fatalf("unexpected load: %+v", calls)
+	if len(calls) != 3 {
+		t.Fatalf("unexpected load calls: %+v", calls)
+	}
+	loadArgs := strings.Join(calls[1].args, " ")
+	if calls[1].name != "bpftool" || !strings.Contains(loadArgs, "prog loadall /usr/lib/nginxions-edge/xdp_l4.o") ||
+		!strings.Contains(loadArgs, "type xdp pinmaps "+pinDir) {
+		t.Fatalf("unexpected loadall call: %+v", calls[1])
+	}
+	attachArgs := strings.Join(calls[2].args, " ")
+	if !strings.Contains(attachArgs, "net attach xdp pinned "+pinDir+"/xdp_l4_guard dev eth0") {
+		t.Fatalf("unexpected attach call: %+v", calls[2])
 	}
 	calls = nil
 	if err := x.Ban(ctx, "192.0.2.1", 10*time.Second); err != nil {
@@ -42,12 +50,12 @@ func TestXDPBanUnbanCommands(t *testing.T) {
 		t.Fatalf("unexpected ban call: %+v", calls)
 	}
 	args := strings.Join(calls[0].args, " ")
-	if !strings.Contains(args, "banned_v4") || !strings.Contains(args, "hex c0000201") {
+	if !strings.Contains(args, "banned_v4") || !strings.Contains(args, "key hex c0 00 02 01") {
 		t.Fatalf("unexpected v4 key: %s", args)
 	}
 	var want [8]byte
 	binary.LittleEndian.PutUint64(want[:], 11_000_000_000)
-	if !strings.Contains(args, hex.EncodeToString(want[:])) {
+	if !strings.Contains(args, "value hex "+strings.Join(hexArgs(want[:]), " ")) {
 		t.Fatalf("unexpected expiry: %s", args)
 	}
 	calls = nil
@@ -68,3 +76,35 @@ func TestXDPBanUnbanCommands(t *testing.T) {
 		t.Fatal("invalid IP must fail")
 	}
 }
+
+func TestXDPLoadFallsBackToGeneric(t *testing.T) {
+	var attachModes []string
+	pinDir := t.TempDir()
+	x := &XDP{
+		Interface: "eth0",
+		Object:    "/xdp_l4.o",
+		PinDir:    pinDir,
+		Run: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+			joined := strings.Join(args, " ")
+			if strings.Contains(joined, "net attach ") {
+				attachModes = append(attachModes, args[2])
+				if args[2] == "xdp" {
+					return []byte("native XDP not supported"), errFakeXDP
+				}
+			}
+			return nil, nil
+		},
+	}
+	if err := x.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(attachModes) != 2 || attachModes[0] != "xdp" || attachModes[1] != "xdpgeneric" {
+		t.Fatalf("expected native then generic attach, got %v", attachModes)
+	}
+}
+
+const errFakeXDP = xdpError("attach failed")
+
+type xdpError string
+
+func (e xdpError) Error() string { return string(e) }

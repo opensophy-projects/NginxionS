@@ -10,8 +10,11 @@ docker run --rm --privileged \
 	-e NGINXIONS_PRIVILEGED=1 \
 	-v "$root/edge:/src" -w /src \
 	"$image" sh -ec '
-		apk add -q nftables iproute2 curl >/dev/null
+		apk add -q nftables iproute2 curl tcpdump clang llvm linux-headers xdp-tools bpftool >/dev/null
+		mount -t bpf bpf /sys/fs/bpf 2>/dev/null || true
 		go build -o /tmp/nginxions-edge ./cmd/nginxions-edge
 		go test ./internal/capture -run TestCaptureLoopbackPrivileged -v
+		clang -O2 -g -target bpf -c bpf/xdp_l4.c -o /tmp/xdp_l4.o
+		NGINXIONS_XDP_OBJECT=/tmp/xdp_l4.o go test ./internal/enforcer -run TestXDPL4Privileged -v
 		sh test/forward-integration.sh /tmp/nginxions-edge
 	'

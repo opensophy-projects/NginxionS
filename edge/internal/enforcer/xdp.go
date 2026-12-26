@@ -3,7 +3,6 @@ package enforcer
 import (
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
@@ -13,13 +12,14 @@ import (
 	"time"
 )
 
-// XDP is the kernel early-drop enforcer: xdp-loader attaches xdp_l4.o to any interface and bpftool updates the
-// pinned banned_v4/banned_v6 maps. It is independent of nginx and protects every port of the host/interface.
+// XDP is the kernel early-drop enforcer: bpftool loads xdp_l4.o with pinned maps into PinDir and attaches the
+// program to any interface (native, falling back to generic/SKB); bpftool then updates the pinned banned_v4 /
+// banned_v6 maps. It is independent of nginx and protects every port of the host/interface.
 type XDP struct {
 	Interface string
 	Object    string
 	PinDir    string
-	Loader    string
+	ProgName  string
 	Bpftool   string
 	DryRun    bool
 	// Run and Now are replaceable in tests.
@@ -34,11 +34,11 @@ func (x *XDP) run(ctx context.Context, name string, args ...string) ([]byte, err
 	return runCommand(ctx, name, args...)
 }
 
-func (x *XDP) loader() string {
-	if x.Loader != "" {
-		return x.Loader
+func (x *XDP) progName() string {
+	if x.ProgName != "" {
+		return x.ProgName
 	}
-	return "xdp-loader"
+	return "xdp_l4_guard"
 }
 
 func (x *XDP) bpftool() string {
@@ -76,7 +76,9 @@ func (x *XDP) monotonicNS() uint64 {
 	return uint64(secs * 1e9)
 }
 
-// Load attaches the XDP program to the configured interface and pins its maps under PinDir.
+// Load attaches the XDP program to the configured interface, pinning the program and its maps under PinDir.
+// A previous instance is detached and its pinned files replaced, so restarts are idempotent. Native mode is tried
+// first and generic/SKB mode is used when the driver does not support XDP.
 func (x *XDP) Load(ctx context.Context) error {
 	if x.Interface == "" || x.Object == "" {
 		return fmt.Errorf("xdp interface and object are required")
@@ -84,13 +86,32 @@ func (x *XDP) Load(ctx context.Context) error {
 	if x.DryRun {
 		return nil
 	}
-	if err := os.MkdirAll(x.pinDir(), 0o750); err != nil {
+	dir := filepath.Clean(x.pinDir())
+	if dir == "/" || dir == "." {
+		return fmt.Errorf("refusing to use %q as XDP pin dir", dir)
+	}
+	if err := os.MkdirAll(filepath.Dir(dir), 0o750); err != nil {
+		return fmt.Errorf("create xdp pin parent dir: %w", err)
+	}
+	_, _ = x.run(ctx, x.bpftool(), "net", "detach", "xdp", "dev", x.Interface)
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("clear xdp pin dir: %w", err)
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return fmt.Errorf("create xdp pin dir: %w", err)
 	}
-	out, err := x.run(ctx, x.loader(),
-		"load", "-m", "skb", "-s", "xdp", "--pin-path", x.pinDir(), x.Interface, x.Object)
+	out, err := x.run(ctx, x.bpftool(), "prog", "loadall", x.Object, dir, "type", "xdp", "pinmaps", dir)
 	if err != nil {
-		return fmt.Errorf("xdp-loader load: %w: %s", err, string(out))
+		return fmt.Errorf("bpftool prog loadall: %w: %s", err, string(out))
+	}
+	prog := filepath.Join(dir, x.progName())
+	out, err = x.run(ctx, x.bpftool(), "net", "attach", "xdp", "pinned", prog, "dev", x.Interface)
+	if err == nil {
+		return nil
+	}
+	outGeneric, genericErr := x.run(ctx, x.bpftool(), "net", "attach", "xdpgeneric", "pinned", prog, "dev", x.Interface)
+	if genericErr != nil {
+		return fmt.Errorf("bpftool net attach xdp: %v: %s; xdpgeneric: %v: %s", err, string(out), genericErr, string(outGeneric))
 	}
 	return nil
 }
@@ -102,10 +123,19 @@ func (x *XDP) mapName(ip net.IP) (string, []byte) {
 	return "banned_v6", ip.To16()
 }
 
-func expiryHex(ns uint64) string {
+// hexArgs renders bytes as separate arguments because `bpftool map update ... key hex` expects one token per byte.
+func hexArgs(b []byte) []string {
+	parts := make([]string, len(b))
+	for i, v := range b {
+		parts[i] = fmt.Sprintf("%02x", v)
+	}
+	return parts
+}
+
+func expiryArgs(ns uint64) []string {
 	b := make([]byte, 8)
 	binary.LittleEndian.PutUint64(b, ns)
-	return hex.EncodeToString(b)
+	return hexArgs(b)
 }
 
 func (x *XDP) Ban(ctx context.Context, ip string, ttl time.Duration) error {
@@ -118,10 +148,11 @@ func (x *XDP) Ban(ctx context.Context, ip string, ttl time.Duration) error {
 	if x.DryRun {
 		return nil
 	}
-	out, err := x.run(ctx, x.bpftool(),
-		"map", "update", "pinned", filepath.Join(x.pinDir(), mapName),
-		"key", "hex", hex.EncodeToString(key),
-		"value", "hex", expiryHex(expires))
+	args := []string{"map", "update", "pinned", filepath.Join(x.pinDir(), mapName), "key", "hex"}
+	args = append(args, hexArgs(key)...)
+	args = append(args, "value", "hex")
+	args = append(args, expiryArgs(expires)...)
+	out, err := x.run(ctx, x.bpftool(), args...)
 	if err != nil {
 		return fmt.Errorf("bpftool ban %s: %w: %s", mapName, err, string(out))
 	}
@@ -137,9 +168,9 @@ func (x *XDP) Unban(ctx context.Context, ip string) error {
 		return nil
 	}
 	mapName, key := x.mapName(parsed)
-	out, err := x.run(ctx, x.bpftool(),
-		"map", "delete", "pinned", filepath.Join(x.pinDir(), mapName),
-		"key", "hex", hex.EncodeToString(key))
+	args := []string{"map", "delete", "pinned", filepath.Join(x.pinDir(), mapName), "key", "hex"}
+	args = append(args, hexArgs(key)...)
+	out, err := x.run(ctx, x.bpftool(), args...)
 	if err != nil {
 		return fmt.Errorf("bpftool unban %s: %w: %s", mapName, err, string(out))
 	}
