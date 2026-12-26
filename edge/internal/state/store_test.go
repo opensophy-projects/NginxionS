@@ -146,6 +146,15 @@ func TestBansApplyAndExpire(t *testing.T) {
 	if _, err := m.AddBan(ctx, "not-an-ip", time.Minute, "x"); err == nil {
 		t.Fatal("invalid IP must be rejected")
 	}
+	if _, err := m.AddBan(ctx, "203.0.113.0/24", time.Minute, "crowdsec:test"); err != nil {
+		t.Fatalf("CIDR ban must be accepted: %v", err)
+	}
+	if st, _ := m.Status(); st.Bans["203.0.113.0/24"].Reason != "crowdsec:test" {
+		t.Fatalf("CIDR ban not stored: %+v", st.Bans)
+	}
+	if err := m.RemoveBan(ctx, "203.0.113.0/24"); err != nil {
+		t.Fatalf("CIDR unban failed: %v", err)
+	}
 	now = now.Add(2 * time.Minute)
 	removed, err := m.ExpireBans(ctx)
 	if err != nil || removed != 1 {

@@ -17,7 +17,10 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
 - `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /metrics` (Prometheus-текст),
   `GET /plan`, `POST /apply`,
   `POST /confirm`, `POST /rollback`, `POST /rollback-pending`, `GET /bans`, `POST /bans` (IP, `ttlSeconds`, `reason`),
-  `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (далее — и в XDP ban map).
+  `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (`flags interval, timeout`
+  поддерживает IP и CIDR) и в XDP ban map (одиночные IP; CIDR остаётся только в nftables). В журнал `history`
+  пишутся ban/unban, причина бана хранится в записи бана. L7-мост (`nginxions/crowdsec/edge-sync.js`) проецирует
+  решения CrowdSec/open-appsec в `POST /bans` с причиной `crowdsec:…` и снимает только свои баны.
 - `internal/capture` — захват реального трафика с интерфейсов через `AF_PACKET` с классическим BPF-фильтром
   (только TCP SYN без ACK и UDP, IPv4/IPv6, опционально 802.1Q/802.1ad VLAN); события идут в тот же детектор L4,
   что и `POST /l4/observe`, и в `prevent` создают баны.
@@ -136,6 +139,31 @@ egress-guard режет запрещённые направления в `preven
 `nginxions_fwd`, `nginxions_nat`, `nginxions_ids`): `add table` + `delete table` в одной транзакции `nft -f`,
 поэтому применённый набор правил идемпотентен, чужие таблицы не удаляются, а активные баны из `state.json`
 после применения заново добавляются в set `nginxions_l4`.
+
+## L7-баны → edge (CrowdSec / open-appsec)
+
+В backend NginxionS работает локальный мост `nginxions/backend/nginxions/crowdsec/edge-sync.js`: при включённом
+пакете `crowdsec` он раз в `NGINXIONS_EDGE_SYNC_INTERVAL_MS` (по умолчанию 10 с) читает активные решения LAPI и
+приводит к ним баны edge через Unix-сокет (`NGINXIONS_EDGE_SOCKET`, по умолчанию `/run/nginxions-edge/edge.sock`).
+Чтобы мост работал из контейнера `nginxions`, смонтируйте каталог сокета хоста в контейнер
+(`/run/nginxions-edge:/run/nginxions-edge`) или запустите backend/CLI на хосте.
+
+- Проецируются только решения `type=ban` со scope `Ip` и `Range` (CIDR); `captcha`, `simulated` и прочие scope
+  пропускаются. Для одного адреса берётся решение с наибольшим TTL (`duration` LAPI — остаток времени).
+- Источники `lists` и `CAPI` (массовые блоклисты) по умолчанию пропускаются, чтобы не гонять тысячи адресов через
+  API edge; переопределяется `NGINXIONS_EDGE_SYNC_SKIP_ORIGINS` (например, пустое значение — включить все).
+- Мост владеет только банами с причиной, начинающейся на `crowdsec:`; если адрес уже забанен L4/IDS/вручную,
+  баны других источников не перезаписываются и не удаляются. Снятие решения в CrowdSec снимает только
+  `crowdsec:`-бан; уже истёкшие TTL не продлеваются (повторный синк идемпотентен).
+- Бан из open-appsec попадает в CrowdSec сценарием `nginxions/openappsec-prevent` (когда включён
+  `openappsec_ban`/источник openappsec) и проецируется тем же путём: пакеты клиента режутся в nftables/XDP до
+  nginx и любых сервисов. Ручные баны CrowdSec (`cscli`/GUI) и cluster-баны также проецируются. Правило
+  `ids-ips`/`l7-waf` не требуется — достаточно, чтобы у edge была применена конфигурация с `l4-flow` (set
+  `nginxions_l4`).
+
+Проверка: `scripts/test-edge-privileged.sh` запускает настоящий `edge-sync.js` против живого edge-демона и
+проверяет, что решение CrowdSec (`Ip`) и `Range`/CIDR блокируют транзит, повторный синк идемпотентен, чужие баны
+не снимаются, а снятие решения разблокирует трафик.
 
 ## Egress guard
 

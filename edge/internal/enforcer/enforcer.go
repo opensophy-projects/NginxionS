@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -102,21 +103,31 @@ func (n Nftables) Status(ctx context.Context) (string, error) {
 }
 
 func (n Nftables) banFile(ip string, ttl *time.Duration) (string, error) {
-	if net.ParseIP(ip) == nil {
-		return "", fmt.Errorf("invalid IP address: %q", ip)
-	}
-	setName := "banned_v4"
-	if net.ParseIP(ip).To4() == nil {
-		setName = "banned_v6"
+	target := strings.TrimSpace(ip)
+	setName := ""
+	if parsed := net.ParseIP(target); parsed != nil {
+		setName = "banned_v4"
+		if parsed.To4() == nil {
+			setName = "banned_v6"
+		}
+		target = parsed.String()
+	} else if _, network, err := net.ParseCIDR(target); err == nil {
+		setName = "banned_v4"
+		if network.IP.To4() == nil {
+			setName = "banned_v6"
+		}
+		target = network.String()
+	} else {
+		return "", fmt.Errorf("invalid IP or CIDR: %q", ip)
 	}
 	if ttl == nil {
-		return fmt.Sprintf("delete element inet nginxions_l4 %s { %s }\n", setName, ip), nil
+		return fmt.Sprintf("delete element inet nginxions_l4 %s { %s }\n", setName, target), nil
 	}
 	seconds := int(ttl.Seconds())
 	if seconds < 1 {
 		seconds = 1
 	}
-	return fmt.Sprintf("add element inet nginxions_l4 %s { %s timeout %ds }\n", setName, ip, seconds), nil
+	return fmt.Sprintf("add element inet nginxions_l4 %s { %s timeout %ds }\n", setName, target, seconds), nil
 }
 
 // Ban adds an IP to the nginxions_l4 banned set with the TTL from the state manager. The same rule is emitted

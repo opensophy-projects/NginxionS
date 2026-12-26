@@ -139,8 +139,12 @@ func expiryArgs(ns uint64) []string {
 }
 
 func (x *XDP) Ban(ctx context.Context, ip string, ttl time.Duration) error {
-	parsed := net.ParseIP(ip)
+	parsed := net.ParseIP(strings.TrimSpace(ip))
 	if parsed == nil {
+		if _, _, err := net.ParseCIDR(strings.TrimSpace(ip)); err == nil {
+			// CIDR ranges are enforced by nftables only; the XDP map holds single source addresses.
+			return nil
+		}
 		return fmt.Errorf("invalid IP address: %q", ip)
 	}
 	mapName, key := x.mapName(parsed)
@@ -160,8 +164,11 @@ func (x *XDP) Ban(ctx context.Context, ip string, ttl time.Duration) error {
 }
 
 func (x *XDP) Unban(ctx context.Context, ip string) error {
-	parsed := net.ParseIP(ip)
+	parsed := net.ParseIP(strings.TrimSpace(ip))
 	if parsed == nil {
+		if _, _, err := net.ParseCIDR(strings.TrimSpace(ip)); err == nil {
+			return nil
+		}
 		return fmt.Errorf("invalid IP address: %q", ip)
 	}
 	if x.DryRun {

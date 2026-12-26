@@ -16,6 +16,8 @@ import { migrateUp } from "./migrate.js";
 import { bootstrap as bootstrapAcmeServers } from "./nginxions/acme/servers.js";
 import { bootstrap as bootstrapBlockPage } from "./nginxions/block-page.js";
 import { bootstrap as bootstrapCrowdsec } from "./nginxions/crowdsec/index.js";
+// NginxionS: CrowdSec/open-appsec L7 bans projected to the host nginxions-edge (nftables + XDP)
+import { start as startEdgeSync } from "./nginxions/crowdsec/edge-sync.js";
 import { bootstrap as bootstrapGeo } from "./nginxions/geo/index.js";
 import { start as startEventIngest } from "./nginxions/events/ingest.js";
 import { start as startLearning } from "./nginxions/learning/index.js";
@@ -70,6 +72,7 @@ async function appStart() {
 			.then(() => moduleActive("file-security") && startFilesLog())
 			.then(() => moduleActive("l7-waf") && startWafTrials())
 			.then(() => moduleActive("notifications") && startNotifications())
+			.then(() => moduleActive("crowdsec") && startEdgeSync())
 			.then(startClusterMember)
 			.then(getCompiledSchema)
 			.then(() => {

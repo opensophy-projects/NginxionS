@@ -48,6 +48,8 @@ nginxions edge unban 203.0.113.9
 
 Исполнитель для L3/L4-пакетов и зон — хост-сервис `nginxions-edge` (`edge/`, ADR-0013): он читает `modules.json`, а зоны/транзит — из `network.json` (`--network-config`, пример `edge/examples/network.json`); без него политика транзита выключена. Подробности — `edge/README.md`.
 
+L7-баны CrowdSec (включая баны из логов open-appsec, ручные и cluster-решения) проецируются в edge фоновым мостом `nginxions/backend/nginxions/crowdsec/edge-sync.js` при включённом пакете `crowdsec`: раз в 10 с он читает LAPI и через Unix-сокет edge (`NGINXIONS_EDGE_SOCKET`, смонтируйте `/run/nginxions-edge` в контейнер `nginxions`) добавляет/снимает баны с причиной `crowdsec:…`; чужие баны (L4/IDS/вручную) не трогаются. Поддерживаются одиночные IP и CIDR (`Range`), массовые источники `lists`/`CAPI` по умолчанию пропускаются (`NGINXIONS_EDGE_SYNC_SKIP_ORIGINS`).
+
 Для наблюдательных модулей (`analytics`, `notifications`, `telemetry`) доступны только `off`/`monitor`. Пакеты `l3-guard`, `l4-flow`, `egress-guard` и `ids-ips` (Suricata: пассивный IDS и inline NFQUEUE IPS) исполняются хост-сервисом `nginxions-edge` (см. ниже); запланированные L2–L6-пакеты (`l2-guard`, `l5-tls`, `l6-guard`, `dns-guard` и др.) уже можно настроить, но CLI предупреждает, что сетевое исполнение для них ещё не реализовано.
 
 ## Профили

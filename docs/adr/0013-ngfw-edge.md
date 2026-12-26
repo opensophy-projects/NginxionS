@@ -38,7 +38,9 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
      fail-open) для `prevent + inline=true`; при недоступности анализатора базовая зоновая политика сохраняется;
    - nginx/guard — ClientHello/JA3-JA4, HTTP/1-2-3, sandbox;
    - open-appsec WAAP + CrowdSec/ClamAV — L7.
-   Бан из L7 проецируется в XDP-карту/nftables set, чтобы последующие пакеты резались до nginx.
+   Бан из L7 проецируется в XDP-карту/nftables set, чтобы последующие пакеты резались до nginx: backend-мост
+   `crowdsec/edge-sync.js` читает активные решения LAPI и синхронизирует их с edge (`POST/DELETE /bans`, причина
+   `crowdsec:…`, IP и CIDR; чужие баны не затрагиваются).
 6. **Режимы и обучение.** `off` не меняет трафик; `learn` собирает baseline/shadow-решения и никогда не дропает;
    `monitor` детектит и пишет события; `prevent` блокирует. Baseline хранится по сущности/зоне, только метаданные
    (без тел по умолчанию), promotion — по `shadowDays`, `minSamples`, `maxFpr`, ручному подтверждению и откату.

@@ -347,4 +347,93 @@ expect_status 200 POST /confirm
 expect_open 9090 "egress monitor mode does not drop"
 expect_open 8080 "egress monitor mode allows 8080"
 
+# --- L7 (CrowdSec) → edge bridge: decisions become edge bans and cut transit before services -------------------------
+kill "$EDGE_PID" 2>/dev/null || true
+wait "$EDGE_PID" 2>/dev/null || true
+unset EDGE_PID
+cat > "$WORK/modules.json" <<'EOF'
+{"version":1,"profile":"net-guard","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":1000,"banDurationMinutes":5}}}}
+EOF
+cat > "$WORK/network.json" <<'EOF'
+{"mode":"prevent","defaultAction":"drop","zones":{"lan":{"interfaces":["cli0"]},"dmz":{"interfaces":["srv0"]}},"rules":[{"name":"allow-web","from":"lan","to":"dmz","protocol":"tcp","ports":["8080","9090"],"action":"accept"}]}
+EOF
+cat > "$WORK/bridge.mjs" <<'EOF'
+import { pathToFileURL } from "node:url";
+const { syncEdgeOnce } = await import(
+	pathToFileURL(process.env.EDGE_SYNC_MODULE || "/opt/backend/nginxions/crowdsec/edge-sync.js").href
+);
+const [socketPath, mode] = process.argv.slice(2);
+const decisions =
+	mode === "add-ip"
+		? [
+				{ origin: "crowdsec", scenario: "nginxions/openappsec-prevent", type: "ban", scope: "Ip", value: "10.0.0.2", duration: "30s", simulated: false },
+				{ origin: "crowdsec", scenario: "duplicate-longer", type: "ban", scope: "Ip", value: "10.0.0.2", duration: "1m" },
+				{ origin: "crowdsec", scenario: "simulated", type: "ban", scope: "Ip", value: "10.0.0.3", duration: "1m", simulated: true },
+			]
+		: mode === "add-cidr"
+			? [{ origin: "cscli", scenario: "nginxions/manual", type: "ban", scope: "Range", value: "10.0.0.0/24", duration: "30s" }]
+			: [];
+const result = await syncEdgeOnce({
+	socketPath,
+	fetchDecisions: async () => decisions,
+	now: () => Date.now(),
+	skip: [],
+	log: { warn(message) { console.error(message); }, info() {} },
+});
+console.log(JSON.stringify(result));
+EOF
+"$BIN" --config "$WORK/modules.json" --network-config "$WORK/network.json" --state-dir "$WORK/state" --socket "$SOCK" --confirm-window 60s >"$WORK/edge-bridge.log" 2>&1 &
+EDGE_PID=$!
+for _ in $(seq 1 50); do
+	if curl -fsS --unix-socket "$SOCK" "$API/healthz" >/dev/null 2>&1; then break; fi
+	sleep 0.1
+done
+api GET /healthz >/dev/null
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+expect_open 8080 "before L7 bridge ban"
+expect_open 9090 "before L7 bridge ban"
+
+out=$(node "$WORK/bridge.mjs" "$SOCK" add-ip)
+case "$out" in *'"added":1'*'"failed":0'*) ;; *) echo "FAIL: bridge add-ip result: $out" >&2; exit 1 ;; esac
+if ! api GET /bans | grep -q 'crowdsec:crowdsec:duplicate-longer'; then
+	echo "FAIL: bridge did not pick the longest CrowdSec decision:" >&2
+	api GET /bans >&2
+	exit 1
+fi
+expect_closed 8080 "L7 CrowdSec ban projected to edge"
+expect_closed 9090 "L7 CrowdSec ban projected to edge"
+# Second identical round must be idempotent (no re-add/refresh churn).
+out=$(node "$WORK/bridge.mjs" "$SOCK" add-ip)
+case "$out" in *'"added":0'*'"removed":0'*'"failed":0'*) ;; *) echo "FAIL: bridge second round should be a no-op: $out" >&2; exit 1 ;; esac
+if ! api GET /status | grep -q '"action":"ban"'; then
+	echo "FAIL: edge audit history has no ban entry for the bridge ban:" >&2
+	api GET /status >&2
+	exit 1
+fi
+
+# A ban that is not owned by the bridge ("manual") must survive the bridge; a removed L7 decision unblocks.
+out=$(node "$WORK/bridge.mjs" "$SOCK" clear)
+case "$out" in *'"removed":1'*'"failed":0'*) ;; *) echo "FAIL: bridge clear result: $out" >&2; exit 1 ;; esac
+expect_open 8080 "after L7 decision removal"
+expect_status 201 POST /bans '{"ip":"10.0.0.2","ttlSeconds":30,"reason":"manual"}'
+out=$(node "$WORK/bridge.mjs" "$SOCK" clear)
+case "$out" in *'"removed":0'*'"failed":0'*) ;; *) echo "FAIL: bridge must not remove foreign bans: $out" >&2; exit 1 ;; esac
+expect_closed 8080 "foreign manual ban preserved"
+expect_status 200 DELETE /bans/10.0.0.2
+expect_open 8080 "manual ban removed"
+
+# CIDR (CrowdSec Range) decision: nftables interval set drops the whole range; XDP ignores it without failing.
+out=$(node "$WORK/bridge.mjs" "$SOCK" add-cidr)
+case "$out" in *'"added":1'*'"failed":0'*) ;; *) echo "FAIL: bridge add-cidr result: $out" >&2; exit 1 ;; esac
+if ! api GET /bans | grep -q '10.0.0.0/24'; then
+	echo "FAIL: CIDR ban was not created:" >&2
+	api GET /bans >&2
+	exit 1
+fi
+expect_closed 8080 "L7 Range/CIDR ban blocks transit"
+out=$(node "$WORK/bridge.mjs" "$SOCK" clear)
+case "$out" in *'"removed":1'*'"failed":0'*) ;; *) echo "FAIL: bridge clear-cidr result: $out" >&2; exit 1 ;; esac
+expect_open 8080 "after CIDR ban removal"
+
 echo "PRIVILEGED_FORWARD_INTEGRATION_OK"

@@ -514,6 +514,7 @@ flowchart LR
       - `hub.js` — hub без `cscli`: индекс, установка и удаление элементов
       - `bouncer.js` — Lua-баунсер в nginx, настраиваемый из GUI
       - `alerts.js` — алерты CrowdSec → общая лента событий
+      - `edge-sync.js`, `edge-sync.test.js` — мост L7-банов CrowdSec/open-appsec в nginxions-edge (`POST/DELETE /bans` по Unix-сокету): TTL, дедупликация, CIDR, сохранение чужих банов и тесты
       - `blocklists.js` — локальные блок-листы из файлов и по URL
       - `community.js` — подключение и синхронизация CrowdSec Community Blocklist через CAPI v3
       - `community.test.js` — проверки исключений, обновления и отключения облачного списка с сохранением локальных блокировок

@@ -356,10 +356,24 @@ func (m *Manager) Status() (Status, error) {
 	}, nil
 }
 
+// normalizeBanTarget accepts an IP literal or a CIDR range (for CrowdSec Range decisions); the original trimmed
+// spelling is kept as the state key so callers can unban with the same value, while enforcers canonicalize it.
+func normalizeBanTarget(raw string) (string, error) {
+	target := strings.TrimSpace(raw)
+	if net.ParseIP(target) != nil {
+		return target, nil
+	}
+	if _, _, err := net.ParseCIDR(target); err == nil {
+		return target, nil
+	}
+	return "", fmt.Errorf("invalid IP or CIDR: %q", raw)
+}
+
 // AddBan records a ban and pushes it to the enforcer (nftables set now, XDP ban map with the edge data plane).
 func (m *Manager) AddBan(ctx context.Context, ip string, ttl time.Duration, reason string) (Ban, error) {
-	if net.ParseIP(ip) == nil {
-		return Ban{}, fmt.Errorf("invalid IP address: %q", ip)
+	target, err := normalizeBanTarget(ip)
+	if err != nil {
+		return Ban{}, err
 	}
 	if ttl < time.Second {
 		return Ban{}, fmt.Errorf("ban TTL must be at least 1s")
@@ -370,18 +384,18 @@ func (m *Manager) AddBan(ctx context.Context, ip string, ttl time.Duration, reas
 	if err != nil {
 		return Ban{}, err
 	}
-	if err := m.Enforcer.Ban(ctx, ip, ttl); err != nil {
+	if err := m.Enforcer.Ban(ctx, target, ttl); err != nil {
 		s.LastError = err.Error()
 		_ = m.save(s)
 		return Ban{}, err
 	}
 	now := m.Now()
-	ban := Ban{IP: ip, Reason: reason, AddedAt: now, ExpiresAt: now.Add(ttl)}
+	ban := Ban{IP: target, Reason: reason, AddedAt: now, ExpiresAt: now.Add(ttl)}
 	if s.Bans == nil {
 		s.Bans = map[string]Ban{}
 	}
-	s.Bans[ip] = ban
-	m.logEntry(&s, "ban", ip)
+	s.Bans[target] = ban
+	m.logEntry(&s, "ban", target)
 	s.UpdatedAt = now
 	s.LastError = ""
 	if err := m.save(s); err != nil {
@@ -390,25 +404,30 @@ func (m *Manager) AddBan(ctx context.Context, ip string, ttl time.Duration, reas
 	return ban, nil
 }
 
-// HasActiveBan reports whether ip currently has an unexpired ban in state.json.
+// HasActiveBan reports whether target currently has an unexpired ban in state.json.
 func (m *Manager) HasActiveBan(ip string) bool {
+	target, err := normalizeBanTarget(ip)
+	if err != nil {
+		return false
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, err := m.load()
 	if err != nil {
 		return false
 	}
-	ban, ok := s.Bans[ip]
+	ban, ok := s.Bans[target]
 	if !ok {
 		return false
 	}
 	return m.Now().Before(ban.ExpiresAt)
 }
 
-// RemoveBan removes an IP from the ban store and from the enforcer.
+// RemoveBan removes an IP/CIDR from the ban store and from the enforcer.
 func (m *Manager) RemoveBan(ctx context.Context, ip string) error {
-	if net.ParseIP(ip) == nil {
-		return fmt.Errorf("invalid IP address: %q", ip)
+	target, err := normalizeBanTarget(ip)
+	if err != nil {
+		return err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -416,17 +435,17 @@ func (m *Manager) RemoveBan(ctx context.Context, ip string) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := s.Bans[ip]; !ok {
-		return fmt.Errorf("no ban for %s", ip)
+	if _, ok := s.Bans[target]; !ok {
+		return fmt.Errorf("no ban for %s", target)
 	}
-	if err := m.Enforcer.Unban(ctx, ip); err != nil {
+	if err := m.Enforcer.Unban(ctx, target); err != nil {
 		s.LastError = err.Error()
 		_ = m.save(s)
 		return err
 	}
-	delete(s.Bans, ip)
+	delete(s.Bans, target)
 	s.UpdatedAt = m.Now()
-	m.logEntry(&s, "unban", ip)
+	m.logEntry(&s, "unban", target)
 	s.LastError = ""
 	return m.save(s)
 }
