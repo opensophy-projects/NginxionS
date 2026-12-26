@@ -28,6 +28,22 @@ func TestPlanNoNetworkPacks(t *testing.T) {
 	if len(r.Revision) != 64 {
 		t.Fatalf("revision must be sha256 hex: %q", r.Revision)
 	}
+	for _, name := range ManagedTables {
+		for _, want := range []string{"add table inet " + name, "delete table inet " + name} {
+			if !strings.Contains(r.Nftables, want) {
+				t.Errorf("empty plan must replace managed tables, missing %q", want)
+			}
+		}
+	}
+	clear := Clear()
+	if clear.Drops || clear.Revision == r.Revision || strings.Contains(clear.Nftables, "counter drop") {
+		t.Fatalf("unexpected clear ruleset: %+v", clear)
+	}
+	for _, name := range ManagedTables {
+		if !strings.Contains(clear.Nftables, "delete table inet "+name) {
+			t.Errorf("clear ruleset must delete %s", name)
+		}
+	}
 }
 
 func TestPlanWithNetworkForwardPolicy(t *testing.T) {
@@ -59,7 +75,7 @@ func TestPlanPreventAndLearn(t *testing.T) {
 	prevent := Build(mustCfg(t, `{"version":1,"profile":"edge","packs":{
 		"l3-guard":{"mode":"prevent","settings":{"rpFilter":"strict","icmpRatePerSec":50}},
 		"l4-flow":{"mode":"prevent","settings":{"synFloodPps":30000,"maxNewConnectionsPerSec":500,"banDurationMinutes":30}}}}`))
-	for _, want := range []string{"table inet nginxions_l3", "table inet nginxions_l4", "rp_filter=1", "limit rate over 50/second", "limit rate over 30000/second", "limit rate over 500/second", "timeout 30m", "counter drop"} {
+	for _, want := range []string{"table inet nginxions_l3", "table inet nginxions_l4", "rp_filter=1", "limit rate over 50/second", "limit rate over 30000/second", "limit rate over 500/second", "timeout 30m", "counter drop", "chain forward {", "ip saddr @banned_v4 counter drop"} {
 		if !strings.Contains(prevent.Nftables, want) {
 			t.Errorf("prevent plan missing %q:\n%s", want, prevent.Nftables)
 		}

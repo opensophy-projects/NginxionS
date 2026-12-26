@@ -13,6 +13,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -125,7 +126,7 @@ func (m *Manager) logEntry(s *State, action, revision string) {
 
 func currentNft(s State) string {
 	if s.Current == nil {
-		return "# nginxions-edge: no active ruleset\n"
+		return plan.Clear().Nftables
 	}
 	return s.Current.Nftables
 }
@@ -138,6 +139,19 @@ func (m *Manager) applyLocked(ctx context.Context, s *State, ruleset string) err
 	if err := m.Enforcer.Apply(ctx, ruleset); err != nil {
 		s.LastError = err.Error()
 		return err
+	}
+	// Recreating managed tables wipes the nftables ban set, so re-sync unexpired bans while the l4 table exists.
+	if strings.Contains(ruleset, "table inet nginxions_l4") {
+		now := m.Now()
+		for ip, ban := range s.Bans {
+			if !now.Before(ban.ExpiresAt) {
+				continue
+			}
+			if err := m.Enforcer.Ban(ctx, ip, ban.ExpiresAt.Sub(now)); err != nil {
+				s.LastError = err.Error()
+				return err
+			}
+		}
 	}
 	s.LastError = ""
 	return nil
@@ -217,7 +231,7 @@ func (m *Manager) Rollback(ctx context.Context) error {
 	var nft string
 	revision := ""
 	if target == nil {
-		nft = "# nginxions-edge: no active ruleset\n"
+		nft = plan.Clear().Nftables
 	} else {
 		nft = target.Nftables
 		revision = target.Revision

@@ -72,3 +72,18 @@ nginxions-edge --config /data/nginxions/modules.json --print-plan
 
 `--dry-run` проверяет правила через `nft -c`, но не применяет их. Для боевого применения нужны `CAP_NET_ADMIN`
 и установленный `nft`; XDP/eBPF-карты и HA/зоны подключаются следующими шагами (см. ADR-0013).
+
+## Привилегированные интеграционные тесты
+
+```bash
+scripts/test-edge-privileged.sh
+```
+
+Запускает во временном privileged-контейнере Alpine два теста на реальном ядре: захват `AF_PACKET` на loopback и
+end-to-end транзит между netns `cli` и `srv` через edge-хост (зоны `lan`/`dmz`, `forward`, default drop,
+apply/confirm/rollback, бан в forward-цепочке и его сохранение при пересоздании таблиц). Проверяется, что повторное
+применение не дублирует правила, а rollback без истории удаляет все таблицы `nginxions_*`.
+
+Каждый план начинается с атомарного пересоздания управляемых таблиц (`nginxions_l3`, `nginxions_l4`,
+`nginxions_fwd`): `add table` + `delete table` в одной транзакции `nft -f`, поэтому применённый набор правил
+идемпотентен, а активные баны из `state.json` после применения заново добавляются в set `nginxions_l4`.

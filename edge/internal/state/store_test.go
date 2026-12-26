@@ -2,6 +2,7 @@ package state
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -161,6 +162,36 @@ func TestBansApplyAndExpire(t *testing.T) {
 	}
 	if err := m.RemoveBan(ctx, "192.0.2.11"); err == nil {
 		t.Fatal("removing a missing ban must fail")
+	}
+}
+
+func TestApplyReSyncsActiveBans(t *testing.T) {
+	e := &fakeEnforcer{}
+	m := New(t.TempDir(), e, time.Minute)
+	ctx := context.Background()
+	if _, err := m.AddBan(ctx, "192.0.2.20", time.Minute, "l7-waap"); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate nftables table recreation wiping the banned_v4 set.
+	e.banned = map[string]bool{}
+	if _, _, err := m.Apply(ctx, configWith("off", "prevent")); err != nil {
+		t.Fatal(err)
+	}
+	if !e.banned["192.0.2.20"] {
+		t.Fatal("active ban must be re-pushed after managed tables are recreated")
+	}
+	if err := m.Confirm(ctx); err != nil {
+		t.Fatal(err)
+	}
+	e.banned = map[string]bool{}
+	if err := m.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	last := e.applied[len(e.applied)-1]
+	for _, name := range []string{"nginxions_l3", "nginxions_l4", "nginxions_fwd"} {
+		if !strings.Contains(last, "delete table inet "+name) || strings.Contains(last, "table inet "+name+" {") {
+			t.Fatalf("rollback with no previous revision must clear %s:\n%s", name, last)
+		}
 	}
 }
 
