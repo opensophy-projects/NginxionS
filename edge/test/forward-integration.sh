@@ -274,22 +274,13 @@ expect_closed 8080 "after Suricata alert ban"
 expect_status 200 DELETE /bans/10.0.0.2
 expect_open 8080 "after unban of Suricata alert"
 
-# Inline NFQUEUE mode: enable ids-ips inline=true, expect queue table + Suricata -q 4; the low-severity drop rule
-# blocks SYN to 9090 in the kernel queue while benign traffic to 8080 keeps working and no auto-ban is created.
-kill "$EDGE_PID" 2>/dev/null || true
-wait "$EDGE_PID" 2>/dev/null || true
-unset EDGE_PID
+# Inline NFQUEUE mode: reconfigure the SAME daemon through apply (no edge restart): ids-ips inline=true must switch
+# Suricata from passive to NFQUEUE, install the queue table and the low-severity drop rule must block SYN to 9090
+# in the kernel queue while benign traffic to 8080 keeps working and no auto-ban is created.
+: > "$WORK/ids/suricata.log" 2>/dev/null || true
 cat > "$WORK/modules.json" <<'EOF'
 {"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":1000,"banDurationMinutes":5}},"ids-ips":{"mode":"prevent","settings":{"inline":true,"ruleSet":"et-open"}}}}
 EOF
-"$BIN" --config "$WORK/modules.json" --network-config "$WORK/network.json" --state-dir "$WORK/state" --socket "$SOCK" --confirm-window 60s \
-	--suricata-bin suricata --ids-work-dir "$WORK/ids-inline" --ids-rules-dir "$WORK/ids-rules" >"$WORK/edge-ids-inline.log" 2>&1 &
-EDGE_PID=$!
-for _ in $(seq 1 50); do
-	if curl -fsS --unix-socket "$SOCK" "$API/healthz" >/dev/null 2>&1; then break; fi
-	sleep 0.1
-done
-api GET /healthz >/dev/null
 expect_status 202 POST /apply
 expect_status 200 POST /confirm
 if ! nft list table inet nginxions_ids 2>/dev/null | grep -q "queue flags bypass to 4"; then
@@ -298,13 +289,18 @@ if ! nft list table inet nginxions_ids 2>/dev/null | grep -q "queue flags bypass
 	exit 1
 fi
 for _ in $(seq 1 80); do
-	if grep -qsi "engine started" "$WORK/ids-inline/suricata.log" "$WORK/edge-ids-inline.log" 2>/dev/null; then break; fi
+	if grep -qsi "engine started" "$WORK/ids/suricata.log" 2>/dev/null; then break; fi
 	sleep 0.25
 done
-if ! grep -qsi "engine started" "$WORK/ids-inline/suricata.log" "$WORK/edge-ids-inline.log" 2>/dev/null; then
-	echo "FAIL: inline Suricata did not start:" >&2
-	cat "$WORK/edge-ids-inline.log" >&2
-	[ -f "$WORK/ids-inline/suricata.log" ] && cat "$WORK/ids-inline/suricata.log" >&2
+if ! grep -qsi "engine started" "$WORK/ids/suricata.log" 2>/dev/null; then
+	echo "FAIL: inline Suricata did not start after runtime reconfiguration:" >&2
+	cat "$WORK/edge-ids.log" >&2
+	[ -f "$WORK/ids/suricata.log" ] && cat "$WORK/ids/suricata.log" >&2
+	exit 1
+fi
+if ! grep -q "starting Suricata in inline NFQUEUE" "$WORK/edge-ids.log"; then
+	echo "FAIL: edge did not log analyzer reconfiguration to inline mode:" >&2
+	cat "$WORK/edge-ids.log" >&2
 	exit 1
 fi
 expect_open 8080 "inline mode benign traffic"

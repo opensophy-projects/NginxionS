@@ -108,6 +108,36 @@ func TestPlanIDSInlineQueue(t *testing.T) {
 	}
 }
 
+func TestPlanCapturesIDSEffectiveConfig(t *testing.T) {
+	netCfg := network.Config{
+		Mode: "prevent", DefaultAction: "drop",
+		Zones: map[string]network.Zone{"wan": {Interfaces: []string{"eth0"}}, "lan": {Interfaces: []string{"eth1"}}},
+		Rules: []network.Rule{{From: "lan", To: "wan", Protocol: "any", Action: "accept"}},
+	}
+	if err := network.Validate(&netCfg); err != nil {
+		t.Fatal(err)
+	}
+	p1 := BuildWithNetwork(mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"monitor","settings":{"ruleSet":"et-open"}}}}`), netCfg)
+	if p1.IDS == nil || p1.IDS.Mode != "monitor" || p1.IDS.RuleSet != "et-open" || p1.IDS.Inline {
+		t.Fatalf("unexpected IDS plan: %+v", p1.IDS)
+	}
+	if strings.Join(p1.IDS.Interfaces, ",") != "eth0,eth1" {
+		t.Fatalf("passive interfaces must come from zones: %v", p1.IDS.Interfaces)
+	}
+	p2 := BuildWithNetwork(mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"monitor","settings":{"ruleSet":"custom"}}}}`), netCfg)
+	if p2.IDS.RuleSet != "custom" || p2.Revision == p1.Revision {
+		t.Fatalf("ruleSet change must change revision/plan: %+v vs %q", p2.IDS, p1.Revision)
+	}
+	p3 := BuildWithNetwork(mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"prevent","settings":{"inline":true}}}}`), netCfg)
+	if p3.IDS == nil || !p3.IDS.Inline || p3.IDS.Mode != "prevent" {
+		t.Fatalf("inline effective flag missing: %+v", p3.IDS)
+	}
+	p4 := BuildWithNetwork(mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"monitor","settings":{"inline":true}}}}`), netCfg)
+	if p4.IDS.Inline {
+		t.Fatalf("monitor must never mark IDS inline effective: %+v", p4.IDS)
+	}
+}
+
 func buildConfigL7(t *testing.T) config.File {
 	t.Helper()
 	return mustCfg(t, `{"version":1,"profile":"l7-only","packs":{}}`)

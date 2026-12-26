@@ -26,6 +26,9 @@ type Server struct {
 
 	idsMu  sync.RWMutex
 	idsCfg config.IDS
+	// OnRuleset is called after the active ruleset changes (apply, rollback, pending rollback/expiry) so the host
+	// runtime can reconcile the Suricata analyzer; nil means IDS runtime management is not wired.
+	OnRuleset func(ctx context.Context, rs *plan.Ruleset)
 }
 
 // SetIDSConfig updates the IDS policy used for alerts (called at startup and after a successful apply).
@@ -39,6 +42,26 @@ func (s *Server) idsConfig() config.IDS {
 	s.idsMu.RLock()
 	defer s.idsMu.RUnlock()
 	return s.idsCfg
+}
+
+// notifyRuleset aligns the IDS alert policy with the effective ruleset and notifies the runtime hook.
+func (s *Server) notifyRuleset(ctx context.Context, rs *plan.Ruleset) {
+	if rs != nil && rs.IDS != nil {
+		s.SetIDSConfig(config.IDS{Mode: rs.IDS.Mode, Inline: rs.IDS.Inline, RuleSet: rs.IDS.RuleSet})
+	} else {
+		s.SetIDSConfig(config.IDS{})
+	}
+	if s.OnRuleset != nil {
+		s.OnRuleset(ctx, rs)
+	}
+}
+
+func (s *Server) notifyCurrentRuleset(ctx context.Context) {
+	st, err := s.Manager.Status()
+	if err != nil {
+		return
+	}
+	s.notifyRuleset(ctx, st.Current)
 }
 
 func (s *Server) Handler() http.Handler {
@@ -174,7 +197,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 	if s.Detector != nil {
 		s.Detector.SetConfig(cfg.L4Flow())
 	}
-	s.SetIDSConfig(cfg.IDS())
+	s.notifyRuleset(r.Context(), p)
 	writeJSON(w, http.StatusAccepted, map[string]any{"ruleset": p, "pendingUntil": until})
 }
 
@@ -199,6 +222,7 @@ func (s *Server) rollback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, code, err)
 		return
 	}
+	s.notifyCurrentRuleset(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -211,6 +235,7 @@ func (s *Server) rollbackPending(w http.ResponseWriter, r *http.Request) {
 		writeError(w, code, err)
 		return
 	}
+	s.notifyCurrentRuleset(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
@@ -342,9 +367,11 @@ func (s *Server) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-ticker.C:
-			if _, err := s.Manager.ExpirePending(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			if expired, err := s.Manager.ExpirePending(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				// the state manager records LastError; keep the daemon running
 				_ = err
+			} else if expired {
+				s.notifyCurrentRuleset(ctx)
 			}
 			if _, err := s.Manager.ExpireBans(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				_ = err

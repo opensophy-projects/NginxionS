@@ -35,7 +35,9 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
    - nftables + conntrack — зоны, stateful ACL, NAT, synproxy, лимиты, conntrack max;
    - Suricata — отдельный опциональный процесс (`internal/ids`): генерируемый `suricata.yaml`, офлайн-правила,
      пассивный `af-packet` с чтением EVE JSON → детекции/баны либо inline NFQUEUE (`queue num 4 bypass`,
-     fail-open) для `prevent + inline=true`; при недоступности анализатора базовая зоновая политика сохраняется;
+     fail-open) для `prevent + inline=true`; при недоступности анализатора базовая зоновая политика сохраняется.
+     Эффективная конфигурация входит в ruleset (`ids`), поэтому apply/confirm/rollback/pending-expiry
+     транзакционно переключают/возвращают анализатор без перезапуска edge;
    - nginx/guard — ClientHello/JA3-JA4, HTTP/1-2-3, sandbox;
    - open-appsec WAAP + CrowdSec/ClamAV — L7.
    Бан из L7 проецируется в XDP-карту/nftables set, чтобы последующие пакеты резались до nginx: backend-мост

@@ -14,6 +14,7 @@ import (
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
 	"nginxions/edge/internal/ids"
+	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/state"
 )
 
@@ -186,6 +187,75 @@ func TestHandleIDSRespectsModeAndBansInPrevent(t *testing.T) {
 	low.Severity = 3
 	if d, ban3, err := s.HandleIDS(ctx, low); err != nil || d.Action != "alert" || ban3 != nil {
 		t.Fatalf("low-severity alert must not ban: %+v %v %v", d, ban3, err)
+	}
+}
+
+func TestRulesetHookTracksApplyRollbackAndPending(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "modules.json")
+	writeModules := func(idsMode string) {
+		t.Helper()
+		body := `{"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent"},"ids-ips":{"mode":"` + idsMode + `"}}}`
+		if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeModules("prevent")
+	m := state.New(t.TempDir(), okEnforcer{}, time.Minute)
+	s := &Server{ConfigPath: cfgPath, NetworkConfigPath: filepath.Join(dir, "no-network.json"), Manager: m}
+	var hooks []string
+	s.OnRuleset = func(_ context.Context, rs *plan.Ruleset) {
+		if rs == nil || rs.IDS == nil {
+			hooks = append(hooks, "nil")
+			return
+		}
+		hooks = append(hooks, rs.IDS.Mode)
+	}
+	h := s.Handler()
+	call := func(method, path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := call("POST", "/apply"); rec.Code != http.StatusAccepted {
+		t.Fatalf("apply rev1: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call("POST", "/confirm"); rec.Code != http.StatusOK {
+		t.Fatalf("confirm rev1: %d %s", rec.Code, rec.Body.String())
+	}
+
+	writeModules("monitor")
+	if rec := call("POST", "/apply"); rec.Code != http.StatusAccepted {
+		t.Fatalf("apply rev2: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call("POST", "/rollback-pending"); rec.Code != http.StatusOK {
+		t.Fatalf("rollback-pending: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := s.idsConfig().Mode; got != "prevent" {
+		t.Fatalf("IDS policy must roll back to prevent, got %q", got)
+	}
+	if rec := call("POST", "/apply"); rec.Code != http.StatusAccepted {
+		t.Fatalf("apply rev2 again: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call("POST", "/confirm"); rec.Code != http.StatusOK {
+		t.Fatalf("confirm rev2: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call("POST", "/rollback"); rec.Code != http.StatusOK {
+		t.Fatalf("rollback: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := s.idsConfig().Mode; got != "prevent" {
+		t.Fatalf("IDS policy must be restored to rev1 prevent, got %q", got)
+	}
+	if rec := call("POST", "/rollback"); rec.Code != http.StatusOK {
+		t.Fatalf("rollback to empty: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := s.idsConfig().Mode; got != "" {
+		t.Fatalf("IDS policy must be off after rollback to no ruleset, got %q", got)
+	}
+	want := []string{"prevent", "monitor", "prevent", "monitor", "prevent", "nil"}
+	if strings.Join(hooks, ",") != strings.Join(want, ",") {
+		t.Fatalf("unexpected OnRuleset sequence: got %v want %v", hooks, want)
 	}
 }
 

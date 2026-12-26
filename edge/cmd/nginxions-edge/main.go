@@ -77,6 +77,60 @@ func main() {
 	}
 	srv := &server.Server{ConfigPath: *configPath, NetworkConfigPath: *networkPath, Manager: manager, Detector: detect.New(cfg.L4Flow())}
 	srv.SetIDSConfig(cfg.IDS())
+	idsCtl := &ids.Controller{
+		Root:          ctx,
+		Bin:           *suricataBin,
+		WorkDir:       *idsWorkDir,
+		RulesDir:      *idsRulesDir,
+		HomeNet:       *idsHomeNet,
+		CaptureIfaces: splitInterfaces(*captureIfaces),
+		Logf:          log.Printf,
+		OnAlert: func(alert ids.Alert) {
+			d, ban, err := srv.HandleIDS(ctx, alert)
+			if err != nil {
+				log.Printf("ids alert: %v", err)
+				return
+			}
+			if d.Action == "" {
+				return
+			}
+			if d.Action != "block" {
+				log.Printf("ids detection: %s src=%s sig=%q action=%s", d.Attack, d.Entity, alert.Signature, d.Action)
+			}
+			if ban != nil {
+				log.Printf("ids ban: %s until %s reason=%s", ban.IP, ban.ExpiresAt.Format(time.RFC3339), ban.Reason)
+			}
+		},
+	}
+	applyIDSPlan := func(rs *plan.Ruleset) {
+		if *dryRun {
+			return
+		}
+		var spec config.IDS
+		var ifaces []string
+		if rs != nil && rs.IDS != nil {
+			spec = config.IDS{Mode: rs.IDS.Mode, Inline: rs.IDS.Inline, RuleSet: rs.IDS.RuleSet}
+			ifaces = rs.IDS.Interfaces
+		}
+		if err := idsCtl.Apply(ctx, spec, ifaces); err != nil {
+			log.Printf("ids-ips: %v", err)
+		}
+	}
+	srv.OnRuleset = func(_ context.Context, rs *plan.Ruleset) { applyIDSPlan(rs) }
+	if !*dryRun {
+		// Reconcile the analyzer with the effective state: the confirmed ruleset if one exists, otherwise the
+		// configuration files (first start before the first apply).
+		if st, err := manager.Status(); err != nil {
+			log.Printf("ids-ips: cannot read state: %v", err)
+		} else if st.Current != nil {
+			applyIDSPlan(st.Current)
+		} else if netCfg, err := network.Load(*networkPath); err != nil {
+			log.Printf("ids-ips: network config: %v", err)
+		} else {
+			p := plan.BuildWithNetwork(cfg, netCfg)
+			applyIDSPlan(&p)
+		}
+	}
 
 	if err := os.MkdirAll(filepath.Dir(*socket), 0o750); err != nil {
 		log.Fatalf("create socket directory: %v", err)
@@ -127,15 +181,6 @@ func main() {
 		}()
 	}
 
-	if idsCfg := cfg.IDS(); idsCfg.Mode != "off" && !*dryRun {
-		startIDS(ctx, srv, *networkPath, *captureIfaces, idsCfg, ids.Options{
-			WorkDir: *idsWorkDir,
-			RuleDir: *idsRulesDir,
-			RuleSet: idsCfg.RuleSet,
-			HomeNet: *idsHomeNet,
-		}, *suricataBin)
-	}
-
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -147,67 +192,6 @@ func main() {
 	if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
-}
-
-// startIDS prepares the generated Suricata config and starts the supervisor + EVE tailer. Setup errors are
-// reported and skip the analyzer: the base zone/forward nftables policy stays in force (fail-open analyzer).
-func startIDS(ctx context.Context, srv *server.Server, networkPath, captureIfaces string, idsCfg config.IDS, opts ids.Options, bin string) {
-	netCfg, err := network.Load(networkPath)
-	if err != nil {
-		log.Printf("ids-ips: network config: %v", err)
-		return
-	}
-	// Inline NFQUEUE is only active in prevent mode (learn/monitor never queue or alter traffic); in those modes
-	// or with inline=false Suricata runs passively on the zone/capture interfaces.
-	effectiveInline := idsCfg.Inline && idsCfg.Mode == "prevent"
-	opts.Inline = effectiveInline
-	if !effectiveInline {
-		opts.Interfaces = netCfg.Interfaces()
-		if len(opts.Interfaces) == 0 {
-			opts.Interfaces = splitInterfaces(captureIfaces)
-		}
-	}
-	if _, err := ids.WriteConfig(opts); err != nil {
-		log.Printf("ids-ips: disabled at runtime: %v", err)
-		return
-	}
-	args, err := opts.Args()
-	if err != nil {
-		log.Printf("ids-ips: disabled at runtime: %v", err)
-		return
-	}
-	rt := &ids.Runtime{
-		Bin:     bin,
-		Args:    args,
-		WorkDir: opts.WorkDir,
-		Logf:    log.Printf,
-		OnAlert: func(alert ids.Alert) {
-			d, ban, err := srv.HandleIDS(ctx, alert)
-			if err != nil {
-				log.Printf("ids alert: %v", err)
-				return
-			}
-			if d.Action == "" {
-				return
-			}
-			if d.Action != "block" {
-				log.Printf("ids detection: %s src=%s sig=%q action=%s", d.Attack, d.Entity, alert.Signature, d.Action)
-			}
-			if ban != nil {
-				log.Printf("ids ban: %s until %s reason=%s", ban.IP, ban.ExpiresAt.Format(time.RFC3339), ban.Reason)
-			}
-		},
-	}
-	if effectiveInline {
-		log.Printf("ids-ips: starting Suricata in inline NFQUEUE mode (queue %d, fail-open)", ids.QueueNum)
-	} else {
-		log.Printf("ids-ips: starting Suricata in passive mode on %s", strings.Join(opts.Interfaces, ","))
-	}
-	go func() {
-		if err := rt.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("ids-ips runtime: %v", err)
-		}
-	}()
 }
 
 func splitInterfaces(raw string) []string {
