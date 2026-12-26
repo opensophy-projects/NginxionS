@@ -63,6 +63,11 @@ expect_closed() {
 	if ! closed_port "$1"; then echo "FAIL: expected port $1 to be blocked ($2)" >&2; exit 1; fi
 }
 
+# A foreign (non-nginxions) table must survive every edge apply/rollback untouched.
+nft add table inet foreign_guard
+nft add chain inet foreign_guard input '{ type filter hook input priority 10; policy accept; }'
+nft add rule inet foreign_guard input counter
+
 # --- topology: cli (10.0.0.2) -> edge host -> srv (10.0.1.2) ------------------------------------------------------
 ip netns add cli
 ip netns add srv
@@ -166,6 +171,12 @@ sleep 0.3
 kill "$TPID" 2>/dev/null || true
 if ! grep -q '10\.0\.1\.1\..* > 10\.0\.1\.2\.8080' "$WORK/tcpdump.txt"; then
 	echo "FAIL: masquerade did not translate source to 10.0.1.1: $(cat "$WORK/tcpdump.txt")" >&2
+	exit 1
+fi
+
+if ! nft list table inet foreign_guard | grep -q 'counter packets'; then
+	echo "FAIL: foreign nftables table was altered by edge apply/rollback" >&2
+	nft list table inet foreign_guard >&2
 	exit 1
 fi
 

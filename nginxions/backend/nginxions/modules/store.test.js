@@ -34,7 +34,8 @@ test("default l7-only config enables analytics, WAF and learning, leaves network
 		assert.equal(config.packs[id].mode, "off", id);
 	}
 	assert.equal(packSummary("analytics", config).available, true);
-	assert.equal(packSummary("l4-flow", config).available, false);
+	assert.equal(packSummary("l4-flow", config).available, true);
+	assert.equal(packSummary("l2-guard", config).available, false);
 });
 
 test("profiles compose layers and preserve settings", () => {
@@ -46,7 +47,8 @@ test("profiles compose layers and preserve settings", () => {
 	assert.equal(edge.packs["l4-flow"].mode, "prevent");
 	assert.equal(edge.packs["l4-flow"].settings.synFloodPps, 30000);
 	assert.equal(edge.packs["l7-waf"].mode, "prevent");
-	assert.ok(describeConfig(edge).warnings.some((w) => w.includes("l4-flow")));
+	assert.ok(describeConfig(edge).warnings.some((w) => w.includes("l2-guard")));
+	assert.ok(!describeConfig(edge).warnings.some((w) => w.includes("l4-flow")));
 });
 
 test("validation rejects unknown modules, disallowed modes, bad settings and broken dependencies", () => {
@@ -111,7 +113,11 @@ test("CLI toggles analytics, network pack mode and settings, and prints JSON", a
 
 		result = run(["--config", file, "module", "enable", "l4-flow"]);
 		assert.equal(result.status, 0, result.stderr);
-		assert.match(result.stderr, /l4-flow: режим .* сохранён/);
+		assert.doesNotMatch(result.stderr, /l4-flow: режим .* сохранён/);
+
+		result = run(["--config", file, "module", "enable", "l2-guard"]);
+		assert.equal(result.status, 0, result.stderr);
+		assert.match(result.stderr, /l2-guard: режим .* сохранён/);
 
 		result = run(["--config", file, "module", "mode", "l4-flow", "learn"]);
 		assert.equal(result.status, 0, result.stderr);

@@ -14,7 +14,8 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
 - `internal/state` — `state.json` (0600, атомарная запись), `Pending/Current/Previous`, confirm, rollback,
   истечение срока подтверждения, журнал действий; при старте `Reconcile` откатывает неподтверждённый `Pending`
   и идемпотентно переприменяет `Current` (включая активные баны) после рестарта/перезагрузки;
-- `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /plan`, `POST /apply`,
+- `internal/server` — HTTP over Unix-сокет: `GET /healthz`, `GET /status`, `GET /metrics` (Prometheus-текст),
+  `GET /plan`, `POST /apply`,
   `POST /confirm`, `POST /rollback`, `POST /rollback-pending`, `GET /bans`, `POST /bans` (IP, `ttlSeconds`, `reason`),
   `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (далее — и в XDP ban map).
 - `internal/capture` — захват реального трафика с интерфейсов через `AF_PACKET` с классическим BPF-фильтром
@@ -94,7 +95,7 @@ scripts/test-edge-privileged.sh
 в отдельном netns (а `Unban` возвращает связь), и end-to-end транзит между netns `cli` и `srv` через edge-хост
 (зоны `lan`/`dmz`, `forward`, default drop, apply/confirm/rollback, бан в forward-цепочке и его сохранение при
 пересоздании таблиц, DNAT port-forward и masquerade, а также захват `--capture-interfaces` → детектор порт-скана →
-бан → блокировка forward-трафика и корректное завершение по SIGTERM). Проверяется, что повторное применение не
+бан → блокировка forward-трафика и корректное завершение по SIGTERM; чужие nftables-таблицы не затрагиваются). Проверяется, что повторное применение не
 дублирует правила, а rollback без истории удаляет все таблицы `nginxions_*`. Контейнеру нужен смонтированный bpffs
 (`mount -t bpf bpf /sys/fs/bpf`, скрипт делает это сам) и `clang`/`bpftool` для сборки и загрузки XDP.
 

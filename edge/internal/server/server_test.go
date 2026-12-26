@@ -58,6 +58,44 @@ func TestApplyConfirmRollbackHTTP(t *testing.T) {
 	}
 }
 
+func TestMetricsEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "modules.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"version":1,"packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":100}}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := state.New(t.TempDir(), okEnforcer{}, time.Minute)
+	s := &Server{ConfigPath: cfgPath, Manager: m}
+	h := s.Handler()
+	req := httptest.NewRequest("POST", "/apply", strings.NewReader(""))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("apply: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := m.AddBan(req.Context(), "203.0.113.7", time.Hour, "test"); err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest("GET", "/metrics", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+		t.Fatalf("metrics: %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		"nginxions_edge_current_ruleset 0",
+		"nginxions_edge_pending_ruleset 1",
+		"nginxions_edge_drops_enabled 0",
+		"nginxions_edge_bans_active 1",
+		"nginxions_edge_last_error 0",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("metrics missing %q:\n%s", want, body)
+		}
+	}
+}
+
 func TestNetworkForwardPolicyHTTP(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "modules.json")

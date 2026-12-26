@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -25,6 +26,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("GET /status", s.status)
+	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /plan", s.getPlan)
 	mux.HandleFunc("POST /apply", s.apply)
 	mux.HandleFunc("POST /confirm", s.confirm)
@@ -58,6 +60,59 @@ func (s *Server) status(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// metrics exposes a small Prometheus text endpoint on the local control socket for monitoring agents.
+func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
+	st, err := s.Manager.Status()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	now := time.Now().UTC()
+	if s.Manager.Now != nil {
+		now = s.Manager.Now()
+	}
+	activeBans := 0
+	for _, b := range st.Bans {
+		if b.ExpiresAt.After(now) {
+			activeBans++
+		}
+	}
+	current, drops, pending, lastError := 0, 0, 0, 0
+	if st.Current != nil {
+		current = 1
+		if st.Current.Drops {
+			drops = 1
+		}
+	}
+	if st.Pending != nil {
+		pending = 1
+	}
+	if st.LastError != "" {
+		lastError = 1
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	_, _ = fmt.Fprintf(w,
+		"# HELP nginxions_edge_current_ruleset 1 if a confirmed ruleset is active.\n"+
+			"# TYPE nginxions_edge_current_ruleset gauge\n"+
+			"nginxions_edge_current_ruleset %d\n"+
+			"# HELP nginxions_edge_pending_ruleset 1 if a ruleset is awaiting confirmation.\n"+
+			"# TYPE nginxions_edge_pending_ruleset gauge\n"+
+			"nginxions_edge_pending_ruleset %d\n"+
+			"# HELP nginxions_edge_drops_enabled 1 if the active ruleset contains drop verdicts.\n"+
+			"# TYPE nginxions_edge_drops_enabled gauge\n"+
+			"nginxions_edge_drops_enabled %d\n"+
+			"# HELP nginxions_edge_bans_active Number of unexpired IP bans.\n"+
+			"# TYPE nginxions_edge_bans_active gauge\n"+
+			"nginxions_edge_bans_active %d\n"+
+			"# HELP nginxions_edge_history_entries Number of retained audit entries.\n"+
+			"# TYPE nginxions_edge_history_entries gauge\n"+
+			"nginxions_edge_history_entries %d\n"+
+			"# HELP nginxions_edge_last_error 1 if the last apply/reconcile failed.\n"+
+			"# TYPE nginxions_edge_last_error gauge\n"+
+			"nginxions_edge_last_error %d\n",
+		current, pending, drops, activeBans, len(st.History), lastError)
 }
 
 func (s *Server) loadPlan() (config.File, plan.Ruleset, error) {
