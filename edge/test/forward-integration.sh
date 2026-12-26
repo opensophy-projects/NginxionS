@@ -217,4 +217,103 @@ expect_closed 8080 "after captured port-scan ban"
 expect_status 200 DELETE /bans/10.0.0.2
 expect_open 8080 "after unban of captured port scan"
 
+# --- Suricata IDS/IPS: passive alert -> ban, then inline NFQUEUE drop ----------------------------------------------
+kill "$EDGE_PID" 2>/dev/null || true
+wait "$EDGE_PID" 2>/dev/null || true
+unset EDGE_PID
+mkdir -p "$WORK/ids-rules"
+cat > "$WORK/ids-rules/nginxions-test.rules" <<'EOF'
+alert tcp any any -> any 8080 (msg:"NginxionS IDS malicious test"; content:"NGINXIONS_MALICIOUS"; sid:9000100; rev:1; priority:1;)
+drop tcp any any -> any 9090 (msg:"NginxionS IDS inline drop test"; flags:S; sid:9000101; rev:1; priority:3;)
+EOF
+cat > "$WORK/modules.json" <<'EOF'
+{"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":1000,"banDurationMinutes":5}},"ids-ips":{"mode":"prevent","settings":{"inline":false,"ruleSet":"et-open"}}}}
+EOF
+cat > "$WORK/network.json" <<'EOF'
+{"mode":"prevent","defaultAction":"drop","zones":{"lan":{"interfaces":["cli0"]},"dmz":{"interfaces":["srv0"]}},"rules":[{"name":"allow-web","from":"lan","to":"dmz","protocol":"tcp","ports":["8080","9090"],"action":"accept"}]}
+EOF
+"$BIN" --config "$WORK/modules.json" --network-config "$WORK/network.json" --state-dir "$WORK/state" --socket "$SOCK" --confirm-window 60s \
+	--suricata-bin suricata --ids-work-dir "$WORK/ids" --ids-rules-dir "$WORK/ids-rules" >"$WORK/edge-ids.log" 2>&1 &
+EDGE_PID=$!
+for _ in $(seq 1 50); do
+	if curl -fsS --unix-socket "$SOCK" "$API/healthz" >/dev/null 2>&1; then break; fi
+	sleep 0.1
+done
+api GET /healthz >/dev/null
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+for _ in $(seq 1 80); do
+	if grep -qsi "engine started" "$WORK/ids/suricata.log" "$WORK/edge-ids.log" 2>/dev/null; then break; fi
+	sleep 0.25
+done
+if ! grep -qsi "engine started" "$WORK/ids/suricata.log" "$WORK/edge-ids.log" 2>/dev/null; then
+	echo "FAIL: passive Suricata did not start:" >&2
+	cat "$WORK/edge-ids.log" >&2
+	[ -f "$WORK/ids/suricata.log" ] && cat "$WORK/ids/suricata.log" >&2
+	exit 1
+fi
+expect_open 9090 "passive IDS must not drop traffic"
+printf 'GET / HTTP/1.0\r\nHost: test\r\n\r\nNGINXIONS_MALICIOUS' | ip netns exec cli nc -w 2 10.0.1.2 8080 >/dev/null 2>&1 || true
+banned=0
+for _ in $(seq 1 50); do
+	if api GET /bans | grep -q '"10.0.0.2"'; then banned=1; break; fi
+	sleep 0.1
+done
+if [ "$banned" != 1 ]; then
+	echo "FAIL: Suricata alert did not create a ban:" >&2
+	cat "$WORK/edge-ids.log" >&2
+	[ -f "$WORK/ids/eve.json" ] && cat "$WORK/ids/eve.json" >&2
+	exit 1
+fi
+if ! api GET /bans | grep -q 'IDS/ids:NginxionS IDS malicious test'; then
+	echo "FAIL: ban reason does not reference the Suricata signature:" >&2
+	api GET /bans >&2
+	exit 1
+fi
+expect_closed 8080 "after Suricata alert ban"
+expect_status 200 DELETE /bans/10.0.0.2
+expect_open 8080 "after unban of Suricata alert"
+
+# Inline NFQUEUE mode: enable ids-ips inline=true, expect queue table + Suricata -q 4; the low-severity drop rule
+# blocks SYN to 9090 in the kernel queue while benign traffic to 8080 keeps working and no auto-ban is created.
+kill "$EDGE_PID" 2>/dev/null || true
+wait "$EDGE_PID" 2>/dev/null || true
+unset EDGE_PID
+cat > "$WORK/modules.json" <<'EOF'
+{"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":1000,"banDurationMinutes":5}},"ids-ips":{"mode":"prevent","settings":{"inline":true,"ruleSet":"et-open"}}}}
+EOF
+"$BIN" --config "$WORK/modules.json" --network-config "$WORK/network.json" --state-dir "$WORK/state" --socket "$SOCK" --confirm-window 60s \
+	--suricata-bin suricata --ids-work-dir "$WORK/ids-inline" --ids-rules-dir "$WORK/ids-rules" >"$WORK/edge-ids-inline.log" 2>&1 &
+EDGE_PID=$!
+for _ in $(seq 1 50); do
+	if curl -fsS --unix-socket "$SOCK" "$API/healthz" >/dev/null 2>&1; then break; fi
+	sleep 0.1
+done
+api GET /healthz >/dev/null
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+if ! nft list table inet nginxions_ids 2>/dev/null | grep -q "queue flags bypass to 4"; then
+	echo "FAIL: inline nftables queue table is missing:" >&2
+	nft list tables >&2
+	exit 1
+fi
+for _ in $(seq 1 80); do
+	if grep -qsi "engine started" "$WORK/ids-inline/suricata.log" "$WORK/edge-ids-inline.log" 2>/dev/null; then break; fi
+	sleep 0.25
+done
+if ! grep -qsi "engine started" "$WORK/ids-inline/suricata.log" "$WORK/edge-ids-inline.log" 2>/dev/null; then
+	echo "FAIL: inline Suricata did not start:" >&2
+	cat "$WORK/edge-ids-inline.log" >&2
+	[ -f "$WORK/ids-inline/suricata.log" ] && cat "$WORK/ids-inline/suricata.log" >&2
+	exit 1
+fi
+expect_open 8080 "inline mode benign traffic"
+expect_closed 9090 "inline drop rule"
+expect_open 8080 "benign traffic after inline drop"
+if api GET /bans | grep -q '"10.0.0.2"'; then
+	echo "FAIL: low-severity inline drop must not auto-ban the source:" >&2
+	api GET /bans >&2
+	exit 1
+fi
+
 echo "PRIVILEGED_FORWARD_INTEGRATION_OK"

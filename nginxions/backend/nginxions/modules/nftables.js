@@ -77,6 +77,20 @@ const renderL4 = (pack) => {
 	return lines;
 };
 
+const renderIDS = (pack) => [
+	"# ids-ips: inline NFQUEUE fail-open (queue 4)",
+	"table inet nginxions_ids {",
+	"    chain forward {",
+	"        type filter hook forward priority -10; policy accept;",
+	"        counter queue num 4 bypass",
+	"    }",
+	"    chain input {",
+	"        type filter hook input priority -10; policy accept;",
+	'        iifname != "lo" counter queue num 4 bypass',
+	"    }",
+	"}",
+];
+
 /**
  * Render the nftables preview for the currently enabled network packs.
  * @param {any} config validated module configuration
@@ -90,7 +104,9 @@ export const renderNftables = (config) => {
 	if (l3?.mode && l3.mode !== "off") lines.push("", ...renderL3(l3));
 	const l4 = config.packs["l4-flow"];
 	if (l4?.mode && l4.mode !== "off") lines.push("", ...renderL4(l4));
-	const active = ["l2-guard", "l5-tls", "l6-guard", "ids-ips", "dns-guard", "egress-guard"].filter(
+	const ids = config.packs["ids-ips"];
+	if (ids?.mode === "prevent" && ids.settings?.inline) lines.push("", ...renderIDS(ids));
+	const active = ["l2-guard", "l5-tls", "l6-guard", "dns-guard", "egress-guard"].filter(
 		(id) => config.packs[id]?.mode && config.packs[id].mode !== "off",
 	);
 	if (active.length) {

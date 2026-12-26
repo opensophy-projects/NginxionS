@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
+	"nginxions/edge/internal/ids"
 	"nginxions/edge/internal/network"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/state"
@@ -20,6 +23,22 @@ type Server struct {
 	NetworkConfigPath string
 	Manager           *state.Manager
 	Detector          *detect.Observer
+
+	idsMu  sync.RWMutex
+	idsCfg config.IDS
+}
+
+// SetIDSConfig updates the IDS policy used for alerts (called at startup and after a successful apply).
+func (s *Server) SetIDSConfig(cfg config.IDS) {
+	s.idsMu.Lock()
+	defer s.idsMu.Unlock()
+	s.idsCfg = cfg
+}
+
+func (s *Server) idsConfig() config.IDS {
+	s.idsMu.RLock()
+	defer s.idsMu.RUnlock()
+	return s.idsCfg
 }
 
 func (s *Server) Handler() http.Handler {
@@ -155,6 +174,7 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 	if s.Detector != nil {
 		s.Detector.SetConfig(cfg.L4Flow())
 	}
+	s.SetIDSConfig(cfg.IDS())
 	writeJSON(w, http.StatusAccepted, map[string]any{"ruleset": p, "pendingUntil": until})
 }
 
@@ -241,6 +261,26 @@ func (s *Server) removeBan(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
+// applyDetections enforces prevent-mode detections as source bans, skipping invalid entities and IPs that
+// already have an unexpired ban.
+func (s *Server) applyDetections(ctx context.Context, detections []detect.Detection) ([]state.Ban, error) {
+	bans := []state.Ban{}
+	for _, d := range detections {
+		if d.Action != "block" || d.TTLSeconds <= 0 {
+			continue
+		}
+		if net.ParseIP(d.Entity) == nil || s.Manager.HasActiveBan(d.Entity) {
+			continue
+		}
+		ban, err := s.Manager.AddBan(ctx, d.Entity, time.Duration(d.TTLSeconds)*time.Second, d.Layer+"/"+d.Attack)
+		if err != nil {
+			return bans, err
+		}
+		bans = append(bans, ban)
+	}
+	return bans, nil
+}
+
 // HandleL4 runs the L4 detector for one flow event and promotes prevent-mode detections to bans.
 // It is shared by POST /l4/observe (external collectors) and the built-in AF_PACKET capture loop.
 func (s *Server) HandleL4(ctx context.Context, ev detect.Event) ([]detect.Detection, []state.Ban, error) {
@@ -248,21 +288,29 @@ func (s *Server) HandleL4(ctx context.Context, ev detect.Event) ([]detect.Detect
 		return nil, nil, errors.New("l4 detector is not configured")
 	}
 	detections := s.Detector.Observe(ev)
-	bans := []state.Ban{}
-	for _, d := range detections {
-		if d.Action != "block" || d.TTLSeconds <= 0 {
-			continue
-		}
-		if s.Manager.HasActiveBan(d.Entity) {
-			continue
-		}
-		ban, err := s.Manager.AddBan(ctx, d.Entity, time.Duration(d.TTLSeconds)*time.Second, d.Layer+"/"+d.Attack)
-		if err != nil {
-			return detections, bans, err
-		}
-		bans = append(bans, ban)
+	bans, err := s.applyDetections(ctx, detections)
+	return detections, bans, err
+}
+
+// HandleIDS maps one normalized Suricata alert through the ids-ips policy and enforces a ban in prevent mode.
+func (s *Server) HandleIDS(ctx context.Context, alert ids.Alert) (detect.Detection, *state.Ban, error) {
+	cfg := s.idsConfig()
+	var l4 config.L4Flow
+	if s.Detector != nil {
+		l4 = s.Detector.Config()
 	}
-	return detections, bans, nil
+	d, ok := ids.Decide(cfg.Mode, l4, alert, time.Now().UTC())
+	if !ok {
+		return detect.Detection{}, nil, nil
+	}
+	bans, err := s.applyDetections(ctx, []detect.Detection{d})
+	if err != nil {
+		return d, nil, err
+	}
+	if len(bans) > 0 {
+		return d, &bans[0], nil
+	}
+	return d, nil, nil
 }
 
 func (s *Server) l4Observe(w http.ResponseWriter, r *http.Request) {

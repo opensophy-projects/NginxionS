@@ -48,7 +48,7 @@ nginxions edge unban 203.0.113.9
 
 Исполнитель для L3/L4-пакетов и зон — хост-сервис `nginxions-edge` (`edge/`, ADR-0013): он читает `modules.json`, а зоны/транзит — из `network.json` (`--network-config`, пример `edge/examples/network.json`); без него политика транзита выключена. Подробности — `edge/README.md`.
 
-Для наблюдательных модулей (`analytics`, `notifications`, `telemetry`) доступны только `off`/`monitor`. Пакеты `l3-guard` и `l4-flow` исполняются хост-сервисом `nginxions-edge` (см. ниже); запланированные L2–L6-пакеты (`l2-guard`, `l5-tls`, `l6-guard`, `ids-ips`, `dns-guard` и др.) уже можно настроить, но CLI предупреждает, что сетевое исполнение для них ещё не реализовано.
+Для наблюдательных модулей (`analytics`, `notifications`, `telemetry`) доступны только `off`/`monitor`. Пакеты `l3-guard`, `l4-flow` и `ids-ips` (Suricata: пассивный IDS и inline NFQUEUE IPS) исполняются хост-сервисом `nginxions-edge` (см. ниже); запланированные L2–L6-пакеты (`l2-guard`, `l5-tls`, `l6-guard`, `dns-guard` и др.) уже можно настроить, но CLI предупреждает, что сетевое исполнение для них ещё не реализовано.
 
 ## Профили
 

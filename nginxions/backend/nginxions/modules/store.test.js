@@ -49,6 +49,8 @@ test("profiles compose layers and preserve settings", () => {
 	assert.equal(edge.packs["l7-waf"].mode, "prevent");
 	assert.ok(describeConfig(edge).warnings.some((w) => w.includes("l2-guard")));
 	assert.ok(!describeConfig(edge).warnings.some((w) => w.includes("l4-flow")));
+	assert.ok(!describeConfig(edge).warnings.some((w) => w.includes("ids-ips")));
+	assert.equal(packSummary("ids-ips", edge).available, true);
 });
 
 test("validation rejects unknown modules, disallowed modes, bad settings and broken dependencies", () => {
@@ -101,6 +103,12 @@ test("nftables preview renders enabled L3/L4 packs and never drops in learn mode
 	assert.match(preview, /mode learn \(no drop\)/);
 	assert.match(preview, /timeout 30m/);
 	assert.doesNotMatch(preview, /counter drop/);
+
+	const inline = setPackSettings(applyProfile(l7, "edge-full"), "ids-ips", { inline: true });
+	const idsPreview = renderNftables(inline);
+	assert.match(idsPreview, /table inet nginxions_ids/);
+	assert.match(idsPreview, /queue num 4 bypass/);
+	assert.doesNotMatch(renderNftables(l7), /nginxions_ids/);
 });
 
 test("CLI toggles analytics, network pack mode and settings, and prints JSON", async () => {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -50,6 +51,7 @@ var defaults = map[string]map[string]any{
 		"synproxy": true, "maxNewConnectionsPerSec": 200, "synFloodPps": 20000,
 		"portScanThreshold": 20, "conntrackMax": 200000, "banDurationMinutes": 10,
 	},
+	"ids-ips": {"engine": "suricata", "inline": false, "ruleSet": "et-open"},
 }
 
 // Load reads modules.json. A missing file means an L7-only host with no network packs enabled.
@@ -83,7 +85,7 @@ func Validate(file *File) error {
 		if mod.Mode != "" && !validModes[mod.Mode] {
 			return fmt.Errorf("%s.mode must be off|learn|monitor|prevent", id)
 		}
-		if id != "l3-guard" && id != "l4-flow" {
+		if id != "l3-guard" && id != "l4-flow" && id != "ids-ips" {
 			continue
 		}
 		if mod.Mode == "" {
@@ -100,6 +102,8 @@ func Validate(file *File) error {
 	}
 	return nil
 }
+
+var ruleSetRe = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
 func validateSettings(id string, settings map[string]any) error {
 	ranges := map[string][2]float64{
@@ -121,6 +125,22 @@ func validateSettings(id string, settings map[string]any) error {
 		if full == "l3-guard:rpFilter" {
 			if s, ok := value.(string); !ok || (s != "off" && s != "loose" && s != "strict") {
 				return fmt.Errorf("%s.%s must be off|loose|strict", id, key)
+			}
+		}
+		if full == "ids-ips:inline" {
+			if _, ok := value.(bool); !ok {
+				return fmt.Errorf("%s.%s must be a boolean", id, key)
+			}
+		}
+		if full == "ids-ips:engine" {
+			if s, ok := value.(string); !ok || s != "suricata" {
+				return fmt.Errorf("%s.%s must be suricata", id, key)
+			}
+		}
+		if full == "ids-ips:ruleSet" {
+			s, ok := value.(string)
+			if !ok || !ruleSetRe.MatchString(s) {
+				return fmt.Errorf("%s.%s must match %s", id, key, ruleSetRe.String())
 			}
 		}
 	}
@@ -186,6 +206,21 @@ func (f File) L3Guard() L3Guard {
 		FragmentGuard:  f.boolSetting("l3-guard", "fragmentGuard"),
 		ICMPRatePerSec: f.intSetting("l3-guard", "icmpRatePerSec"),
 		IPv6Guard:      f.boolSetting("l3-guard", "ipv6Guard"),
+	}
+}
+
+// IDS configures the optional Suricata sensor driven by the ids-ips pack.
+type IDS struct {
+	Mode    string
+	Inline  bool
+	RuleSet string
+}
+
+func (f File) IDS() IDS {
+	return IDS{
+		Mode:    f.mode("ids-ips"),
+		Inline:  f.boolSetting("ids-ips", "inline"),
+		RuleSet: f.strSetting("ids-ips", "ruleSet"),
 	}
 }
 

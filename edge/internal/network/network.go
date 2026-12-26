@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -60,6 +61,27 @@ type Config struct {
 	Zones         map[string]Zone `json:"zones"`
 	Rules         []Rule          `json:"rules"`
 	NAT           NAT             `json:"nat,omitempty"`
+}
+
+// Interfaces returns the sorted unique interface names of all zones.
+func (c Config) Interfaces() []string {
+	names := make([]string, 0, len(c.Zones))
+	for name := range c.Zones {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	seen := map[string]bool{}
+	var out []string
+	for _, name := range names {
+		for _, iface := range c.Zones[name].Interfaces {
+			if !seen[iface] {
+				seen[iface] = true
+				out = append(out, iface)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Load reads the optional network.json; a missing file means no forward policy (off).

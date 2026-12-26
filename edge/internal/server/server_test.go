@@ -13,6 +13,7 @@ import (
 
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
+	"nginxions/edge/internal/ids"
 	"nginxions/edge/internal/state"
 )
 
@@ -140,6 +141,51 @@ func TestNetworkForwardPolicyHTTP(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid network config should fail with 400: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHandleIDSRespectsModeAndBansInPrevent(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "modules.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent","settings":{"banDurationMinutes":5}},"ids-ips":{"mode":"prevent"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := state.New(t.TempDir(), okEnforcer{}, time.Minute)
+	s := &Server{ConfigPath: cfgPath, Manager: m, Detector: detect.New(cfg.L4Flow())}
+	ctx := context.Background()
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	alert := ids.Alert{Time: now, SrcIP: "203.0.113.7", DestIP: "198.51.100.1", DestPort: 80, Proto: "tcp", Signature: "ET TEST", SignatureID: 42, Severity: 1, Action: "allowed"}
+
+	s.SetIDSConfig(config.IDS{Mode: "monitor", RuleSet: "et-open"})
+	d, ban, err := s.HandleIDS(ctx, alert)
+	if err != nil || d.Action != "alert" || ban != nil {
+		t.Fatalf("monitor alert: d=%+v ban=%v err=%v", d, ban, err)
+	}
+	if st, _ := m.Status(); len(st.Bans) != 0 {
+		t.Fatalf("monitor must not ban: %+v", st.Bans)
+	}
+
+	s.SetIDSConfig(config.IDS{Mode: "prevent", RuleSet: "et-open"})
+	d, ban, err = s.HandleIDS(ctx, alert)
+	if err != nil || d.Action != "block" || ban == nil || ban.IP != "203.0.113.7" {
+		t.Fatalf("prevent should ban: d=%+v ban=%v err=%v", d, ban, err)
+	}
+	if ban.Reason != "IDS/ids:ET TEST" || ban.ExpiresAt.Sub(ban.AddedAt) != 5*time.Minute {
+		t.Fatalf("unexpected ban: %+v", ban)
+	}
+	// Second alert for an already banned IP must not re-add/extend the ban.
+	if _, ban2, err := s.HandleIDS(ctx, alert); err != nil || ban2 != nil {
+		t.Fatalf("already banned IP must be skipped: %v %v", ban2, err)
+	}
+	low := alert
+	low.SrcIP = "203.0.113.8"
+	low.Severity = 3
+	if d, ban3, err := s.HandleIDS(ctx, low); err != nil || d.Action != "alert" || ban3 != nil {
+		t.Fatalf("low-severity alert must not ban: %+v %v %v", d, ban3, err)
 	}
 }
 

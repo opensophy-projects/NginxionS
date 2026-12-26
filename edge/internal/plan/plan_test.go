@@ -66,6 +66,48 @@ func TestPlanWithNetworkForwardPolicy(t *testing.T) {
 	}
 }
 
+func TestPlanIDSInlineQueue(t *testing.T) {
+	netCfg := network.Config{
+		Mode: "prevent", DefaultAction: "drop",
+		Zones: map[string]network.Zone{"wan": {Interfaces: []string{"eth0"}}, "lan": {Interfaces: []string{"eth1"}}},
+		Rules: []network.Rule{{From: "lan", To: "wan", Protocol: "any", Action: "accept"}},
+	}
+	if err := network.Validate(&netCfg); err != nil {
+		t.Fatal(err)
+	}
+	inline := mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"prevent","settings":{"inline":true}}}}`)
+	r := BuildWithNetwork(inline, netCfg)
+	for _, want := range []string{
+		"table inet nginxions_ids",
+		`iifname { "eth0", "eth1" } oifname { "eth0", "eth1" } counter queue num 4 bypass`,
+		`iifname { "eth0", "eth1" } counter queue num 4 bypass`,
+		"type filter hook forward priority -10; policy accept",
+	} {
+		if !strings.Contains(r.Nftables, want) {
+			t.Errorf("inline plan missing %q:\n%s", want, r.Nftables)
+		}
+	}
+	if strings.Contains(r.Nftables, "drop") && !strings.Contains(r.Nftables, "ids-ips") {
+		t.Fatalf("unexpected plan:\n%s", r.Nftables)
+	}
+
+	monitor := mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"monitor","settings":{"inline":true}}}}`)
+	if strings.Contains(BuildWithNetwork(monitor, netCfg).Nftables, "table inet nginxions_ids {") {
+		t.Fatal("monitor mode must not install inline queue")
+	}
+	passive := mustCfg(t, `{"version":1,"profile":"edge","packs":{"ids-ips":{"mode":"prevent","settings":{"inline":false}}}}`)
+	if strings.Contains(BuildWithNetwork(passive, netCfg).Nftables, "table inet nginxions_ids {") {
+		t.Fatal("passive ids must not install inline queue")
+	}
+	// Without zones the queue covers all forwarded traffic and non-loopback input.
+	noZones := BuildWithNetwork(inline, network.Config{Mode: "off"})
+	for _, want := range []string{"counter queue num 4 bypass", `iifname != "lo" counter queue num 4 bypass`} {
+		if !strings.Contains(noZones.Nftables, want) {
+			t.Errorf("no-zone inline plan missing %q:\n%s", want, noZones.Nftables)
+		}
+	}
+}
+
 func buildConfigL7(t *testing.T) config.File {
 	t.Helper()
 	return mustCfg(t, `{"version":1,"profile":"l7-only","packs":{}}`)
