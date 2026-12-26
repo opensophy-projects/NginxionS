@@ -148,13 +148,17 @@ func (m *Manager) ConfiguredPlan(cfg config.File) plan.Ruleset { return plan.Bui
 // Apply validates and applies a new ruleset and leaves it Pending until Confirm or Rollback.
 // If the new ruleset is identical to Current, it is confirmed immediately.
 func (m *Manager) Apply(ctx context.Context, cfg config.File) (*plan.Ruleset, *time.Time, error) {
+	return m.ApplyPlan(ctx, plan.Build(cfg))
+}
+
+// ApplyPlan applies an already-built ruleset (including the optional zone/forward policy).
+func (m *Manager) ApplyPlan(ctx context.Context, next plan.Ruleset) (*plan.Ruleset, *time.Time, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s, err := m.load()
 	if err != nil {
 		return nil, nil, err
 	}
-	next := plan.Build(cfg)
 	if s.Current != nil && s.Current.Revision == next.Revision && s.Pending == nil {
 		return s.Current, nil, nil
 	}
@@ -166,7 +170,6 @@ func (m *Manager) Apply(ctx context.Context, cfg config.File) (*plan.Ruleset, *t
 	s.Pending = &next
 	s.PendingUntil = &until
 	s.UpdatedAt = m.Now()
-	s.ConfigProfile = cfg.Profile
 	m.logEntry(&s, "apply", next.Revision)
 	if err := m.save(s); err != nil {
 		return nil, nil, err

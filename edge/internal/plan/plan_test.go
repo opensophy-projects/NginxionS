@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"nginxions/edge/internal/config"
+	"nginxions/edge/internal/network"
 )
 
 func mustCfg(t *testing.T, raw string) config.File {
@@ -27,6 +28,31 @@ func TestPlanNoNetworkPacks(t *testing.T) {
 	if len(r.Revision) != 64 {
 		t.Fatalf("revision must be sha256 hex: %q", r.Revision)
 	}
+}
+
+func TestPlanWithNetworkForwardPolicy(t *testing.T) {
+	netCfg := network.Config{
+		Mode: "prevent", DefaultAction: "drop",
+		Zones: map[string]network.Zone{"wan": {Interfaces: []string{"eth0"}}, "lan": {Interfaces: []string{"eth1"}}},
+		Rules: []network.Rule{{From: "wan", To: "lan", Protocol: "tcp", Ports: []string{"443"}, Action: "accept"}},
+	}
+	if err := network.Validate(&netCfg); err != nil {
+		t.Fatal(err)
+	}
+	r := BuildWithNetwork(buildConfigL7(t), netCfg)
+	for _, want := range []string{"table inet nginxions_fwd", `iifname { "eth0" } oifname { "eth1" } meta l4proto tcp tcp dport { 443 } counter accept`, "counter drop"} {
+		if !strings.Contains(r.Nftables, want) {
+			t.Errorf("missing %q:\n%s", want, r.Nftables)
+		}
+	}
+	if !r.Drops || r.NetworkMode != "prevent" {
+		t.Fatalf("unexpected flags: %+v", r)
+	}
+}
+
+func buildConfigL7(t *testing.T) config.File {
+	t.Helper()
+	return mustCfg(t, `{"version":1,"profile":"l7-only","packs":{}}`)
 }
 
 func TestPlanPreventAndLearn(t *testing.T) {

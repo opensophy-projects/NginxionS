@@ -1,0 +1,14 @@
+{
+  "mode": "prevent",
+  "defaultAction": "drop",
+  "zones": {
+    "wan": { "interfaces": ["eth0"] },
+    "dmz": { "interfaces": ["eth1"] },
+    "lan": { "interfaces": ["eth2"] }
+  },
+  "rules": [
+    { "name": "web-in", "from": "wan", "to": "dmz", "protocol": "tcp", "ports": ["80", "443"], "action": "accept" },
+    { "name": "lan-to-wan", "from": "lan", "to": "wan", "protocol": "any", "action": "accept" },
+    { "name": "lan-to-dmz", "from": "lan", "to": "dmz", "protocol": "any", "action": "accept" }
+  ]
+}

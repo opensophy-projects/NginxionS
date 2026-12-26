@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"nginxions/edge/internal/config"
+	"nginxions/edge/internal/network"
 )
 
 // Ruleset is an immutable plan built from modules.json. Revision is the SHA-256 of the nftables content plus the
@@ -20,6 +21,7 @@ type Ruleset struct {
 	Drops       bool      `json:"drops"`
 	L3Mode      string    `json:"l3Mode"`
 	L4Mode      string    `json:"l4Mode"`
+	NetworkMode string    `json:"networkMode,omitempty"`
 }
 
 func dropSuffix(mode string) string {
@@ -91,8 +93,13 @@ func buildL4(l4 config.L4Flow, lines *[]string) {
 	)
 }
 
-// Build renders the nftables plan for the L3/L4 packs enabled in cfg.
+// Build renders the nftables plan for the L3/L4 packs enabled in cfg (no forward/zone policy).
 func Build(cfg config.File) Ruleset {
+	return BuildWithNetwork(cfg, network.Config{Mode: "off"})
+}
+
+// BuildWithNetwork renders L3/L4 packs plus the optional forward/zone policy.
+func BuildWithNetwork(cfg config.File, netcfg network.Config) Ruleset {
 	l3 := cfg.L3Guard()
 	l4 := cfg.L4Flow()
 	lines := []string{
@@ -110,8 +117,13 @@ func Build(cfg config.File) Ruleset {
 	if len(lines) == 1 {
 		lines = append(lines, "# No network guard packs are enabled.")
 	}
+	netRules := netcfg.RenderNftables()
+	if netRules != "" {
+		lines = append(lines, "", netRules)
+		drops = drops || (netcfg.Mode == "prevent" && strings.Contains(netRules, " drop"))
+	}
 	nft := strings.Join(lines, "\n") + "\n"
-	sum := sha256.Sum256([]byte(cfg.Profile + "\n" + l3.Mode + "\n" + l4.Mode + "\n" + nft))
+	sum := sha256.Sum256([]byte(cfg.Profile + "\n" + l3.Mode + "\n" + l4.Mode + "\n" + netcfg.Mode + "\n" + nft))
 	return Ruleset{
 		Revision:    hex.EncodeToString(sum[:]),
 		Profile:     cfg.Profile,
@@ -120,5 +132,6 @@ func Build(cfg config.File) Ruleset {
 		Drops:       drops,
 		L3Mode:      l3.Mode,
 		L4Mode:      l4.Mode,
+		NetworkMode: netcfg.Mode,
 	}
 }

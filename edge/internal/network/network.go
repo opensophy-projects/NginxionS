@@ -1,0 +1,198 @@
+// Package network holds the edge zone/forward policy. It is deliberately separate from modules.json: zones and
+// interface names are a host/edge concern, while protection packs choose which engine handles them.
+package network
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+var validModes = map[string]bool{"off": true, "learn": true, "monitor": true, "prevent": true}
+var validActions = map[string]bool{"accept": true, "drop": true}
+var ifaceRe = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,15}$`)
+var portRe = regexp.MustCompile(`^[1-9][0-9]{0,4}(-[1-9][0-9]{0,4})?$`)
+
+type Zone struct {
+	Interfaces []string `json:"interfaces"`
+}
+
+type Rule struct {
+	Name     string   `json:"name"`
+	From     string   `json:"from"`
+	To       string   `json:"to"`
+	Protocol string   `json:"protocol"`
+	Ports    []string `json:"ports,omitempty"`
+	Action   string   `json:"action"`
+}
+
+type Config struct {
+	Mode          string          `json:"mode"`
+	DefaultAction string          `json:"defaultAction"`
+	Zones         map[string]Zone `json:"zones"`
+	Rules         []Rule          `json:"rules"`
+}
+
+// Load reads the optional network.json; a missing file means no forward policy (off).
+func Load(path string) (Config, error) {
+	if path == "" {
+		return Config{Mode: "off"}, nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return Config{Mode: "off"}, nil
+	}
+	if err != nil {
+		return Config{}, fmt.Errorf("read %s: %w", path, err)
+	}
+	var cfg Config
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return Config{}, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if err := Validate(&cfg); err != nil {
+		return Config{}, fmt.Errorf("%s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+func Validate(c *Config) error {
+	if c.Mode == "" {
+		c.Mode = "off"
+	}
+	if !validModes[c.Mode] {
+		return fmt.Errorf("mode must be off|learn|monitor|prevent")
+	}
+	if c.DefaultAction == "" {
+		c.DefaultAction = "drop"
+	}
+	if c.Mode != "off" && c.DefaultAction != "accept" && c.DefaultAction != "drop" {
+		return fmt.Errorf("defaultAction must be accept|drop")
+	}
+	if c.Zones == nil {
+		c.Zones = map[string]Zone{}
+	}
+	seen := map[string]string{}
+	for zoneName, zone := range c.Zones {
+		if zoneName == "" || len(zone.Interfaces) == 0 {
+			return fmt.Errorf("zone %q has no interfaces", zoneName)
+		}
+		for _, iface := range zone.Interfaces {
+			if !ifaceRe.MatchString(iface) {
+				return fmt.Errorf("zone %q: invalid interface %q", zoneName, iface)
+			}
+			if prev, ok := seen[iface]; ok {
+				return fmt.Errorf("interface %q is in zones %q and %q", iface, prev, zoneName)
+			}
+			seen[iface] = zoneName
+		}
+	}
+	for i, r := range c.Rules {
+		if r.From == "" || r.To == "" || r.From == r.To {
+			return fmt.Errorf("rule %d: from/to must be different zones", i)
+		}
+		if _, ok := c.Zones[r.From]; !ok {
+			return fmt.Errorf("rule %d: unknown zone %q", i, r.From)
+		}
+		if _, ok := c.Zones[r.To]; !ok {
+			return fmt.Errorf("rule %d: unknown zone %q", i, r.To)
+		}
+		if r.Protocol == "" {
+			r.Protocol = "any"
+			c.Rules[i].Protocol = "any"
+		}
+		if r.Protocol != "any" && r.Protocol != "tcp" && r.Protocol != "udp" && r.Protocol != "icmp" && r.Protocol != "icmpv6" {
+			return fmt.Errorf("rule %d: protocol must be any|tcp|udp|icmp|icmpv6", i)
+		}
+		if !validActions[r.Action] {
+			return fmt.Errorf("rule %d: action must be accept|drop", i)
+		}
+		if len(r.Ports) > 0 && r.Protocol != "tcp" && r.Protocol != "udp" {
+			return fmt.Errorf("rule %d: ports are only valid for tcp/udp", i)
+		}
+		for _, p := range r.Ports {
+			if !portRe.MatchString(p) {
+				return fmt.Errorf("rule %d: invalid port %q", i, p)
+			}
+			parts := strings.Split(p, "-")
+			for _, part := range parts {
+				n, _ := strconv.Atoi(part)
+				if n < 1 || n > 65535 {
+					return fmt.Errorf("rule %d: port %q out of range", i, p)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func quoteList(values []string) string {
+	quoted := make([]string, len(values))
+	for i, v := range values {
+		quoted[i] = fmt.Sprintf("%q", v)
+	}
+	return strings.Join(quoted, ", ")
+}
+
+func zoneExpr(c Config, zone string) string {
+	return fmt.Sprintf("iifname { %s }", quoteList(c.Zones[zone].Interfaces))
+}
+
+func renderRule(c Config, r Rule) string {
+	parts := []string{zoneExpr(c, r.From)}
+	parts = append(parts, fmt.Sprintf("oifname { %s }", quoteList(c.Zones[r.To].Interfaces)))
+	switch r.Protocol {
+	case "tcp", "udp":
+		parts = append(parts, "meta l4proto "+r.Protocol)
+		if len(r.Ports) > 0 {
+			parts = append(parts, fmt.Sprintf("%s dport { %s }", r.Protocol, strings.Join(r.Ports, ", ")))
+		}
+	case "icmp":
+		parts = append(parts, "meta l4proto icmp")
+	case "icmpv6":
+		parts = append(parts, "meta l4proto ipv6-icmp")
+	}
+	verdict := "counter"
+	if c.Mode == "prevent" {
+		verdict = r.Action
+	}
+	parts = append(parts, "counter", verdict)
+	// "counter" may appear twice above when learning; keep one counter in the output
+	if verdict == "counter" {
+		parts = parts[:len(parts)-1]
+	}
+	return "        " + strings.Join(parts, " ")
+}
+
+// RenderNftables returns the forward policy ruleset, or an empty string when the network policy is off.
+func (c Config) RenderNftables() string {
+	if c.Mode == "" || c.Mode == "off" || len(c.Zones) == 0 {
+		return ""
+	}
+	lines := []string{
+		fmt.Sprintf("# zones/forward policy (mode %s, default %s)", c.Mode, c.DefaultAction),
+		"table inet nginxions_fwd {",
+		"    chain forward {",
+		"        type filter hook forward priority filter; policy accept;",
+	}
+	if c.Mode == "prevent" {
+		lines = append(lines, "        ct state established,related counter accept")
+	} else {
+		lines = append(lines, "        ct state established,related counter")
+	}
+	for _, r := range c.Rules {
+		lines = append(lines, renderRule(c, r))
+	}
+	if c.DefaultAction == "drop" {
+		if c.Mode == "prevent" {
+			lines = append(lines, "        counter drop")
+		} else {
+			lines = append(lines, fmt.Sprintf("        # default drop is not enforced in mode %s", c.Mode))
+		}
+	}
+	lines = append(lines, "    }", "}")
+	return strings.Join(lines, "\n") + "\n"
+}

@@ -17,6 +17,7 @@ import (
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
 	"nginxions/edge/internal/enforcer"
+	"nginxions/edge/internal/network"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/server"
 	"nginxions/edge/internal/state"
@@ -24,6 +25,7 @@ import (
 
 func main() {
 	configPath := flag.String("config", "/data/nginxions/modules.json", "module configuration written by nginxions CLI/API")
+	networkPath := flag.String("network-config", "/etc/nginxions/edge/network.json", "zones and forward policy configuration")
 	stateDir := flag.String("state-dir", "/var/lib/nginxions/edge", "directory of the transactional state journal")
 	socket := flag.String("socket", "/run/nginxions-edge/edge.sock", "Unix socket of the HTTP control API")
 	confirmWindow := flag.Duration("confirm-window", 30*time.Second, "time to confirm an applied ruleset before rollback")
@@ -39,7 +41,11 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		fmt.Print(plan.Build(cfg).Nftables)
+		netCfg, err := network.Load(*networkPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Print(plan.BuildWithNetwork(cfg, netCfg).Nftables)
 		return
 	}
 
@@ -58,7 +64,7 @@ func main() {
 		log.Fatal(err)
 	}
 	manager := state.New(*stateDir, e, *confirmWindow)
-	srv := &server.Server{ConfigPath: *configPath, Manager: manager, Detector: detect.New(cfg.L4Flow())}
+	srv := &server.Server{ConfigPath: *configPath, NetworkConfigPath: *networkPath, Manager: manager, Detector: detect.New(cfg.L4Flow())}
 
 	if err := os.MkdirAll(filepath.Dir(*socket), 0o750); err != nil {
 		log.Fatalf("create socket directory: %v", err)

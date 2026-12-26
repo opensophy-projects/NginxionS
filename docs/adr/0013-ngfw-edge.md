@@ -50,6 +50,13 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
 10. **Первый production-срез.** Узкая область — `l3-guard` + `l4-flow` на edge-хосте: план/apply/confirm/rollback,
     eBPF ban map и nftables-энфорсер, learning monitor/prevent, журнал и тесты атак. Затем `l2-guard`,
     `l5-tls`/`l6-guard`, `ids-ips`, `dns-guard`/`behavior`, M5–M6 (маршрутизация/зоны, пилот NGFW).
+11. **Зоны и транзит.** `network.json` (рядом с `modules.json`, по умолчанию
+    `/etc/nginxions/edge/network.json`) описывает зоны (`wan`, `dmz`, `lan`) как наборы интерфейсов и правила
+    `from`/`to` (протокол, порты, `accept`/`drop`). Edge рендерит отдельную таблицу `inet nginxions_fwd` с хуком
+    `forward`: stateful `ct state established,related`, затем правила зон и `defaultAction`. В `prevent` правила
+    исполняются и default-drop режет запрещённый транзит; в `learn`/`monitor` только считаются пакеты без вердикта.
+    Без `network.json` транзитная политика выключена (`off`) и поведение L7-only не меняется. Пример —
+    `edge/examples/network.json`.
 
 ## Последствия
 

@@ -43,11 +43,16 @@ docker run --rm -v "$PWD/edge:/src" -w /src golang:1.25-alpine go test ./...
 ```bash
 nginxions-edge \
   --config /data/nginxions/modules.json \
+  --network-config /etc/nginxions/edge/network.json \
   --state-dir /var/lib/nginxions/edge \
   --socket /run/nginxions-edge/edge.sock \
   --confirm-window 30s \
   --xdp-interface eth0
 ```
+
+`network.json` задаёт зоны (`wan`, `dmz`, `lan`) по интерфейсам и правила `forward` между зонами. Без файла
+сетевой forward-политики нет; пример — `edge/examples/network.json`. В режиме `prevent` политика режет
+запрещённый транзит и default-drop, в `learn`/`monitor` только считает и комментирует без drop.
 
 Предпросмотр без прав:
 

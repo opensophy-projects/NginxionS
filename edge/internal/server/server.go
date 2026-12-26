@@ -9,14 +9,16 @@ import (
 
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
+	"nginxions/edge/internal/network"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/state"
 )
 
 type Server struct {
-	ConfigPath string
-	Manager    *state.Manager
-	Detector   *detect.Observer
+	ConfigPath        string
+	NetworkConfigPath string
+	Manager           *state.Manager
+	Detector          *detect.Observer
 }
 
 func (s *Server) Handler() http.Handler {
@@ -63,7 +65,11 @@ func (s *Server) loadPlan() (config.File, plan.Ruleset, error) {
 	if err != nil {
 		return config.File{}, plan.Ruleset{}, err
 	}
-	return cfg, plan.Build(cfg), nil
+	netCfg, err := network.Load(s.NetworkConfigPath)
+	if err != nil {
+		return config.File{}, plan.Ruleset{}, err
+	}
+	return cfg, plan.BuildWithNetwork(cfg, netCfg), nil
 }
 
 func (s *Server) getPlan(w http.ResponseWriter, _ *http.Request) {
@@ -81,7 +87,12 @@ func (s *Server) apply(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	p, until, err := s.Manager.Apply(r.Context(), cfg)
+	netCfg, err := network.Load(s.NetworkConfigPath)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	p, until, err := s.Manager.ApplyPlan(r.Context(), plan.BuildWithNetwork(cfg, netCfg))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

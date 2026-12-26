@@ -58,6 +58,53 @@ func TestApplyConfirmRollbackHTTP(t *testing.T) {
 	}
 }
 
+func TestNetworkForwardPolicyHTTP(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "modules.json")
+	if err := os.WriteFile(cfgPath, []byte(`{"version":1,"profile":"edge","packs":{"l3-guard":{"mode":"monitor"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	netPath := filepath.Join(dir, "network.json")
+	netCfg := `{"mode":"prevent","defaultAction":"drop","zones":{"wan":{"interfaces":["eth0"]},"lan":{"interfaces":["eth1"]}},"rules":[{"name":"web","from":"wan","to":"lan","protocol":"tcp","ports":["443"],"action":"accept"}]}`
+	if err := os.WriteFile(netPath, []byte(netCfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := state.New(t.TempDir(), okEnforcer{}, time.Minute)
+	s := &Server{ConfigPath: cfgPath, NetworkConfigPath: netPath, Manager: m}
+	h := s.Handler()
+
+	req := httptest.NewRequest("GET", "/plan", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "nginxions_fwd") || !strings.Contains(rec.Body.String(), `iifname { \"eth0\" } oifname { \"eth1\" }`) {
+		t.Fatalf("plan: %d %s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest("POST", "/apply", strings.NewReader(""))
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("apply: %d %s", rec.Code, rec.Body.String())
+	}
+	st, err := m.Status()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Pending == nil || st.Pending.NetworkMode != "prevent" || !st.Pending.Drops {
+		t.Fatalf("pending ruleset missing forward policy: %+v", st.Pending)
+	}
+
+	if err := os.WriteFile(netPath, []byte(`{"mode":"prevent","zones":{"wan":{"interfaces":["eth0"]}},"rules":[{"from":"wan","to":"nope","protocol":"any","action":"accept"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	req = httptest.NewRequest("POST", "/apply", strings.NewReader(""))
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid network config should fail with 400: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestL4ObservePreventCreatesBan(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "modules.json")
