@@ -169,4 +169,41 @@ if ! grep -q '10\.0\.1\.1\..* > 10\.0\.1\.2\.8080' "$WORK/tcpdump.txt"; then
 	exit 1
 fi
 
+# --- capture -> L4 detector -> ban -> forward drop end-to-end -------------------------------------------------------
+kill "$EDGE_PID" 2>/dev/null || true
+wait "$EDGE_PID" 2>/dev/null || true
+unset EDGE_PID
+cat > "$WORK/modules.json" <<'EOF'
+{"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent","settings":{"synFloodPps":1000000,"maxNewConnectionsPerSec":1000000,"portScanThreshold":4,"banDurationMinutes":10}}}}
+EOF
+cat > "$WORK/network.json" <<'EOF'
+{"mode":"prevent","defaultAction":"drop","zones":{"lan":{"interfaces":["cli0"]},"dmz":{"interfaces":["srv0"]}},"rules":[{"name":"allow-8080","from":"lan","to":"dmz","protocol":"tcp","ports":["8080"],"action":"accept"}]}
+EOF
+"$BIN" --config "$WORK/modules.json" --network-config "$WORK/network.json" --state-dir "$WORK/state" --socket "$SOCK" --confirm-window 60s --capture-interfaces cli0 >"$WORK/edge-capture.log" 2>&1 &
+EDGE_PID=$!
+for _ in $(seq 1 50); do
+	if curl -fsS --unix-socket "$SOCK" "$API/healthz" >/dev/null 2>&1; then break; fi
+	sleep 0.1
+done
+api GET /healthz >/dev/null
+expect_status 202 POST /apply
+expect_status 200 POST /confirm
+expect_open 8080 "before captured scan"
+for p in 9001 9002 9003; do
+	ip netns exec cli nc -w 1 10.0.1.2 "$p" </dev/null >/dev/null 2>&1 || true
+done
+banned=0
+for _ in $(seq 1 30); do
+	if api GET /bans | grep -q '"10.0.0.2"'; then banned=1; break; fi
+	sleep 0.1
+done
+if [ "$banned" != 1 ]; then
+	echo "FAIL: captured port scan did not create a ban:" >&2
+	cat "$WORK/edge-capture.log" >&2
+	exit 1
+fi
+expect_closed 8080 "after captured port-scan ban"
+expect_status 200 DELETE /bans/10.0.0.2
+expect_open 8080 "after unban of captured port scan"
+
 echo "PRIVILEGED_FORWARD_INTEGRATION_OK"

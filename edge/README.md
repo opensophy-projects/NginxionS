@@ -93,8 +93,9 @@ scripts/test-edge-privileged.sh
 загрузку XDP-объекта через `bpftool loadall`/`pinmaps` с проверкой, что бан из `XDP.Ban` роняет ICMP от veth-peer
 в отдельном netns (а `Unban` возвращает связь), и end-to-end транзит между netns `cli` и `srv` через edge-хост
 (зоны `lan`/`dmz`, `forward`, default drop, apply/confirm/rollback, бан в forward-цепочке и его сохранение при
-пересоздании таблиц, DNAT port-forward и masquerade). Проверяется, что повторное применение не дублирует правила,
-а rollback без истории удаляет все таблицы `nginxions_*`. Контейнеру нужен смонтированный bpffs
+пересоздании таблиц, DNAT port-forward и masquerade, а также захват `--capture-interfaces` → детектор порт-скана →
+бан → блокировка forward-трафика и корректное завершение по SIGTERM). Проверяется, что повторное применение не
+дублирует правила, а rollback без истории удаляет все таблицы `nginxions_*`. Контейнеру нужен смонтированный bpffs
 (`mount -t bpf bpf /sys/fs/bpf`, скрипт делает это сам) и `clang`/`bpftool` для сборки и загрузки XDP.
 
 Каждый план начинается с атомарного пересоздания управляемых таблиц (`nginxions_l3`, `nginxions_l4`,
