@@ -105,7 +105,9 @@ func main() {
 					return
 				}
 				for _, d := range detections {
-					log.Printf("l4 detection: %s %s src=%s action=%s", d.Layer, d.Attack, d.Entity, d.Action)
+					if d.Action != "block" {
+						log.Printf("l4 detection: %s %s src=%s action=%s", d.Layer, d.Attack, d.Entity, d.Action)
+					}
 				}
 				for _, b := range bans {
 					log.Printf("l4 ban: %s until %s reason=%s", b.IP, b.ExpiresAt.Format(time.RFC3339), b.Reason)

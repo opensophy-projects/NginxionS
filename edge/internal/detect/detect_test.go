@@ -37,6 +37,37 @@ func TestModesAndThresholds(t *testing.T) {
 	}
 }
 
+func TestSourceTableIsBoundedAndPruned(t *testing.T) {
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+	cfg := config.L4Flow{Mode: "monitor", SynFloodPps: 1000, MaxNewConnectionsPerSec: 1000, PortScanThreshold: 100}
+	o := New(cfg)
+	o.maxSources = 2
+	o.Observe(Event{Time: now, SrcIP: "192.0.2.1", DstPort: 80, SYN: true})
+	o.Observe(Event{Time: now, SrcIP: "192.0.2.2", DstPort: 80, SYN: true})
+	// Table is full and both entries are fresh: a new source is ignored instead of growing memory.
+	o.Observe(Event{Time: now.Add(time.Second), SrcIP: "192.0.2.3", DstPort: 80, SYN: true})
+	if len(o.sources) != 2 {
+		t.Fatalf("source table must stay bounded, got %d", len(o.sources))
+	}
+	if _, ok := o.sources["192.0.2.3"]; ok {
+		t.Fatal("new source over the cap must not be stored")
+	}
+	// After the idle interval old sources are pruned and new ones are accepted again.
+	o.Observe(Event{Time: now.Add(sourceIdle + time.Minute), SrcIP: "192.0.2.3", DstPort: 80, SYN: true})
+	if _, ok := o.sources["192.0.2.3"]; !ok || len(o.sources) != 1 {
+		t.Fatalf("idle sources must be pruned, got %d", len(o.sources))
+	}
+
+	// Flood windows are capped at threshold+1 entries per source.
+	for i := 0; i < 50; i++ {
+		o.Observe(Event{Time: now.Add(sourceIdle + 2*time.Minute + time.Duration(i)*time.Millisecond), SrcIP: "192.0.2.3", DstPort: 80, SYN: true, NewConnection: true})
+	}
+	st := o.sources["192.0.2.3"]
+	if len(st.syn) > cfg.SynFloodPps+1 || len(st.newConns) > cfg.MaxNewConnectionsPerSec+1 || len(st.ports) > cfg.PortScanThreshold+1 {
+		t.Fatalf("per-source state must be capped: syn=%d new=%d ports=%d", len(st.syn), len(st.newConns), len(st.ports))
+	}
+}
+
 func TestPortScanAndOff(t *testing.T) {
 	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
 	o := New(config.L4Flow{Mode: "monitor", SynFloodPps: 1000, MaxNewConnectionsPerSec: 1000, PortScanThreshold: 3})

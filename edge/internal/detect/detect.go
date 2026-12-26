@@ -44,18 +44,34 @@ type sourceState struct {
 	bytes    int64
 }
 
+const (
+	defaultMaxSources = 65536
+	sourceIdle        = 5 * time.Minute
+)
+
 type Observer struct {
-	mu      sync.Mutex
-	cfg     config.L4Flow
-	sources map[string]*sourceState
-	Now     func() time.Time
+	mu         sync.Mutex
+	cfg        config.L4Flow
+	sources    map[string]*sourceState
+	lastPrune  time.Time
+	maxSources int
+	Now        func() time.Time
 }
 
 func New(cfg config.L4Flow) *Observer {
 	return &Observer{
-		cfg:     cfg,
-		sources: map[string]*sourceState{},
-		Now:     func() time.Time { return time.Now().UTC() },
+		cfg:        cfg,
+		sources:    map[string]*sourceState{},
+		maxSources: defaultMaxSources,
+		Now:        func() time.Time { return time.Now().UTC() },
+	}
+}
+
+func (o *Observer) pruneSources(now time.Time) {
+	for ip, st := range o.sources {
+		if now.Sub(st.lastSeen) > sourceIdle {
+			delete(o.sources, ip)
+		}
 	}
 }
 
@@ -94,8 +110,21 @@ func (o *Observer) Observe(ev Event) []Detection {
 	if o.cfg.Mode == "off" || o.cfg.Mode == "" {
 		return nil
 	}
+	if o.lastPrune.IsZero() {
+		o.lastPrune = ev.Time
+	} else if ev.Time.Sub(o.lastPrune) >= time.Minute {
+		o.pruneSources(ev.Time)
+		o.lastPrune = ev.Time
+	}
 	st := o.sources[ev.SrcIP]
 	if st == nil {
+		// Bound memory against spoofed-source floods: prune idle sources and cap the table size.
+		if o.maxSources > 0 && len(o.sources) >= o.maxSources {
+			o.pruneSources(ev.Time)
+			if len(o.sources) >= o.maxSources {
+				return nil
+			}
+		}
 		st = &sourceState{ports: map[int]time.Time{}}
 		o.sources[ev.SrcIP] = st
 	}
@@ -103,14 +132,18 @@ func (o *Observer) Observe(ev Event) []Detection {
 	if ev.Bytes > 0 {
 		st.bytes += ev.Bytes
 	}
-	if ev.SYN {
+	// Sliding windows only need enough samples to exceed the configured threshold; capping keeps per-source
+	// state bounded during floods.
+	if ev.SYN && (o.cfg.SynFloodPps <= 0 || len(st.syn) <= o.cfg.SynFloodPps) {
 		st.syn = append(st.syn, ev.Time)
 	}
-	if ev.NewConnection {
+	if ev.NewConnection && (o.cfg.MaxNewConnectionsPerSec <= 0 || len(st.newConns) <= o.cfg.MaxNewConnectionsPerSec) {
 		st.newConns = append(st.newConns, ev.Time)
 	}
-	if ev.DstPort > 0 {
-		st.ports[ev.DstPort] = ev.Time
+	if ev.DstPort > 0 && o.cfg.PortScanThreshold > 0 {
+		if _, ok := st.ports[ev.DstPort]; ok || len(st.ports) < o.cfg.PortScanThreshold+1 {
+			st.ports[ev.DstPort] = ev.Time
+		}
 	}
 	oneSecond := ev.Time.Add(-time.Second)
 	st.syn = prune(st.syn, oneSecond)
