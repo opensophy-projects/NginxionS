@@ -1,0 +1,18 @@
+http:
+  routers:
+    test:
+      rule: Host(`edge.test`) || Host(`watch.test`)
+      middlewares: [appsec]
+      service: app
+  services:
+    app:
+      loadBalancer:
+        servers:
+        - url: http://app:8000
+  middlewares:
+    appsec:
+      forwardAuth:
+        address: http://edge:9080/check
+        trustForwardHeader: false
+        forwardBody: true
+        maxBodySize: 65536

@@ -16,6 +16,8 @@ import { migrateUp } from "./migrate.js";
 import { bootstrap as bootstrapAcmeServers } from "./nginxions/acme/servers.js";
 import { bootstrap as bootstrapBlockPage } from "./nginxions/block-page.js";
 import { bootstrap as bootstrapCrowdsec } from "./nginxions/crowdsec/index.js";
+// NginxionS: CrowdSec/open-appsec L7 bans projected to the host nginxions-edge (nftables + XDP)
+import { start as startEdgeSync } from "./nginxions/crowdsec/edge-sync.js";
 import { bootstrap as bootstrapGeo } from "./nginxions/geo/index.js";
 import { start as startEventIngest } from "./nginxions/events/ingest.js";
 import { start as startLearning } from "./nginxions/learning/index.js";
@@ -26,6 +28,7 @@ import { start as startClusterMember } from "./nginxions/nodes/member.js";
 import { startFilesLog } from "./nginxions/waf/files.js";
 import { start as startNotifications } from "./nginxions/notifications/index.js";
 import { bootstrap as bootstrapPki } from "./nginxions/pki/index.js";
+import { currentConfig as currentModuleConfig } from "./nginxions/modules/store.js";
 import { bootstrap as bootstrapWafAgent } from "./nginxions/waf/agent-settings.js";
 import { startAgentMetrics } from "./nginxions/waf/metrics.js";
 import { bootstrap as bootstrapWafPolicy } from "./nginxions/waf/policy.js";
@@ -46,6 +49,11 @@ if (process.env.NODE_V8_COVERAGE) {
 }
 
 async function appStart() {
+	const modules = await currentModuleConfig().catch((err) => {
+		logger.warn(`Modules configuration: ${err.message}`);
+		return null;
+	});
+	const moduleActive = (id) => modules?.packs?.[id]?.mode !== "off";
 	return (
 		migrateUp()
 			.then(setup)
@@ -57,13 +65,14 @@ async function appStart() {
 			.then(bootstrapBlockPage)
 			.then(bootstrapCrowdsec)
 			.then(bootstrapGeo)
+			.then(() => moduleActive("analytics") && startAgentMetrics())
 			.then(startEventIngest)
-			.then(startLearning)
-			.then(startLearningSnapshots)
-			.then(startFilesLog)
-			.then(startWafTrials)
-			.then(startAgentMetrics)
-			.then(startNotifications)
+			.then(() => moduleActive("learning") && startLearning())
+			.then(() => moduleActive("learning") && startLearningSnapshots())
+			.then(() => moduleActive("file-security") && startFilesLog())
+			.then(() => moduleActive("l7-waf") && startWafTrials())
+			.then(() => moduleActive("notifications") && startNotifications())
+			.then(() => moduleActive("crowdsec") && startEdgeSync())
 			.then(startClusterMember)
 			.then(getCompiledSchema)
 			.then(() => {

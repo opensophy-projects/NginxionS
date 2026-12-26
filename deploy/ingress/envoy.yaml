@@ -1,0 +1,61 @@
+static_resources:
+  listeners:
+  - name: web
+    address:
+      socket_address: {address: 0.0.0.0, port_value: 8080}
+    filter_chains:
+    - filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: ingress
+          use_remote_address: true
+          route_config:
+            name: web
+            virtual_hosts:
+            - name: app
+              domains: ["*"]
+              routes:
+              - match: {prefix: "/"}
+                route: {cluster: app}
+          http_filters:
+          - name: envoy.filters.http.ext_authz
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+              failure_mode_allow: false
+              status_on_error: {code: ServiceUnavailable}
+              with_request_body:
+                max_request_bytes: 65536
+                allow_partial_message: false
+              allowed_headers:
+                patterns:
+                - safe_regex: {regex: ".+"}
+              http_service:
+                server_uri:
+                  uri: http://edge:9080
+                  cluster: edge
+                  timeout: 4s
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: app
+    type: STRICT_DNS
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: app
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: {address: app, port_value: 8000}
+  - name: edge
+    type: STRICT_DNS
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: edge
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address: {address: edge, port_value: 9080}

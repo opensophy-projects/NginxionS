@@ -13,7 +13,7 @@ afterEach(cleanup);
 
 const page = async () => {
 	await renderApp(<BlockPage />);
-	await settle();
+	await screen.findByRole("button", { name: "HTML" });
 };
 
 /** the text of the page as it is drawn in the preview */

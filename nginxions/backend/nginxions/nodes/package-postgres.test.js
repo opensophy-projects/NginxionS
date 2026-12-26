@@ -300,4 +300,24 @@ describe("packages of nodes on PostgreSQL", { skip: !postgres && "no PostgreSQL 
 		assert.ok(result.offline.length >= 1);
 		assert.equal(result.offline[0].error, "bad");
 	});
+
+	test("a refused package never reloads nginx without the refused host", async (t) => {
+		const { default: nginx } = await import("../../internal/nginx.js");
+		const ids = await knex("nginxions_managed").where({ kind: "proxy_host" }).pluck("local_id");
+		assert.ok(ids.length > 0);
+		const reload = t.mock.method(nginx, "reload", async () => {});
+		let accepted = false;
+		t.mock.method(nginx, "bulkGenerateConfigs", async (_model, _type, hosts, options) => {
+			assert.ok(hosts.length > 0);
+			assert.equal(options.skipReload, true);
+			return hosts.map((_, i) => ({ nginx_online: i !== 0 || accepted }));
+		});
+		await apply.configureHosts(ids);
+		assert.equal(reload.mock.callCount(), 0);
+		accepted = true;
+		await apply.configureHosts(ids);
+		assert.equal(reload.mock.callCount(), 1);
+		await apply.configureHosts([]);
+		assert.equal(reload.mock.callCount(), 2);
+	});
 });

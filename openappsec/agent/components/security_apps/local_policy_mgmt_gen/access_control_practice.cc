@@ -171,8 +171,9 @@ RateLimitSection::RateLimitSection(
     rules(_rules)
 {
     bool any = asset_name == "Any" && url == "Any" && uri == "Any";
-    string asset_id = any ? "Any" : url+uri;
-    context = any ? "All()" : "assetId(" + asset_id + ")";
+    string asset_id = any ? "" : url + uri;
+    // NginxionS: an empty asset (Kubernetes CRD practice without asset fields) is not assetId() with no parameters
+    context = asset_id.empty() ? "All()" : "assetId(" + asset_id + ")";
 }
 
 void

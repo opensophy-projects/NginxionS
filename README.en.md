@@ -9,6 +9,12 @@
 A reverse proxy on nginx with built-in protection: a machine-learning WAF, CrowdSec, your own certificate
 authority and mTLS, traffic analytics and roles. Everything is set up in one interface and works without the cloud.
 
+NginxionS is developed directly as the basis of an **NGFW** (next-generation firewall): NGINX is one of the
+possible entry points rather than the only proxy, and the local stack can be deployed outside Kubernetes too.
+CLI and GUI will come later; the GUI remains an optional panel that can be disabled, while the core, rules and
+protection work locally and without it. See [docs/roadmap2.md](docs/roadmap2.md) and
+[docs/INGRESS.md](docs/INGRESS.md).
+
 [![CI](https://github.com/opensophy-projects/NginxionS/actions/workflows/ci.yml/badge.svg?branch=work)](https://github.com/opensophy-projects/NginxionS/actions/workflows/ci.yml)
 [![Security](https://github.com/opensophy-projects/NginxionS/actions/workflows/security-weekly.yml/badge.svg)](https://github.com/opensophy-projects/NginxionS/actions/workflows/security-weekly.yml)
 [![Docker](https://img.shields.io/badge/docker-opensophy%2Fnginxions-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/opensophy/nginxions)

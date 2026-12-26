@@ -1,0 +1,24 @@
+[Unit]
+Description=NginxionS Edge (NGFW L2-L7 network perimeter)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nginxions-edge --config /data/nginxions/modules.json --state-dir /var/lib/nginxions/edge --socket /run/nginxions-edge/edge.sock
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/nginxions/edge /run/nginxions-edge
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_BPF
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_BPF
+RuntimeDirectory=nginxions-edge
+RuntimeDirectoryMode=0750
+StateDirectory=nginxions/edge
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target

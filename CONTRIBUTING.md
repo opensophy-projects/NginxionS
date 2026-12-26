@@ -14,6 +14,9 @@
 
 - **Всё из GUI.** Возможность включается и настраивается в интерфейсе. Если нужен compose, `cscli` или ручная
   правка файлов — задача не закончена (что пока осталось в env — `docs/ENV-INVENTORY.md`).
+- **Курс на NGFW.** NginxionS развивается сразу как основа NGFW: NGINX — один из вариантов точки входа, а не
+  единственный прокси. CLI и GUI появятся позже; GUI можно будет отключить, поэтому ядро, политики, правила и
+  защита не должны зависеть от панели и от облака.
 - **Local-first.** Без интернета всё работает; обращение наружу — только опция администратора, с таймаутом;
   недоступный внешний сервис не блокирует запуск.
 - **Код NginxionS** — в `nginxions/backend/nginxions/` и `nginxions/frontend/src/nginxions/`. В файлах upstream (NPMplus) — точечные
@@ -32,7 +35,13 @@ cd nginxions/frontend && pnpm install --frozen-lockfile && pnpm biome ci . --ass
   && node check-locales.cjs && node ../../scripts/check-i18n.mjs && pnpm tsc --noEmit && pnpm vitest run
 shellcheck -S warning scripts/*.sh deploy/*/*.sh
 docker compose -f deploy/compose.yaml config -q
+python3 -m unittest discover -s deploy/ingress
+python3 deploy/ingress/delivery.py --helm path/to/helm --shellcheck path/to/shellcheck --docker
 ```
+
+`delivery.py` проверяет возвращённую из upstream поставку open-appsec: Helm-чарты ingress-nginx и Kong, CRD,
+admission webhook, примеры Compose, Dockerfile, `entry.sh` и отсутствие облачных маркеров. Те же проверки идут
+в задании `delivery` workflow `.github/workflows/ingress.yml`.
 
 ## Коммиты
 

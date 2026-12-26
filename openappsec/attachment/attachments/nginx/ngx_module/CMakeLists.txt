@@ -10,8 +10,9 @@ add_dependencies(ngx_module shmem_ipc_2 osrc_nginx_attachment_util osrc_compress
 
 target_link_libraries(ngx_module shmem_ipc_2 osrc_nginx_attachment_util osrc_compression_utils)
 
-file(GLOB_RECURSE NGINX_DIRS LIST_DIRECTORIES true "/src/nginx/*")
-set(NGX_INCLUDES "/src/nginx")
+set(NGINX_SOURCE_DIR "/src/nginx" CACHE PATH "Configured NGINX source tree including objs/")
+file(GLOB_RECURSE NGINX_DIRS LIST_DIRECTORIES true "${NGINX_SOURCE_DIR}/*")
+set(NGX_INCLUDES "${NGINX_SOURCE_DIR}")
 foreach(dir ${NGINX_DIRS})
     if(IS_DIRECTORY ${dir})
         list(APPEND NGX_INCLUDES ${dir})
