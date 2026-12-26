@@ -461,7 +461,8 @@ const cmdEdge = async (flags, args) => {
 			const arg = rest[i];
 			if (arg === "--ttl") {
 				ttl = Number(rest[++i]);
-				if (!Number.isInteger(ttl) || ttl <= 0) throw new CliError("edge ban: --ttl должен быть целым числом секунд > 0");
+				if (!Number.isInteger(ttl) || ttl <= 0)
+					throw new CliError("edge ban: --ttl должен быть целым числом секунд > 0");
 			} else if (arg === "--reason") {
 				reason = requireArg(rest, ++i, "причина бана");
 			} else throw new CliError(`edge ban: неизвестный аргумент: ${arg}`);

@@ -77,7 +77,9 @@ test("CLI edge status/apply/ban/rollback talk to the edge socket", async () => {
 			calls.push({ method: req.method, path: req.url, body: body ? JSON.parse(body) : null });
 			res.setHeader("Content-Type", "application/json");
 			if (req.url === "/status") {
-				res.end(JSON.stringify({ current: { revision: "abc123" }, pending: null, bans: { "203.0.113.5": {} } }));
+				res.end(
+					JSON.stringify({ current: { revision: "abc123" }, pending: null, bans: { "203.0.113.5": {} } }),
+				);
 			} else if (req.url === "/plan") {
 				res.end(JSON.stringify({ revision: "rev9", nftables: "table inet test {}\n" }));
 			} else if (req.url === "/apply") {

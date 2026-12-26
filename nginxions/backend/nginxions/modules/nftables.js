@@ -77,7 +77,7 @@ const renderL4 = (pack) => {
 	return lines;
 };
 
-const renderIDS = (pack) => [
+const renderIDS = () => [
 	"# ids-ips: inline NFQUEUE fail-open (queue 4)",
 	"table inet nginxions_ids {",
 	"    chain forward {",
@@ -105,7 +105,7 @@ export const renderNftables = (config) => {
 	const l4 = config.packs["l4-flow"];
 	if (l4?.mode && l4.mode !== "off") lines.push("", ...renderL4(l4));
 	const ids = config.packs["ids-ips"];
-	if (ids?.mode === "prevent" && ids.settings?.inline) lines.push("", ...renderIDS(ids));
+	if (ids?.mode === "prevent" && ids.settings?.inline) lines.push("", ...renderIDS());
 	const active = ["l2-guard", "l5-tls", "l6-guard", "dns-guard", "egress-guard"].filter(
 		(id) => config.packs[id]?.mode && config.packs[id].mode !== "off",
 	);

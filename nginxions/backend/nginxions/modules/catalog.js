@@ -131,7 +131,8 @@ export const PACKS = {
 		layer: "L3",
 		kind: "protection",
 		title: "L3 guard",
-		description: "XDP/nftables: source spoofing, uRPF, фрагменты, IP options, ICMP-политика, IPv6 RA/ND. Исполняется nginxions-edge на хосте.",
+		description:
+			"XDP/nftables: source spoofing, uRPF, фрагменты, IP options, ICMP-политика, IPv6 RA/ND. Исполняется nginxions-edge на хосте.",
 		status: "available",
 		modes: MODES,
 		defaultMode: "monitor",
@@ -148,7 +149,8 @@ export const PACKS = {
 		layer: "L4",
 		kind: "protection",
 		title: "L4 flow",
-		description: "nftables/XDP: SYN/UDP флуд, port scan, лимиты соединений, conntrack, synproxy и ban set. Исполняется nginxions-edge на хосте.",
+		description:
+			"nftables/XDP: SYN/UDP флуд, port scan, лимиты соединений, conntrack, synproxy и ban set. Исполняется nginxions-edge на хосте.",
 		status: "available",
 		modes: MODES,
 		defaultMode: "monitor",
@@ -224,7 +226,8 @@ export const PACKS = {
 		layer: "L3–L7",
 		kind: "protection",
 		title: "IDS/IPS (Suricata)",
-		description: "Suricata на nginxions-edge: пассивный IDS (AF_PACKET) и inline IPS (NFQUEUE fail-open), EVE и баны. Исполняется nginxions-edge на хосте.",
+		description:
+			"Suricata на nginxions-edge: пассивный IDS (AF_PACKET) и inline IPS (NFQUEUE fail-open), EVE и баны. Исполняется nginxions-edge на хосте.",
 		status: "available",
 		modes: MODES,
 		defaultMode: "monitor",
@@ -271,7 +274,8 @@ export const PACKS = {
 		layer: "L3/L4",
 		kind: "protection",
 		title: "Egress guard",
-		description: "Default-deny исходящего трафика и allowlist направлений/сервисов по зонам (egress в network.json). Исполняется nginxions-edge на хосте.",
+		description:
+			"Default-deny исходящего трафика и allowlist направлений/сервисов по зонам (egress в network.json). Исполняется nginxions-edge на хосте.",
 		status: "available",
 		modes: MODES,
 		defaultMode: "monitor",
