@@ -253,11 +253,15 @@ if ! grep -qsi "engine started" "$WORK/ids/suricata.log" "$WORK/edge-ids.log" 2>
 	exit 1
 fi
 expect_open 9090 "passive IDS must not drop traffic"
-printf 'GET / HTTP/1.0\r\nHost: test\r\n\r\nNGINXIONS_MALICIOUS' | ip netns exec cli nc -w 2 10.0.1.2 8080 >/dev/null 2>&1 || true
+# Repeat the attack: AF_PACKET capture may miss the first flow while Suricata workers finish starting up.
 banned=0
-for _ in $(seq 1 50); do
-	if api GET /bans | grep -q '"10.0.0.2"'; then banned=1; break; fi
-	sleep 0.1
+for _attempt in $(seq 1 8); do
+	ip netns exec cli curl -s -o /dev/null --max-time 2 -X POST --data 'NGINXIONS_MALICIOUS' http://10.0.1.2:8080/ >/dev/null 2>&1 || true
+	for _ in $(seq 1 25); do
+		if api GET /bans | grep -q '"10.0.0.2"'; then banned=1; break; fi
+		sleep 0.1
+	done
+	[ "$banned" = 1 ] && break
 done
 if [ "$banned" != 1 ]; then
 	echo "FAIL: Suricata alert did not create a ban:" >&2
