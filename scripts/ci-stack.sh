@@ -2,7 +2,7 @@
 # One test of the stack of CI (the matrix "stack" of ci.yml), by name: each runs on a stack of its own, in parallel
 # with the others, on the images of the build (NGINXIONS_REGISTRY, NGINXIONS_VERSION).
 #
-#   smoke-waf        closed-network test with the smoke group waf (WAF of open-appsec, learning)
+#   smoke-waf        closed-network test with the smoke groups waf and sourceban (open-appsec + edge bans)
 #   smoke-crowdsec   closed-network test with the groups crowdsec and migration
 #   smoke-core       closed-network test with the other groups and the interface in a browser
 #   gui              the interface driven like a user, each action checked by its effect (deploy/test/gui-e2e.mjs)
@@ -21,7 +21,7 @@ suite="${1:?the test: smoke-waf, smoke-crowdsec, smoke-core, gui, waf-score, upg
 export COMPOSE_PROJECT_NAME="nginxions-$suite"
 
 case "$suite" in
-  smoke-waf) SMOKE_GROUPS="waf" UI_E2E=0 exec scripts/test-airgap.sh ;;
+  smoke-waf) SMOKE_GROUPS="waf sourceban" UI_E2E=0 exec scripts/test-airgap.sh ;;
   smoke-crowdsec) SMOKE_GROUPS="crowdsec migration" UI_E2E=0 exec scripts/test-airgap.sh ;;
   smoke-core) SMOKE_GROUPS="services hosts rbac events pki certs" UI_E2E=1 exec scripts/test-airgap.sh ;;
   gui) SMOKE_GROUPS="services" UI_E2E=0 GUI_E2E=1 exec scripts/test-airgap.sh ;;

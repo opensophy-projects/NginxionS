@@ -205,6 +205,8 @@ jobs:
         run: scripts/test-go.sh
       - name: Edge control plane (vet, tests)
         run: scripts/test-edge.sh
+      - name: Edge privileged integration (netns/nft/XDP/Suricata/open-appsec bans)
+        run: scripts/test-edge-privileged.sh
       - name: converter of Snort signatures of the agent (JavaScript = Python of upstream)
         run: node --test openappsec/agent/nodes/http_transaction_handler/package/snort_to_ips_local.test.mjs
       - name: Lua modules in nginx (File Security), with LuaJIT

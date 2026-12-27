@@ -24,6 +24,23 @@ read -r -a services <<< "${SERVICES:-nginxions openappsec crowdsec clamav}"
 export SMOKE_GROUPS="${SMOKE_GROUPS:-all}"
 smoke_has() { [ "$SMOKE_GROUPS" = all ] || [[ " ${SMOKE_GROUPS//,/ } " == *" $1 "* ]]; }
 
+# The sourceban smoke group needs a fake edge API on a Unix socket mounted into the backend and the tester.
+FAKE_EDGE_PID=""
+if smoke_has sourceban; then
+  EDGE_BAN_SOCKET_DIR="${EDGE_BAN_SOCKET_DIR:-/tmp/nginxions-edge-bans-$COMPOSE_PROJECT_NAME}"
+  export EDGE_BAN_SOCKET_DIR
+  rm -rf "$EDGE_BAN_SOCKET_DIR"
+  mkdir -p "$EDGE_BAN_SOCKET_DIR"
+  chmod 777 "$EDGE_BAN_SOCKET_DIR"
+  compose+=(-f deploy/test/compose.edge-bans.yaml)
+  command -v node > /dev/null || { echo "FAIL: node is required for the sourceban smoke group" >&2; exit 1; }
+  node scripts/fake-edge.mjs "$EDGE_BAN_SOCKET_DIR/edge.sock" "$EDGE_BAN_SOCKET_DIR/requests.jsonl" > /dev/null 2>&1 &
+  FAKE_EDGE_PID=$!
+  for _ in $(seq 1 50); do [ -S "$EDGE_BAN_SOCKET_DIR/edge.sock" ] && break; sleep 0.1; done
+  [ -S "$EDGE_BAN_SOCKET_DIR/edge.sock" ] || { echo "FAIL: fake edge socket did not appear in $EDGE_BAN_SOCKET_DIR" >&2; exit 1; }
+  chmod 666 "$EDGE_BAN_SOCKET_DIR/edge.sock" "$EDGE_BAN_SOCKET_DIR/requests.jsonl"
+fi
+
 # The learning-profile browser test waits four minutes for real learning data to reach disk. Use the same
 # one-minute learning window for every GUI run, including Nightly. Standalone smoke keeps the normal window.
 if [ "${GUI_E2E:-0}" = 1 ]; then
@@ -74,6 +91,7 @@ collect_coverage() {
 
 cleanup() {
   status=$?
+  [ -n "${FAKE_EDGE_PID:-}" ] && kill "$FAKE_EDGE_PID" 2>/dev/null || true
   audit_logs || true
   if [ $status -ne 0 ]; then
     echo "--- logs (failure) ---"

@@ -246,12 +246,13 @@ flowchart LR
 - **`update/`** — `nginxions-manual.timer` и `nginxions-manual.service` принимают разовые запросы панели на обновление. `nginxions-update.service` запускает хостовый обновлятор, `nginxions-update.timer` планирует ежедневную проверку
 - **`test/`** — закрытый контур, DAST, стенд обучения модели
   - `compose.airgap.yaml` — стек без выхода в интернет
+  - `compose.edge-bans.yaml` — монтирует каталог фейкового Unix-сокета edge в backend и tester для smoke-группы `sourceban`
   - `airgap-network.sh` — проверка TCP-изоляции внутренних сервисов из внешней сети стека
   - `compose.cluster.yaml` — несколько стеков на одной машине (`scripts/test-cluster.sh`): имена контейнеров с именем стека, без опубликованных портов, общая внутренняя сеть `cluster` с постоянными адресами
   - `compose.upgrade-legacy-control.yaml` — запуск старых образов с TCP-интерфейсом `control` на первом шаге теста обновления
   - `compose.upgrade-legacy-root.yaml` — запуск старых образов, которые работали от root, на первом шаге теста обновления
   - `smoke.sh` — сценарии проверки всех функций на этом стеке: общая часть (администратор, хост `test.local`), помощники `ensure_*` и запуск групп; каждая группа — в своём подпроцессе (упавшая не останавливает следующие), время и итог каждого шага — в `/state/smoke-steps.tsv`
-  - `smoke/` — группы smoke (`SMOKE_GROUPS`): `services.sh` (System → Services), `waf.sh` (WAF и обучение), `hosts.sh` (хосты, перенаправления, ACME, потоки, списки доступа), `rbac.sh`, `events.sh` (события, аналитика, уведомления, настройки), `pki.sh` (PKI и mTLS: отзыв, OCSP, короткоживущие, потоки), `certs.sh` (все операции раздела «Сертификаты»: ACME-серверы, свои сертификаты, ЦС, шаблоны, сертификаты PKI, ссылки, mTLS хоста, отказы mTLS одним событием), `crowdsec.sh` (CrowdSec и движки политики в AppSec, syslog), `migration.sh` (перенос из NPM)
+  - `smoke/` — группы smoke (`SMOKE_GROUPS`): `services.sh` (System → Services), `waf.sh` (WAF и обучение), `sourceban.sh` (source ban open-appsec → backend → `POST /bans` edge через фейковый сокет), `hosts.sh` (хосты, перенаправления, ACME, потоки, списки доступа), `rbac.sh`, `events.sh` (события, аналитика, уведомления, настройки), `pki.sh` (PKI и mTLS: отзыв, OCSP, короткоживущие, потоки), `certs.sh` (все операции раздела «Сертификаты»: ACME-серверы, свои сертификаты, ЦС, шаблоны, сертификаты PKI, ссылки, mTLS хоста, отказы mTLS одним событием), `crowdsec.sh` (CrowdSec и движки политики в AppSec, syslog), `migration.sh` (перенос из NPM)
   - `smoke/waf-exceptions.sh` — проверка расширенных условий исключений `x-nginxions` на живом агенте внутри группы `waf`
   - `ui-e2e.mjs` — интерфейс в настоящем браузере (Playwright) после smoke: каждая страница отрисовывается, без ошибок JavaScript и 5xx API, скриншоты в `reports/ui`
   - `gui-e2e.mjs` — интерфейс глазами пользователя (Playwright, тест стека `gui`): каждое действие в GUI (хосты, списки доступа, WAF, баны CrowdSec, редиректы, стримы, сайт по умолчанию, страница блокировки, PKI и mTLS с выпуском и отзывом сертификата доступа, пользователи и роли) проверяется по его результату на сайтах и в API, отчёт в `reports/gui`
@@ -326,7 +327,8 @@ flowchart LR
 - `uninstall.sh` — удаление ресурсов установленного стека с отдельным подтверждением удаления Docker
 - `install-lib.sh` — общие функции установки, удаления и работы с пакетами Docker
 - `offline-bundle.sh` — архив для офлайн-установки с образами, Compose и инструкцией
-- `test-airgap.sh` — тест закрытого контура: поднимает стек без интернета и прогоняет `smoke.sh` (все группы или `SMOKE_GROUPS`), затем проверки после него
+- `test-airgap.sh` — тест закрытого контура: поднимает стек без интернета и прогоняет `smoke.sh` (все группы или `SMOKE_GROUPS`), затем проверки после него; для группы `sourceban` поднимает фейковый edge (`fake-edge.mjs`)
+- `fake-edge.mjs` — минимальный фейковый HTTP API nginxions-edge на Unix-сокете для smoke-группы `sourceban` (`GET/POST /bans`, `DELETE /bans/{ip}` с журналом запросов)
 - `test-installed-broker.sh` — проверка установленного стека в CI через хостовый брокер, включая изоляцию проектов и восстановление управления после остановки сокета
 - `ci-stack.sh` — один тест стека CI по имени (`smoke-waf`, `smoke-crowdsec`, `smoke-core`, `gui`, `waf-score`, `upgrade`, `chaos`, `cluster`, `dast`): матрица `stack` в `ci.yml` гонит их параллельно на своих машинах
 - `ci-level.mjs` (+ `ci-level.test.mjs`) — глубина прогона CI по событию, сообщению коммита и изменённым файлам: `fast`/`full`/`extended`, какие тесты стека (`[smoke:waf]`, `[dast]`…), нужен ли CodeQL C++ и Go (инкрементальный скан)

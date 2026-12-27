@@ -4,6 +4,7 @@
 // volume (openappsec/agent/.../SourceBan.cc). This module runs in the backend core, tails that file and projects
 // bans to the host nginxions-edge over its Unix socket, so a client banned by open-appsec is dropped at L3/L4
 // before nginx or any proxied service. No CrowdSec/Suricata/ClamAV is involved.
+import { statSync } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { isIP } from "node:net";
 import path from "node:path";
@@ -143,16 +144,12 @@ const readNewLines = async (file) => {
 	try {
 		st = await stat(file);
 	} catch {
-		state.offset = null;
+		// File removed/not yet created: read from the beginning when it appears.
+		state.offset = 0;
 		state.pending = null;
 		return [];
 	}
 	if (!st.isFile()) return [];
-	if (state.offset === null) {
-		state.offset = st.size;
-		state.pending = null;
-		return [];
-	}
 	if (st.size < state.offset) {
 		state.offset = 0;
 		state.pending = null;
@@ -204,6 +201,14 @@ export const startSourceBans = ({
 } = {}) => {
 	if (state.running) return;
 	state.running = true;
+	state.pending = null;
+	// Start at the end of an existing file (old bans are not replayed); a file created later is read from the start.
+	try {
+		const st = statSync(file);
+		state.offset = st.isFile() ? st.size : 0;
+	} catch {
+		state.offset = 0;
+	}
 	const poll = async () => {
 		try {
 			const out = await resolveLog(log);

@@ -123,6 +123,31 @@ test("syncSourceBans sends POST /bans for planned adds and skips empty batches",
 	]);
 });
 
+test("startSourceBans reads a ban file created after startup from its first line", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "nginxions-source-bans-new-"));
+	const file = join(dir, "bans.jsonl");
+	const posts = [];
+	try {
+		const request = async (method, path, body) => {
+			if (method === "GET" && path === "/bans") return { status: 200, data: { bans: {} } };
+			posts.push(body);
+			return { status: 201, data: { ip: body.ip } };
+		};
+		startSourceBans({ file, interval: 20, initialDelayMs: 0, request, socketPath: "/tmp/x.sock", log: silent });
+		try {
+			await new Promise((r) => setTimeout(r, 80));
+			await writeFile(file, `${line("203.0.113.6", 90)}\n`, "utf8");
+			const deadline = Date.now() + 2000;
+			while (!posts.length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10));
+			assert.deepEqual(posts, [{ ip: "203.0.113.6", ttlSeconds: 90, reason: "openappsec:source-ban" }]);
+		} finally {
+			stopSourceBans();
+		}
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
 test("startSourceBans tails new agent bans and ignores existing lines", async () => {
 	const dir = await mkdtemp(join(tmpdir(), "nginxions-source-bans-"));
 	const file = join(dir, "bans.jsonl");

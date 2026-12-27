@@ -1,0 +1,10 @@
+# Fake nginxions-edge Unix socket for the "sourceban" smoke group (scripts/fake-edge.mjs on the host).
+# The socket directory is bound into the backend (default /run/nginxions-edge) and into the tester (/edge-bans),
+# so the smoke group can read the requests the backend sent to edge.
+services:
+  nginxions:
+    volumes:
+      - ${EDGE_BAN_SOCKET_DIR:-/tmp/nginxions-edge-bans}:/run/nginxions-edge
+  tester:
+    volumes:
+      - ${EDGE_BAN_SOCKET_DIR:-/tmp/nginxions-edge-bans}:/edge-bans

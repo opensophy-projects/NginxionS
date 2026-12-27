@@ -725,7 +725,7 @@ router
 
 /**
  * GET /api/nginxions/waf/agent — agent settings, restartRequired, advanced model
- * PUT /api/nginxions/waf/agent — {fail_open: {enabled, timeout_ms}, apply?: boolean}
+ * PUT /api/nginxions/waf/agent — {fail_open: {enabled, timeout_ms}, source_ban?: {enabled, events, minutes, durationMinutes}, apply?: boolean}
  */
 router
 	.route("/waf/agent")
@@ -747,6 +747,16 @@ router
 							properties: {
 								enabled: { type: "boolean" },
 								timeout_ms: { type: "integer", minimum: 10, maximum: 10000 },
+							},
+						},
+						source_ban: {
+							type: "object",
+							additionalProperties: false,
+							properties: {
+								enabled: { type: "boolean" },
+								events: { type: "integer", minimum: 1, maximum: 1000 },
+								minutes: { type: "integer", minimum: 1, maximum: 1440 },
+								durationMinutes: { type: "integer", minimum: 1, maximum: 1440 },
 							},
 						},
 						apply: { type: "boolean" },
