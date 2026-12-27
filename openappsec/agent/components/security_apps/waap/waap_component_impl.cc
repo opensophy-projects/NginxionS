@@ -38,6 +38,38 @@ USE_DEBUG_FLAG(D_WAAP_ULIMITS);
 USE_DEBUG_FLAG(D_OA_SCHEMA_UPDATER);
 USE_DEBUG_FLAG(D_NGINX_EVENTS);
 
+namespace {
+
+// NginxionS: source ban settings are written by the backend into /ext/appsec/nginxions-agent.env and exported by
+// /nginxions-entry.sh. The handler processes are started indirectly by the watchdog; read the shared file first and
+// only fall back to the environment, so an agent service always sees the GUI setting even if its environment is not
+// propagated. The path is fixed (no env-controlled path, CodeQL path injection).
+unsigned long
+sourceBanSetting(const char *key, unsigned long fallback)
+{
+    static const char *const kSettingsFile = "/ext/appsec/nginxions-agent.env";
+    std::ifstream settings(kSettingsFile);
+    std::string line;
+    const std::string prefix = std::string(key) + "=";
+    while (std::getline(settings, line)) {
+        if (line.compare(0, prefix.size(), prefix) != 0) {
+            continue;
+        }
+        const std::string value = line.substr(prefix.size());
+        if (value.empty() || value.size() > 5 ||
+            value.find_first_not_of("0123456789") != std::string::npos) {
+            break;
+        }
+        return strtoul(value.c_str(), NULL, 10);
+    }
+    if (const char *env = getenv(key)) {
+        return strtoul(env, NULL, 10);
+    }
+    return fallback;
+}
+
+}
+
 WaapComponent::Impl::Impl() :
     pending_response(ServiceVerdict::TRAFFIC_VERDICT_INSPECT),
     accept_response(ServiceVerdict::TRAFFIC_VERDICT_ACCEPT),
@@ -48,16 +80,11 @@ WaapComponent::Impl::Impl() :
     deepAnalyzer()
 {
     // NginxionS: the ban of a source by the agent itself (waap_clib/SourceBan.h). The settings come from
-    // the environment of the agent: they are set by the backend from the GUI (the entrypoint reads them).
-    if (const char *events = getenv("NGINXIONS_SOURCE_BAN_EVENTS")) {
-        const unsigned long max_events = strtoul(events, NULL, 10);
-        // 0 turns the ban off (it is off by default: see deploy/openappsec/agent/nginxions-entry.sh)
-        const char *minutes = getenv("NGINXIONS_SOURCE_BAN_MINUTES");
-        const char *ban_minutes = getenv("NGINXIONS_SOURCE_BAN_DURATION_MINUTES");
-        const unsigned long window = minutes ? strtoul(minutes, NULL, 10) : 10;
-        const unsigned long duration = ban_minutes ? strtoul(ban_minutes, NULL, 10) : window;
-        Waap::SourceBan::SourceBanList::instance().configure(window * 60, max_events, duration * 60);
-    }
+    // the shared settings file of the backend or the environment of the agent; 0 turns the ban off.
+    const unsigned long max_events = sourceBanSetting("NGINXIONS_SOURCE_BAN_EVENTS", 0);
+    const unsigned long window = sourceBanSetting("NGINXIONS_SOURCE_BAN_MINUTES", 10);
+    const unsigned long duration = sourceBanSetting("NGINXIONS_SOURCE_BAN_DURATION_MINUTES", window);
+    Waap::SourceBan::SourceBanList::instance().configure(window * 60, max_events, duration * 60);
 }
 
 WaapComponent::Impl::~Impl()

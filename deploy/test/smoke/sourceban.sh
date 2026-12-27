@@ -12,10 +12,10 @@ SQLI="/?id=1%27%20OR%20%271%27=%271"
 client_ip=$(hostname -i | awk '{print $1}')
 started() { $CURL "$ADMIN/api/nginxions/services/$1" 2>/dev/null | grep -o '"startedAt": *"[^"]*"'; }
 
-step "Source ban → edge: enable the agent source ban (2 refusals in 1 min, ban 1 min) via API"
+step "Source ban → edge: enable the agent source ban (1 refusal in 1 min, ban 1 min) via API"
 nginxions_before=$(started nginxions)
 $CURL -X PUT -H 'Content-Type: application/json' "$ADMIN/api/nginxions/waf/agent" \
-  -d '{"fail_open": {"enabled": true, "timeout_ms": 50}, "source_ban": {"enabled": true, "events": 2, "minutes": 1, "durationMinutes": 1}}' \
+  -d '{"fail_open": {"enabled": true, "timeout_ms": 50}, "source_ban": {"enabled": true, "events": 1, "minutes": 1, "durationMinutes": 1}}' \
   | grep -q '"restarting": *true' || fail "saving agent settings with source_ban did not restart the agent"
 for i in $(seq 1 60); do
   agent=$($CURL "$ADMIN/api/nginxions/waf/agent" 2>/dev/null || true)
