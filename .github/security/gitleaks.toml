@@ -25,7 +25,7 @@ description = "reference sources removed from the repository (open-appsec, open-
 paths = ['''^(openappsec-main|open-appsec-npm-master|smartsync-tuning-main|newpayloads-newpayloads|NPMplus)/''']
 
 [[allowlists]]
-description = "the Helm chart CI fixtures of upstream openappsec (values and snapshots) hold a throwaway test TLS certificate and a test Secret for the chart tests; no real key, not used by NginxionS"
+description = "history only: the Helm chart CI fixtures of upstream openappsec (throwaway test TLS certificate/key and test Secret) were removed from the tree; older commits still hold them; no real key, not used by NginxionS"
 paths = [
   '''^openappsec/agent/build_system/charts/[^/]+/ci/''',
 ]

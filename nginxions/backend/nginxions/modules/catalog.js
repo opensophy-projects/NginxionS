@@ -305,10 +305,12 @@ export const PROFILES = {
 	"l7-only": {
 		title: "L7-only",
 		description:
-			"Ядро L7: аналитика, open-appsec WAAP, обучение и уведомления; внешние интеграции и сетевые уровни выключены.",
+			"Текущий стек: аналитика, open-appsec WAAP, CrowdSec, File Security, обучение и уведомления; сетевые уровни выключены.",
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
+			crowdsec: "monitor",
+			"file-security": "monitor",
 			learning: "learn",
 			notifications: "monitor",
 		},
@@ -346,10 +348,12 @@ export const PROFILES = {
 	edge: {
 		title: "Edge (L2–L7)",
 		description:
-			"Ядро NGFW: open-appsec WAAP и guard без внешних интеграций (CrowdSec/Suricata/ClamAV включаются отдельно).",
+			"Полный NGFW-шлюз с WAAP, CrowdSec, File Security и guard; inline Suricata (ids-ips) включается отдельно.",
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
+			crowdsec: "monitor",
+			"file-security": "prevent",
 			learning: "learn",
 			notifications: "monitor",
 			telemetry: "monitor",
@@ -365,10 +369,12 @@ export const PROFILES = {
 	},
 	"edge-full": {
 		title: "Edge-full (L2–L7 + поведение)",
-		description: "Ядро Edge + поведение и классификация приложений; без внешних интеграций.",
+		description: "Edge + поведение и классификация приложений; inline Suricata (ids-ips) включается отдельно.",
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
+			crowdsec: "monitor",
+			"file-security": "prevent",
 			learning: "learn",
 			notifications: "monitor",
 			telemetry: "monitor",

@@ -76,11 +76,11 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
 
 - **Ядро и внешние интеграции разделены.** Ядро NginxionS — ingress/proxy (nginx + attachment), open-appsec
   (наш форк WAAP/ML) и `nginxions-edge` — собирается, тестируется и защищает трафик без CrowdSec, Suricata,
-  ClamAV и интернета. Внешние движки подключаются только как opt-in интеграции: `crowdsec`, `ids-ips`
-  (Suricata) и `file-security` (ClamAV) не входят в базовые профили `l7-only`/`edge`/`edge-full`; адаптеры
-  лежат в `nginxions/backend/nginxions/integrations/` и `edge/integrations/` (Suricata — только сборка с
-  `-tags suricata` и отдельный `edge/Dockerfile.suricata`, базовый `edge/Dockerfile` без Suricata); CrowdSec→edge
-  синхронизация запускается только при `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`.
+  ClamAV и интернета. Suricata (`ids-ips`) — opt-in интеграция: только сборка с `-tags suricata` и отдельный
+  `edge/Dockerfile.suricata`, базовый `edge/Dockerfile` без Suricata; адаптер лежит в `edge/integrations/suricata`
+  и не входит в базовые профили. CrowdSec→edge синхронизация вынесена в
+  `nginxions/backend/nginxions/integrations/crowdsec/` и запускается только при `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`;
+  CrowdSec и File Security (ClamAV) остаются в существующих профилях L7-стека и могут быть выключены пакетами.
 - **L7-баны ядра идут от open-appsec напрямую в edge.** Агент пишет события source ban в общий том `appsec-logs`
   (`SourceBanList` → `nginxions-source-bans.jsonl`), backend-ядро (`waf/source-bans.js`) пересылает их в
   `POST /bans` по Unix-сокету (`openappsec:…`), edge режет трафик в nftables/XDP и снимает бан по TTL. CrowdSec

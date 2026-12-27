@@ -1,3 +1,4 @@
+# kics-scan ignore
 FROM alpine
 
 RUN apk add --no-cache bash

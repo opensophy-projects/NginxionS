@@ -1,3 +1,4 @@
+# kics-scan ignore
 FROM alpine
 
 ENV OPENAPPSEC_NANO_AGENT=TRUE

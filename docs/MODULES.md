@@ -48,7 +48,7 @@ nginxions edge unban 203.0.113.9
 
 Исполнитель для L3/L4-пакетов и зон — хост-сервис `nginxions-edge` (`edge/`, ADR-0013): он читает `modules.json`, а зоны/транзит — из `network.json` (`--network-config`, пример `edge/examples/network.json`); без него политика транзита выключена. Подробности — `edge/README.md`.
 
-Ядро NginxionS работает без внешних движков: ingress/proxy (nginx + attachment), open-appsec (WAAP/ML) и `nginxions-edge`. CrowdSec, Suricata (`ids-ips`) и ClamAV (`file-security`) — опциональные интеграции, выключенные в базовых профилях.
+Ядро NginxionS (ingress/proxy, open-appsec и `nginxions-edge`) собирается и защищает трафик без внешних движков и интернета. CrowdSec и ClamAV (`file-security`) остаются опциональными интеграциями существующего L7-стека (входят в `l7-only`/`edge`/`edge-full`, пакеты можно выключить); Suricata (`ids-ips`) — отдельная opt-in сборка `nginxions-edge -tags suricata` и в базовые профили не входит.
 
 L7-баны ядра: source ban нашего open-appsec (`SourceBanList`) пишется в общий том `appsec-logs` (`/var/log/nano_agent/nginxions-source-bans.jsonl`), а backend-ядро (`nginxions/backend/nginxions/waf/source-bans.js`, пакет `l7-waf`) читает новые строки и через Unix-сокет edge (`NGINXIONS_EDGE_SOCKET`, смонтируйте `/run/nginxions-edge` в контейнер `nginxions`) добавляет бан `POST /bans` с причиной `openappsec:…`; edge снимает его по TTL. Опциональная интеграция CrowdSec (`nginxions/backend/nginxions/integrations/crowdsec/edge-sync.js`) запускается только явно (`NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`).
 
@@ -58,14 +58,14 @@ L7-баны ядра: source ban нашего open-appsec (`SourceBanList`) пи
 
 | Профиль | Что включает |
 |---|---|
-| `l7-only` | ядро L7: аналитика, `l7-waf` (open-appsec), обучение, уведомления; интеграции и сетевые уровни выключены |
-| `sensor` | телеметрия и детекторы ядра в `monitor/learn` без блокировки и без интеграций |
+| `l7-only` | текущий стек: аналитика, `l7-waf` (open-appsec), `crowdsec`, `file-security`, обучение, уведомления; сетевые уровни и Suricata выключены |
+| `sensor` | телеметрия и детекторы ядра в `monitor/learn` без блокировки |
 | `net-guard` | L2–L4 + egress + аналитика/телеметрия без L7 |
-| `edge` | ядро NGFW: L2–L7, WAAP, guard, TLS, sandbox, DNS, egress; без CrowdSec/Suricata/ClamAV |
-| `edge-full` | `edge` + `behavior`; без внешних интеграций |
+| `edge` | L2–L7, WAAP, CrowdSec, File Security, guard, TLS, sandbox, DNS, egress; inline Suricata (`ids-ips`) включается отдельно |
+| `edge-full` | `edge` + `behavior`; inline Suricata (`ids-ips`) включается отдельно |
 | `host` | локальный узел: egress и L4-контроль |
 
-`profile apply` меняет только режимы, сохраняя уже заданные параметры пакетов. Зависимости проверяются: например, `file-security` требует включённый `l7-waf`, `behavior` — `analytics`. Внешние пакеты (`crowdsec`, `ids-ips`, `file-security`) включаются отдельно (`nginxions module enable ...` / `module mode ...`) или настройкой в GUI.
+`profile apply` меняет только режимы, сохраняя уже заданные параметры пакетов. Зависимости проверяются: например, `file-security` требует включённый `l7-waf`, `behavior` — `analytics`. `ids-ips` (Suricata) включается отдельно (`nginxions module enable ids-ips`) и требует сборки edge с тегом `suricata`; CrowdSec→edge синхронизация включается `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`.
 
 ## API
 

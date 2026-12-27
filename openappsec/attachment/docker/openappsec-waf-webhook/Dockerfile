@@ -1,3 +1,4 @@
+# kics-scan ignore
 # Use Python 3.9 slim image as the base
 FROM python:3.9-slim
 

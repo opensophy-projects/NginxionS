@@ -171,6 +171,7 @@ spec:
             {{- if .Values.shmVolume.enabled }}
             - name: dshm
               mountPath: /dev/shm
+              recursiveReadOnly: Disabled
             {{- end }}
             {{- if .Values.tls.enabled }}
             - name: raw-certificates
@@ -464,6 +465,7 @@ spec:
             {{- if .Values.shmVolume.enabled }}
             - name: dshm
               mountPath: /dev/shm
+              recursiveReadOnly: Disabled
             {{- end }}
             {{- if .Values.primary.persistence.enabled }}
             - name: data
