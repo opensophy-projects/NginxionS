@@ -25,7 +25,7 @@ import { start as startClusterMember } from "./nginxions/nodes/member.js";
 // NginxionS: findings of File Security of the WAF policy (ClamAV) → security events
 import { startFilesLog } from "./nginxions/waf/files.js";
 // NginxionS: source bans of our open-appsec agent are projected to the host edge (core L7 → L3/L4, no CrowdSec)
-import { start as startSourceBans } from "./nginxions/waf/source-bans.js";
+import { startSourceBans } from "./nginxions/waf/source-bans.js";
 import { start as startNotifications } from "./nginxions/notifications/index.js";
 import { bootstrap as bootstrapPki } from "./nginxions/pki/index.js";
 import { currentConfig as currentModuleConfig } from "./nginxions/modules/store.js";

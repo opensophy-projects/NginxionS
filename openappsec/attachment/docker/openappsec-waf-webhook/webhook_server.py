@@ -155,6 +155,7 @@ def get_sidecar_container():
 
 def get_istio_version():
     url = f"http://istiod.istio-system:{ISTIOD_PORT}/version"
+    # nosemgrep: python.lang.security.audit.insecure-transport.requests.request-with-http.request-with-http -- in-cluster Istio control plane is plain HTTP on the internal service network
     response = requests.get(url)
     if response.status_code == 200:
         return response.text.strip().split('-')[0]

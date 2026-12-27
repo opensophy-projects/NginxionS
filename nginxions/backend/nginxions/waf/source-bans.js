@@ -5,7 +5,7 @@
 // bans to the host nginxions-edge over its Unix socket, so a client banned by open-appsec is dropped at L3/L4
 // before nginx or any proxied service. No CrowdSec/Suricata/ClamAV is involved.
 import { statSync } from "node:fs";
-import { open, stat } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { isIP } from "node:net";
 import path from "node:path";
 import { edgeRequest, edgeSocket } from "../edge-client.js";
@@ -140,24 +140,25 @@ export const sourceBansStatus = () => ({ ...state, timer: undefined, pending: un
 
 /** Read complete lines appended to the event file since the previous poll. Existing content is not replayed. */
 const readNewLines = async (file) => {
-	let st;
+	let fh;
 	try {
-		st = await stat(file);
+		// Open first and stat the open descriptor: no path stat/open race (CodeQL js/file-system-race).
+		fh = await open(file, "r");
 	} catch {
 		// File removed/not yet created: read from the beginning when it appears.
 		state.offset = 0;
 		state.pending = null;
 		return [];
 	}
-	if (!st.isFile()) return [];
-	if (st.size < state.offset) {
-		state.offset = 0;
-		state.pending = null;
-	}
-	if (st.size === state.offset) return [];
-	const fh = await open(file, "r");
 	const chunks = [];
 	try {
+		const st = await fh.stat();
+		if (!st.isFile()) return [];
+		if (st.size < state.offset) {
+			state.offset = 0;
+			state.pending = null;
+		}
+		if (st.size === state.offset) return [];
 		let remaining = st.size - state.offset;
 		while (remaining > 0) {
 			const size = Math.min(remaining, 64 * 1024);

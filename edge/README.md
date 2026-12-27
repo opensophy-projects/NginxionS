@@ -154,8 +154,8 @@ egress-guard режет запрещённые направления в `preven
 ### Ядро: open-appsec → edge (без внешних интеграций)
 
 Агент open-appsec (наш форк) при срабатывании собственного source ban (`Waf2Engine` → `SourceBanList`)
-дописывает строку в общий том `appsec-logs`: `/var/log/nano_agent/nginxions-source-bans.jsonl` (путь можно
-переопределить `NGINXIONS_SOURCE_BAN_EVENT_FILE`). Backend-ядро (`nginxions/backend/nginxions/waf/source-bans.js`,
+дописывает строку в общий том `appsec-logs`: `/var/log/nano_agent/nginxions-source-bans.jsonl`. Backend-ядро
+(`nginxions/backend/nginxions/waf/source-bans.js`,
 запускается при включённом `l7-waf`) читает новые строки (`/ext/appsec-logs/nginxions-source-bans.jsonl`, или
 `NGINXIONS_SOURCE_BAN_EVENTS_FILE`), проверяет IP/TTL и отправляет `POST /bans` в edge через Unix-сокет
 (`NGINXIONS_EDGE_SOCKET`, по умолчанию `/run/nginxions-edge/edge.sock`). Причина бана — `openappsec:source-ban`;

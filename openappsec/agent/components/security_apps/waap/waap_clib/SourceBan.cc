@@ -1,6 +1,5 @@
 #include "SourceBan.h"
 
-#include <cstdlib>
 #include <fstream>
 
 using namespace std;
@@ -34,9 +33,9 @@ string jsonEscape(const string &value)
 
 void writeBanEvent(const string &source, uint64_t ttlSeconds)
 {
-    const char *configured = getenv("NGINXIONS_SOURCE_BAN_EVENT_FILE");
-    string path = (configured && *configured) ? configured : "/var/log/nano_agent/nginxions-source-bans.jsonl";
-    ofstream out(path, ios::app);
+    // Fixed path inside the shared appsec-logs volume; never taken from the environment (CodeQL path-injection).
+    static const char *const kEventFile = "/var/log/nano_agent/nginxions-source-bans.jsonl";
+    ofstream out(kEventFile, ios::app);
     if (!out) {
         return;
     }

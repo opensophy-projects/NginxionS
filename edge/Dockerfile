@@ -14,4 +14,5 @@ RUN apk add --no-cache nftables ca-certificates bpftool iproute2
 COPY --from=build /out/nginxions-edge /usr/local/bin/nginxions-edge
 COPY --from=bpf-build /out/xdp_l4.o /usr/lib/nginxions-edge/xdp_l4.o
 RUN mkdir -p /var/lib/nginxions/edge /run/nginxions-edge
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint -- the edge daemon needs NET_ADMIN/NET_RAW/BPF for nftables and XDP; the systemd unit sets capabilities and hardening
 ENTRYPOINT ["/usr/local/bin/nginxions-edge"]
