@@ -27,10 +27,18 @@ test("default l7-only config enables analytics, WAF and learning, leaves network
 	assert.equal(config.profile, "l7-only");
 	assert.equal(config.packs.analytics.mode, "monitor");
 	assert.equal(config.packs["l7-waf"].mode, "prevent");
-	assert.equal(config.packs.crowdsec.mode, "monitor");
-	assert.equal(config.packs["file-security"].mode, "monitor");
 	assert.equal(config.packs.learning.mode, "learn");
-	for (const id of ["l2-guard", "l3-guard", "l4-flow", "l5-tls", "l6-guard", "ids-ips", "dns-guard"]) {
+	for (const id of [
+		"l2-guard",
+		"l3-guard",
+		"l4-flow",
+		"l5-tls",
+		"l6-guard",
+		"ids-ips",
+		"dns-guard",
+		"crowdsec",
+		"file-security",
+	]) {
 		assert.equal(config.packs[id].mode, "off", id);
 	}
 	assert.equal(packSummary("analytics", config).available, true);
@@ -47,6 +55,7 @@ test("profiles compose layers and preserve settings", () => {
 	assert.equal(edge.packs["l4-flow"].mode, "prevent");
 	assert.equal(edge.packs["l4-flow"].settings.synFloodPps, 30000);
 	assert.equal(edge.packs["l7-waf"].mode, "prevent");
+	for (const id of ["crowdsec", "file-security", "ids-ips"]) assert.equal(edge.packs[id].mode, "off", id);
 	assert.ok(describeConfig(edge).warnings.some((w) => w.includes("l2-guard")));
 	assert.ok(!describeConfig(edge).warnings.some((w) => w.includes("l4-flow")));
 	assert.ok(!describeConfig(edge).warnings.some((w) => w.includes("ids-ips")));
@@ -104,7 +113,11 @@ test("nftables preview renders enabled L3/L4 packs and never drops in learn mode
 	assert.match(preview, /timeout 30m/);
 	assert.doesNotMatch(preview, /counter drop/);
 
-	const inline = setPackSettings(applyProfile(l7, "edge-full"), "ids-ips", { inline: true });
+	const inline = setPackMode(
+		setPackSettings(applyProfile(l7, "edge-full"), "ids-ips", { inline: true }),
+		"ids-ips",
+		"prevent",
+	);
 	const idsPreview = renderNftables(inline);
 	assert.match(idsPreview, /table inet nginxions_ids/);
 	assert.match(idsPreview, /queue num 4 bypass/);

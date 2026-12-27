@@ -6,14 +6,14 @@
 // owns only edge bans whose reason starts with "crowdsec:"; local L4/IDS/manual edge bans are never removed or
 // overridden. Everything is local: LAPI on the compose network, edge over its Unix socket.
 import { isIP } from "node:net";
-import { edgeRequest, edgeSocket } from "../edge-client.js";
+import { edgeRequest, edgeSocket } from "../../edge-client.js";
 
 // The backend logger (signale) is loaded lazily so this module can also be imported by a standalone host CLI or a
 // test without the whole backend dependency tree; falls back to console when unavailable.
 const resolveLog = async (log) => {
 	if (log) return log;
 	try {
-		return (await import("../../logger.js")).global;
+		return (await import("../../../logger.js")).global;
 	} catch {
 		return console;
 	}
@@ -184,7 +184,7 @@ const edgeError = (res) => res?.data?.error?.message || `HTTP ${res?.status}`;
 export const syncEdgeOnce = async ({
 	request = edgeRequest,
 	socketPath = edgeSocket(),
-	fetchDecisions = async () => (await import("./lapi.js")).decisions(),
+	fetchDecisions = async () => (await import("../../crowdsec/lapi.js")).decisions(),
 	now = () => Date.now(),
 	skip = skipOrigins(),
 	log,

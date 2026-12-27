@@ -1,4 +1,6 @@
-package ids
+//go:build suricata
+
+package suricata
 
 import (
 	"context"
@@ -13,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"nginxions/edge/internal/alerts"
 	"nginxions/edge/internal/config"
 )
 
@@ -27,7 +30,7 @@ type Controller struct {
 	RulesDir      string
 	HomeNet       string
 	CaptureIfaces []string
-	OnAlert       func(Alert)
+	OnAlert       func(alerts.Alert)
 	Logf          func(format string, args ...any)
 	Stdout        io.Writer
 	Stderr        io.Writer

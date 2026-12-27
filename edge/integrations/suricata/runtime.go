@@ -1,4 +1,6 @@
-package ids
+//go:build suricata
+
+package suricata
 
 import (
 	"context"
@@ -7,6 +9,8 @@ import (
 	"os/exec"
 	"sync"
 	"time"
+
+	"nginxions/edge/internal/alerts"
 )
 
 // Runtime supervises the Suricata process and tails its EVE JSON output. If Suricata crashes it is restarted with
@@ -15,7 +19,7 @@ type Runtime struct {
 	Bin          string
 	Args         []string
 	WorkDir      string
-	OnAlert      func(Alert)
+	OnAlert      func(alerts.Alert)
 	Logf         func(format string, args ...any)
 	Stdout       io.Writer
 	Stderr       io.Writer

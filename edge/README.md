@@ -19,14 +19,17 @@ Go-сервис сетевого периметра NGFW (ADR-0013). Он чит
   `POST /confirm`, `POST /rollback`, `POST /rollback-pending`, `GET /bans`, `POST /bans` (IP, `ttlSeconds`, `reason`),
   `DELETE /bans/{ip}`. Баны хранятся в `state.json` с TTL и сразу уходят в nftables set (`flags interval, timeout`
   поддерживает IP и CIDR) и в XDP ban map (одиночные IP; CIDR остаётся только в nftables). В журнал `history`
-  пишутся ban/unban, причина бана хранится в записи бана. L7-мост (`nginxions/crowdsec/edge-sync.js`) проецирует
-  решения CrowdSec/open-appsec в `POST /bans` с причиной `crowdsec:…` и снимает только свои баны.
+  пишутся ban/unban, причина бана хранится в записи бана. В ядро входит проекция банов нашего open-appsec
+  (`nginxions/backend/nginxions/waf/source-bans.js` → `POST /bans`, причина `openappsec:…`); CrowdSec-мост —
+  отдельная opt-in интеграция в `nginxions/backend/nginxions/integrations/crowdsec/`.
 - `internal/capture` — захват реального трафика с интерфейсов через `AF_PACKET` с классическим BPF-фильтром
   (только TCP SYN без ACK и UDP, IPv4/IPv6, опционально 802.1Q/802.1ad VLAN); события идут в тот же детектор L4,
   что и `POST /l4/observe`, и в `prevent` создают баны.
-- `internal/ids` — адаптер Suricata для пакета `ids-ips`: генерация `suricata.yaml` (пассивный `af-packet` или
-  inline `nfq` fail-open), офлайн-наборы `.rules`, разбор и tailing EVE JSON (без payload), супервизор процесса
-  с перезапуском, преобразование алертов в решения/баны, inline-таблица `inet nginxions_ids` (`queue num 4 bypass`).
+- `internal/alerts` — ядро модели L7-алертов и чистая политика «алерт → детекция → бан» (без внешних движков);
+- `integrations/suricata` — **опциональная** интеграция Suricata (сборка `-tags suricata`, отдельный
+  `edge/Dockerfile.suricata`): генерация `suricata.yaml` (пассивный `af-packet` или inline `nfq` fail-open),
+  офлайн-наборы `.rules`, разбор и tailing EVE JSON (без payload), супервизор процесса, inline-таблица
+  `inet nginxions_ids` (`queue num 4 bypass`). В базовый бинарник и образ не входит.
 
 ## Сборка и тесты
 
@@ -53,13 +56,15 @@ XDP-карту через `bpftool map update pinned`; TTL общий (`banDurat
 образа XDP-объект компилируется в `edge/Dockerfile` (`clang -target bpf`). Карты и программа сохраняются в bpffs
 после перезапуска демона; при старте `Load` идемпотентно пересоздаёт их, а `Reconcile` возвращает активные баны.
 
-## IDS/IPS (Suricata)
+## IDS/IPS (Suricata) — опциональная интеграция
 
-Пакет `ids-ips` включает Suricata под управлением edge (бинарник задаётся `--suricata-bin`, по умолчанию
-`suricata` из образа edge). Правила только офлайн: `--ids-rules-dir` содержит `*.rules` (можно положить набор
-в подкаталог с именем `ruleSet`, например `et-open/`); edge не скачивает правила из сети. Если каталог правил пуст
-или Suricata не запускается, анализатор пропускается с записью в журнал, а базовая зоновая политика продолжает
-работать.
+Suricata не входит в ядро и базовый образ edge (`edge/Dockerfile`). Для пакета `ids-ips` нужна отдельная сборка
+с тегом `suricata` (`go build -tags suricata`, образ `edge/Dockerfile.suricata`); без неё пакет можно
+настроить, но анализатор не запускается и базовая политика работает как обычно. Бинарник задаётся
+`--suricata-bin`, по умолчанию `suricata` из opt-in образа. Правила только офлайн: `--ids-rules-dir` содержит
+`*.rules` (можно положить набор в подкаталог с именем `ruleSet`, например `et-open/`); edge не скачивает
+правила из сети. Если каталог правил пуст или Suricata не запускается, анализатор пропускается с записью в
+журнал, а базовая зоновая политика продолжает работать.
 
 - **Пассивный IDS** (`mode` `monitor`/`learn`/`prevent` при `inline=false`): Suricata получает `--af-packet` по всем
   интерфейсам зон из `network.json` (либо `--capture-interfaces`, если зон нет). Генерируется минимальный
@@ -144,13 +149,29 @@ egress-guard режет запрещённые направления в `preven
 поэтому применённый набор правил идемпотентен, чужие таблицы не удаляются, а активные баны из `state.json`
 после применения заново добавляются в set `nginxions_l4`.
 
-## L7-баны → edge (CrowdSec / open-appsec)
+## L7-баны → edge
 
-В backend NginxionS работает локальный мост `nginxions/backend/nginxions/crowdsec/edge-sync.js`: при включённом
-пакете `crowdsec` он раз в `NGINXIONS_EDGE_SYNC_INTERVAL_MS` (по умолчанию 10 с) читает активные решения LAPI и
-приводит к ним баны edge через Unix-сокет (`NGINXIONS_EDGE_SOCKET`, по умолчанию `/run/nginxions-edge/edge.sock`).
-Чтобы мост работал из контейнера `nginxions`, смонтируйте каталог сокета хоста в контейнер
-(`/run/nginxions-edge:/run/nginxions-edge`) или запустите backend/CLI на хосте.
+### Ядро: open-appsec → edge (без внешних интеграций)
+
+Агент open-appsec (наш форк) при срабатывании собственного source ban (`Waf2Engine` → `SourceBanList`)
+дописывает строку в общий том `appsec-logs`: `/var/log/nano_agent/nginxions-source-bans.jsonl` (путь можно
+переопределить `NGINXIONS_SOURCE_BAN_EVENT_FILE`). Backend-ядро (`nginxions/backend/nginxions/waf/source-bans.js`,
+запускается при включённом `l7-waf`) читает новые строки (`/ext/appsec-logs/nginxions-source-bans.jsonl`, или
+`NGINXIONS_SOURCE_BAN_EVENTS_FILE`), проверяет IP/TTL и отправляет `POST /bans` в edge через Unix-сокет
+(`NGINXIONS_EDGE_SOCKET`, по умолчанию `/run/nginxions-edge/edge.sock`). Причина бана — `openappsec:source-ban`;
+edge сам снимает бан по TTL. Чужие баны (L4/IDS/вручную/CrowdSec) не перезаписываются. Для контейнерной
+поставки смонтируйте `/run/nginxions-edge` в контейнер `nginxions` rw.
+
+Проверка ядра: `scripts/test-edge-privileged.sh` (фаза egress/bridge) проверяет `POST /bans` с причиной
+`openappsec:source-ban`, TTL и реальную блокировку транзита; `nginxions/waf/source-bans.test.js` — разбор
+событий, дедупликацию, TTL, сохранение чужих банов и tailing файла.
+
+### Опциональная интеграция: CrowdSec → edge
+
+Мост `nginxions/backend/nginxions/integrations/crowdsec/edge-sync.js` вынесен из ядра в отдельный каталог
+интеграций и запускается только явно: `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1` (и включённый пакет `crowdsec`).
+Раз в `NGINXIONS_EDGE_SYNC_INTERVAL_MS` (по умолчанию 10 с) он читает активные решения LAPI и приводит к ним
+баны edge через тот же Unix-сокет.
 
 - Проецируются только решения `type=ban` со scope `Ip` и `Range` (CIDR); `captcha`, `simulated` и прочие scope
   пропускаются. Для одного адреса берётся решение с наибольшим TTL (`duration` LAPI — остаток времени).

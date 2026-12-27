@@ -16,8 +16,6 @@ import { migrateUp } from "./migrate.js";
 import { bootstrap as bootstrapAcmeServers } from "./nginxions/acme/servers.js";
 import { bootstrap as bootstrapBlockPage } from "./nginxions/block-page.js";
 import { bootstrap as bootstrapCrowdsec } from "./nginxions/crowdsec/index.js";
-// NginxionS: CrowdSec/open-appsec L7 bans projected to the host nginxions-edge (nftables + XDP)
-import { start as startEdgeSync } from "./nginxions/crowdsec/edge-sync.js";
 import { bootstrap as bootstrapGeo } from "./nginxions/geo/index.js";
 import { start as startEventIngest } from "./nginxions/events/ingest.js";
 import { start as startLearning } from "./nginxions/learning/index.js";
@@ -26,6 +24,8 @@ import { start as startLearningSnapshots } from "./nginxions/learning/snapshots.
 import { start as startClusterMember } from "./nginxions/nodes/member.js";
 // NginxionS: findings of File Security of the WAF policy (ClamAV) → security events
 import { startFilesLog } from "./nginxions/waf/files.js";
+// NginxionS: source bans of our open-appsec agent are projected to the host edge (core L7 → L3/L4, no CrowdSec)
+import { start as startSourceBans } from "./nginxions/waf/source-bans.js";
 import { start as startNotifications } from "./nginxions/notifications/index.js";
 import { bootstrap as bootstrapPki } from "./nginxions/pki/index.js";
 import { currentConfig as currentModuleConfig } from "./nginxions/modules/store.js";
@@ -71,8 +71,15 @@ async function appStart() {
 			.then(() => moduleActive("learning") && startLearningSnapshots())
 			.then(() => moduleActive("file-security") && startFilesLog())
 			.then(() => moduleActive("l7-waf") && startWafTrials())
+			.then(() => moduleActive("l7-waf") && startSourceBans())
 			.then(() => moduleActive("notifications") && startNotifications())
-			.then(() => moduleActive("crowdsec") && startEdgeSync())
+			.then(
+				() =>
+					// NginxionS: optional CrowdSec → edge ban projection, explicitly opt-in (not part of the core stack).
+					moduleActive("crowdsec") &&
+					process.env.NGINXIONS_INTEGRATION_CROWDSEC_EDGE === "1" &&
+					import("./nginxions/integrations/crowdsec/edge-sync.js").then((m) => m.start()),
+			)
 			.then(startClusterMember)
 			.then(getCompiledSchema)
 			.then(() => {

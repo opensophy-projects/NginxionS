@@ -60,7 +60,7 @@ export const PACKS = {
 		layer: "L7",
 		kind: "protection",
 		title: "CrowdSec (локальный)",
-		description: "Локальные сценарии, баны, AppSec и обмен решениями без облака.",
+		description: "Опциональная интеграция: локальные сценарии, баны, AppSec и обмен решениями без облака.",
 		status: "available",
 		modes: ["off", "learn", "monitor", "prevent"],
 		defaultMode: "monitor",
@@ -75,7 +75,7 @@ export const PACKS = {
 		layer: "L7",
 		kind: "protection",
 		title: "File Security (ClamAV)",
-		description: "Проверка загрузок через ClamAV и карантин до передачи приложению.",
+		description: "Опциональная интеграция: проверка загрузок через ClamAV и карантин до передачи приложению.",
 		status: "available",
 		modes: ["off", "monitor", "prevent"],
 		defaultMode: "prevent",
@@ -227,7 +227,7 @@ export const PACKS = {
 		kind: "protection",
 		title: "IDS/IPS (Suricata)",
 		description:
-			"Suricata на nginxions-edge: пассивный IDS (AF_PACKET) и inline IPS (NFQUEUE fail-open), EVE и баны. Исполняется nginxions-edge на хосте.",
+			"Опциональная интеграция: Suricata на nginxions-edge (AF_PACKET IDS или NFQUEUE fail-open IPS), EVE и баны. Собирается отдельно с тегом suricata.",
 		status: "available",
 		modes: MODES,
 		defaultMode: "monitor",
@@ -304,24 +304,23 @@ export const PACKS = {
 export const PROFILES = {
 	"l7-only": {
 		title: "L7-only",
-		description: "Текущий стек: аналитика, open-appsec WAAP, обучение и уведомления; сетевые уровни выключены.",
+		description:
+			"Ядро L7: аналитика, open-appsec WAAP, обучение и уведомления; внешние интеграции и сетевые уровни выключены.",
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
-			crowdsec: "monitor",
-			"file-security": "monitor",
 			learning: "learn",
 			notifications: "monitor",
 		},
 	},
 	sensor: {
 		title: "Sensor (наблюдение)",
-		description: "Только сенсор: телеметрия, IDS и детекторы в monitor/learn, без блокировки.",
+		description:
+			"Только сенсор: телеметрия и детекторы ядра в monitor/learn, без блокировки и без внешних интеграций.",
 		packs: {
 			analytics: "monitor",
 			telemetry: "monitor",
 			learning: "learn",
-			"ids-ips": "monitor",
 			"l2-guard": "monitor",
 			"l3-guard": "monitor",
 			"l4-flow": "monitor",
@@ -346,12 +345,11 @@ export const PROFILES = {
 	},
 	edge: {
 		title: "Edge (L2–L7)",
-		description: "Полный NGFW-шлюз с WAAP и guard, без inline IPS.",
+		description:
+			"Ядро NGFW: open-appsec WAAP и guard без внешних интеграций (CrowdSec/Suricata/ClamAV включаются отдельно).",
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
-			crowdsec: "monitor",
-			"file-security": "prevent",
 			learning: "learn",
 			notifications: "monitor",
 			telemetry: "monitor",
@@ -366,13 +364,11 @@ export const PROFILES = {
 		},
 	},
 	"edge-full": {
-		title: "Edge-full (L2–L7 + IPS)",
-		description: "Edge + inline IDS/IPS, поведение и классификация приложений.",
+		title: "Edge-full (L2–L7 + поведение)",
+		description: "Ядро Edge + поведение и классификация приложений; без внешних интеграций.",
 		packs: {
 			analytics: "monitor",
 			"l7-waf": "prevent",
-			crowdsec: "monitor",
-			"file-security": "prevent",
 			learning: "learn",
 			notifications: "monitor",
 			telemetry: "monitor",
@@ -382,7 +378,6 @@ export const PROFILES = {
 			"l5-tls": "prevent",
 			"l6-guard": "prevent",
 			"sandbox-nginx": "prevent",
-			"ids-ips": "prevent",
 			"dns-guard": "prevent",
 			behavior: "monitor",
 			"egress-guard": "prevent",

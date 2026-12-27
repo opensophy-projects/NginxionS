@@ -74,6 +74,18 @@ L7-стек (nginx, open-appsec, CrowdSec, ClamAV, PKI) работает в Dock
 
 ## Последствия
 
+- **Ядро и внешние интеграции разделены.** Ядро NginxionS — ingress/proxy (nginx + attachment), open-appsec
+  (наш форк WAAP/ML) и `nginxions-edge` — собирается, тестируется и защищает трафик без CrowdSec, Suricata,
+  ClamAV и интернета. Внешние движки подключаются только как opt-in интеграции: `crowdsec`, `ids-ips`
+  (Suricata) и `file-security` (ClamAV) не входят в базовые профили `l7-only`/`edge`/`edge-full`; адаптеры
+  лежат в `nginxions/backend/nginxions/integrations/` и `edge/integrations/` (Suricata — только сборка с
+  `-tags suricata` и отдельный `edge/Dockerfile.suricata`, базовый `edge/Dockerfile` без Suricata); CrowdSec→edge
+  синхронизация запускается только при `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`.
+- **L7-баны ядра идут от open-appsec напрямую в edge.** Агент пишет события source ban в общий том `appsec-logs`
+  (`SourceBanList` → `nginxions-source-bans.jsonl`), backend-ядро (`waf/source-bans.js`) пересылает их в
+  `POST /bans` по Unix-сокету (`openappsec:…`), edge режет трафик в nftables/XDP и снимает бан по TTL. CrowdSec
+  для этого не нужен.
+
 - Новый Go-модуль `edge/` не ломает существующий образ и compose; его сборка и тесты независимы.
 - `nginxions render` остаётся предпросмотром; применение выполняет `nginxions-edge` после проверки.
 - L7-конфигурация, GUI и CLI остаются единым пультом; будущий GUI вызывает тот же API/конфиг.

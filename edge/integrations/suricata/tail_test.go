@@ -1,7 +1,10 @@
-package ids
+//go:build suricata
+
+package suricata
 
 import (
 	"context"
+	coralerts "nginxions/edge/internal/alerts"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,14 +12,14 @@ import (
 	"time"
 )
 
-func waitAlert(t *testing.T, ch <-chan Alert, timeout time.Duration) Alert {
+func waitAlert(t *testing.T, ch <-chan coralerts.Alert, timeout time.Duration) coralerts.Alert {
 	t.Helper()
 	select {
 	case a := <-ch:
 		return a
 	case <-time.After(timeout):
 		t.Fatal("timed out waiting for EVE alert")
-		return Alert{}
+		return coralerts.Alert{}
 	}
 }
 
@@ -26,8 +29,8 @@ func TestTailerSkipsExistingThenFollowsAppendsAndPartialLines(t *testing.T) {
 	if err := os.WriteFile(path, []byte(sampleAlertLine+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	alerts := make(chan Alert, 16)
-	tailer := &Tailer{Path: path, PollInterval: 20 * time.Millisecond, OnAlert: func(a Alert) { alerts <- a }}
+	alerts := make(chan coralerts.Alert, 16)
+	tailer := &Tailer{Path: path, PollInterval: 20 * time.Millisecond, OnAlert: func(a coralerts.Alert) { alerts <- a }}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- tailer.Run(ctx) }()
@@ -81,8 +84,8 @@ func TestTailerSkipsExistingThenFollowsAppendsAndPartialLines(t *testing.T) {
 func TestTailerRotationTruncationAndOversizedLines(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "eve.json")
-	alerts := make(chan Alert, 16)
-	tailer := &Tailer{Path: path, PollInterval: 20 * time.Millisecond, MaxLineBytes: 1024, OnAlert: func(a Alert) { alerts <- a }}
+	alerts := make(chan coralerts.Alert, 16)
+	tailer := &Tailer{Path: path, PollInterval: 20 * time.Millisecond, MaxLineBytes: 1024, OnAlert: func(a coralerts.Alert) { alerts <- a }}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- tailer.Run(ctx) }()
@@ -137,14 +140,14 @@ func TestRuntimeRestartsSuricataAndTailsEVE(t *testing.T) {
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	alerts := make(chan Alert, 16)
+	alerts := make(chan coralerts.Alert, 16)
 	var logs []string
 	rt := &Runtime{
 		Bin:          script,
 		Args:         []string{"-l", dir},
 		WorkDir:      dir,
 		RestartDelay: 30 * time.Millisecond,
-		OnAlert:      func(a Alert) { alerts <- a },
+		OnAlert:      func(a coralerts.Alert) { alerts <- a },
 		Logf:         func(format string, args ...any) { logs = append(logs, format) },
 	}
 	ctx, cancel := context.WithCancel(context.Background())

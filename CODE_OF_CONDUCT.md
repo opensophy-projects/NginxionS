@@ -514,11 +514,12 @@ flowchart LR
       - `hub.js` — hub без `cscli`: индекс, установка и удаление элементов
       - `bouncer.js` — Lua-баунсер в nginx, настраиваемый из GUI
       - `alerts.js` — алерты CrowdSec → общая лента событий
-      - `edge-sync.js`, `edge-sync.test.js` — мост L7-банов CrowdSec/open-appsec в nginxions-edge (`POST/DELETE /bans` по Unix-сокету): TTL, дедупликация, CIDR, сохранение чужих банов и тесты
       - `blocklists.js` — локальные блок-листы из файлов и по URL
       - `community.js` — подключение и синхронизация CrowdSec Community Blocklist через CAPI v3
       - `community.test.js` — проверки исключений, обновления и отключения облачного списка с сохранением локальных блокировок
       - `lists.js` — разбор и проверка списков IP и CIDR
+    - **`integrations/`** — опциональные интеграции с внешними движками (не входят в ядро и не запускаются по умолчанию)
+      - `crowdsec/edge-sync.js`, `crowdsec/edge-sync.test.js` — opt-in мост решений CrowdSec LAPI в nginxions-edge (`POST/DELETE /bans` по Unix-сокету, включается `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`): TTL, дедупликация, CIDR, сохранение чужих банов и тесты
     - **`events/`** — события и аналитика
       - `ingest.js` — фоновый приём: лог агента open-appsec, лог запросов nginx, обслуживание таблиц
       - `tail.js` — чтение того, что агент дописал в лог с прошлого раза
@@ -590,6 +591,7 @@ flowchart LR
       - `engines.js` — движки практики, которые выполняет AppSec CrowdSec (`antiBot`: проверка браузера; `schemaValidation`: запросы по OpenAPI): appsec-config `nginxions/policy` из правил политики, для агента они выключены
       - `schemas.js` — файлы OpenAPI для `schemaValidation`: загрузка, проверка, копирование в данные CrowdSec
       - `files.js` — File Security практики (ClamAV): правила по хостам для nginx, запуск clamd, сигнатуры, находки → события
+      - `source-bans.js`, `source-bans.test.js` — ядро L7 → edge: события source ban нашего open-appsec из общего тома appsec-logs → `POST /bans` edge (причина `openappsec:`, TTL, без CrowdSec)
       - `syslog.js` — ретранслятор syslog/CEF: серверы триггера журнала, которые агент не обслуживает сам (несколько, по имени, IPv6), получают сообщения через NginxionS на 127.0.0.1
       - **`ips/`** — `vpatch.js` (правило виртуального патча CrowdSec → сигнатуры IPS агента: зоны запроса → контексты IPS, значения → data/pcre)
       - **`objects/`** — `model.js` (объекты политики в терминах v1beta2 и проверка «нет молчаливых полей»), `store.js` (хранение и сборка политики), `api.js` (объекты, политика по умолчанию, предпросмотр, импорт), `format.js` (v1beta2 для агента, v1beta1 для импорта и экспорта), `compare.js` (сравнение применённой агентом конфигурации с политикой), `simulate.js` (пробный прогон изменения на недавних событиях WAF), `contract.js` (политики контрактного теста с агентом: встроенные объекты, примеры, политика со всеми видами объектов), `schema-v1beta2.json` (схема политики), `examples/` (примеры политик open-appsec для тестов)

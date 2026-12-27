@@ -1,4 +1,6 @@
-package ids
+//go:build suricata
+
+package suricata
 
 import (
 	"context"

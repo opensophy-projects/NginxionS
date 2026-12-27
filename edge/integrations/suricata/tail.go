@@ -1,4 +1,6 @@
-package ids
+//go:build suricata
+
+package suricata
 
 import (
 	"bytes"
@@ -7,6 +9,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"nginxions/edge/internal/alerts"
 )
 
 const defaultMaxLineBytes = 1 << 20
@@ -16,7 +20,7 @@ const defaultMaxLineBytes = 1 << 20
 // beginning on rotation or truncation. Oversized lines are skipped without buffering them.
 type Tailer struct {
 	Path         string
-	OnAlert      func(Alert)
+	OnAlert      func(alerts.Alert)
 	PollInterval time.Duration
 	MaxLineBytes int
 	Now          func() time.Time

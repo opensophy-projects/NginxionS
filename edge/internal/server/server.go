@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"nginxions/edge/internal/alerts"
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
-	"nginxions/edge/internal/ids"
 	"nginxions/edge/internal/network"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/state"
@@ -24,32 +24,32 @@ type Server struct {
 	Manager           *state.Manager
 	Detector          *detect.Observer
 
-	idsMu  sync.RWMutex
-	idsCfg config.IDS
+	idsMu    sync.RWMutex
+	alertCfg config.IDS
 	// OnRuleset is called after the active ruleset changes (apply, rollback, pending rollback/expiry) so the host
 	// runtime can reconcile the Suricata analyzer; nil means IDS runtime management is not wired.
 	OnRuleset func(ctx context.Context, rs *plan.Ruleset)
 }
 
-// SetIDSConfig updates the IDS policy used for alerts (called at startup and after a successful apply).
-func (s *Server) SetIDSConfig(cfg config.IDS) {
+// SetAlertPolicy updates the alert policy used for L7/L3-L7 detections (called on startup and apply/rollback).
+func (s *Server) SetAlertPolicy(cfg config.IDS) {
 	s.idsMu.Lock()
 	defer s.idsMu.Unlock()
-	s.idsCfg = cfg
+	s.alertCfg = cfg
 }
 
-func (s *Server) idsConfig() config.IDS {
+func (s *Server) alertPolicy() config.IDS {
 	s.idsMu.RLock()
 	defer s.idsMu.RUnlock()
-	return s.idsCfg
+	return s.alertCfg
 }
 
 // notifyRuleset aligns the IDS alert policy with the effective ruleset and notifies the runtime hook.
 func (s *Server) notifyRuleset(ctx context.Context, rs *plan.Ruleset) {
 	if rs != nil && rs.IDS != nil {
-		s.SetIDSConfig(config.IDS{Mode: rs.IDS.Mode, Inline: rs.IDS.Inline, RuleSet: rs.IDS.RuleSet})
+		s.SetAlertPolicy(config.IDS{Mode: rs.IDS.Mode, Inline: rs.IDS.Inline, RuleSet: rs.IDS.RuleSet})
 	} else {
-		s.SetIDSConfig(config.IDS{})
+		s.SetAlertPolicy(config.IDS{})
 	}
 	if s.OnRuleset != nil {
 		s.OnRuleset(ctx, rs)
@@ -317,14 +317,14 @@ func (s *Server) HandleL4(ctx context.Context, ev detect.Event) ([]detect.Detect
 	return detections, bans, err
 }
 
-// HandleIDS maps one normalized Suricata alert through the ids-ips policy and enforces a ban in prevent mode.
-func (s *Server) HandleIDS(ctx context.Context, alert ids.Alert) (detect.Detection, *state.Ban, error) {
-	cfg := s.idsConfig()
+// HandleAlert maps one normalized L7 network alert through the alert policy and enforces a ban in prevent mode.
+func (s *Server) HandleAlert(ctx context.Context, alert alerts.Alert) (detect.Detection, *state.Ban, error) {
+	cfg := s.alertPolicy()
 	var l4 config.L4Flow
 	if s.Detector != nil {
 		l4 = s.Detector.Config()
 	}
-	d, ok := ids.Decide(cfg.Mode, l4, alert, time.Now().UTC())
+	d, ok := alerts.Decide(cfg.Mode, l4, alert, time.Now().UTC())
 	if !ok {
 		return detect.Detection{}, nil, nil
 	}

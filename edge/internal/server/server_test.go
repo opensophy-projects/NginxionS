@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"nginxions/edge/internal/alerts"
 	"nginxions/edge/internal/config"
 	"nginxions/edge/internal/detect"
-	"nginxions/edge/internal/ids"
 	"nginxions/edge/internal/plan"
 	"nginxions/edge/internal/state"
 )
@@ -145,7 +145,7 @@ func TestNetworkForwardPolicyHTTP(t *testing.T) {
 	}
 }
 
-func TestHandleIDSRespectsModeAndBansInPrevent(t *testing.T) {
+func TestHandleAlertRespectsModeAndBansInPrevent(t *testing.T) {
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "modules.json")
 	if err := os.WriteFile(cfgPath, []byte(`{"version":1,"profile":"edge","packs":{"l4-flow":{"mode":"prevent","settings":{"banDurationMinutes":5}},"ids-ips":{"mode":"prevent"}}}`), 0o600); err != nil {
@@ -159,10 +159,10 @@ func TestHandleIDSRespectsModeAndBansInPrevent(t *testing.T) {
 	s := &Server{ConfigPath: cfgPath, Manager: m, Detector: detect.New(cfg.L4Flow())}
 	ctx := context.Background()
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
-	alert := ids.Alert{Time: now, SrcIP: "203.0.113.7", DestIP: "198.51.100.1", DestPort: 80, Proto: "tcp", Signature: "ET TEST", SignatureID: 42, Severity: 1, Action: "allowed"}
+	alert := alerts.Alert{Time: now, SrcIP: "203.0.113.7", DestIP: "198.51.100.1", DestPort: 80, Proto: "tcp", Signature: "ET TEST", SignatureID: 42, Severity: 1, Action: "allowed"}
 
-	s.SetIDSConfig(config.IDS{Mode: "monitor", RuleSet: "et-open"})
-	d, ban, err := s.HandleIDS(ctx, alert)
+	s.SetAlertPolicy(config.IDS{Mode: "monitor", RuleSet: "et-open"})
+	d, ban, err := s.HandleAlert(ctx, alert)
 	if err != nil || d.Action != "alert" || ban != nil {
 		t.Fatalf("monitor alert: d=%+v ban=%v err=%v", d, ban, err)
 	}
@@ -170,8 +170,8 @@ func TestHandleIDSRespectsModeAndBansInPrevent(t *testing.T) {
 		t.Fatalf("monitor must not ban: %+v", st.Bans)
 	}
 
-	s.SetIDSConfig(config.IDS{Mode: "prevent", RuleSet: "et-open"})
-	d, ban, err = s.HandleIDS(ctx, alert)
+	s.SetAlertPolicy(config.IDS{Mode: "prevent", RuleSet: "et-open"})
+	d, ban, err = s.HandleAlert(ctx, alert)
 	if err != nil || d.Action != "block" || ban == nil || ban.IP != "203.0.113.7" {
 		t.Fatalf("prevent should ban: d=%+v ban=%v err=%v", d, ban, err)
 	}
@@ -179,13 +179,13 @@ func TestHandleIDSRespectsModeAndBansInPrevent(t *testing.T) {
 		t.Fatalf("unexpected ban: %+v", ban)
 	}
 	// Second alert for an already banned IP must not re-add/extend the ban.
-	if _, ban2, err := s.HandleIDS(ctx, alert); err != nil || ban2 != nil {
+	if _, ban2, err := s.HandleAlert(ctx, alert); err != nil || ban2 != nil {
 		t.Fatalf("already banned IP must be skipped: %v %v", ban2, err)
 	}
 	low := alert
 	low.SrcIP = "203.0.113.8"
 	low.Severity = 3
-	if d, ban3, err := s.HandleIDS(ctx, low); err != nil || d.Action != "alert" || ban3 != nil {
+	if d, ban3, err := s.HandleAlert(ctx, low); err != nil || d.Action != "alert" || ban3 != nil {
 		t.Fatalf("low-severity alert must not ban: %+v %v %v", d, ban3, err)
 	}
 }
@@ -232,7 +232,7 @@ func TestRulesetHookTracksApplyRollbackAndPending(t *testing.T) {
 	if rec := call("POST", "/rollback-pending"); rec.Code != http.StatusOK {
 		t.Fatalf("rollback-pending: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := s.idsConfig().Mode; got != "prevent" {
+	if got := s.alertPolicy().Mode; got != "prevent" {
 		t.Fatalf("IDS policy must roll back to prevent, got %q", got)
 	}
 	if rec := call("POST", "/apply"); rec.Code != http.StatusAccepted {
@@ -244,13 +244,13 @@ func TestRulesetHookTracksApplyRollbackAndPending(t *testing.T) {
 	if rec := call("POST", "/rollback"); rec.Code != http.StatusOK {
 		t.Fatalf("rollback: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := s.idsConfig().Mode; got != "prevent" {
+	if got := s.alertPolicy().Mode; got != "prevent" {
 		t.Fatalf("IDS policy must be restored to rev1 prevent, got %q", got)
 	}
 	if rec := call("POST", "/rollback"); rec.Code != http.StatusOK {
 		t.Fatalf("rollback to empty: %d %s", rec.Code, rec.Body.String())
 	}
-	if got := s.idsConfig().Mode; got != "" {
+	if got := s.alertPolicy().Mode; got != "" {
 		t.Fatalf("IDS policy must be off after rollback to no ruleset, got %q", got)
 	}
 	want := []string{"prevent", "monitor", "prevent", "monitor", "prevent", "nil"}

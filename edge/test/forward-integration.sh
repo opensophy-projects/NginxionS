@@ -356,7 +356,7 @@ EOF
 cat > "$WORK/bridge.mjs" <<'EOF'
 import { pathToFileURL } from "node:url";
 const { syncEdgeOnce } = await import(
-	pathToFileURL(process.env.EDGE_SYNC_MODULE || "/opt/backend/nginxions/crowdsec/edge-sync.js").href
+	pathToFileURL(process.env.EDGE_SYNC_MODULE || "/opt/backend/nginxions/integrations/crowdsec/edge-sync.js").href
 );
 const [socketPath, mode] = process.argv.slice(2);
 const decisions =
@@ -431,5 +431,29 @@ expect_closed 8080 "L7 Range/CIDR ban blocks transit"
 out=$(node "$WORK/bridge.mjs" "$SOCK" clear)
 case "$out" in *'"removed":1'*'"failed":0'*) ;; *) echo "FAIL: bridge clear-cidr result: $out" >&2; exit 1 ;; esac
 expect_open 8080 "after CIDR ban removal"
+
+# Core open-appsec → edge path (no CrowdSec): source-ban event → POST /bans with openappsec: reason → drop.
+cat > "$WORK/openappsec-bans.mjs" <<'EOF'
+import { pathToFileURL } from "node:url";
+const { syncSourceBans } = await import(
+	pathToFileURL(process.env.OPENAPPSEC_BANS_MODULE || "/opt/backend/nginxions/waf/source-bans.js").href
+);
+const [socketPath] = process.argv.slice(2);
+const result = await syncSourceBans([{ src: "10.0.0.2", ttlSeconds: 30 }], {
+	socketPath,
+	log: { warn(message) { console.error(message); }, info() {} },
+});
+console.log(JSON.stringify(result));
+EOF
+out=$(node "$WORK/openappsec-bans.mjs" "$SOCK")
+case "$out" in *'"added":1'*'"failed":0'*) ;; *) echo "FAIL: open-appsec ban sync result: $out" >&2; exit 1 ;; esac
+if ! api GET /bans | grep -q 'openappsec:source-ban'; then
+	echo "FAIL: open-appsec ban reason missing:" >&2
+	api GET /bans >&2
+	exit 1
+fi
+expect_closed 8080 "open-appsec source ban projected to edge"
+expect_status 200 DELETE /bans/10.0.0.2
+expect_open 8080 "after open-appsec ban removal"
 
 echo "PRIVILEGED_FORWARD_INTEGRATION_OK"

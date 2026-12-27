@@ -8,9 +8,11 @@ import (
 	"time"
 
 	"nginxions/edge/internal/config"
-	"nginxions/edge/internal/ids"
 	"nginxions/edge/internal/network"
 )
+
+// IDSQueue is the NFQUEUE number used by the optional inline IDS/IPS integration (plan table nginxions_ids).
+const IDSQueue = 4
 
 // IDSPlan is the effective Suricata runtime configuration captured in an immutable ruleset, so confirm/rollback
 // can reconfigure (or stop) the analyzer without reading modules.json again.
@@ -127,7 +129,7 @@ func nftQuoteList(values []string) string {
 // zone interfaces are queued when zones are configured, so management/host traffic outside zones is not delayed.
 func buildIDSInline(netcfg network.Config, lines *[]string) {
 	*lines = append(*lines,
-		fmt.Sprintf("# ids-ips: inline NFQUEUE fail-open (queue %d)", ids.QueueNum),
+		fmt.Sprintf("# ids-ips: inline NFQUEUE fail-open (queue %d)", IDSQueue),
 		"table inet nginxions_ids {",
 	)
 	if list := netcfg.Interfaces(); len(list) > 0 {
@@ -135,22 +137,22 @@ func buildIDSInline(netcfg network.Config, lines *[]string) {
 		*lines = append(*lines,
 			"    chain forward {",
 			"        type filter hook forward priority -10; policy accept;",
-			fmt.Sprintf("        iifname { %s } oifname { %s } counter queue num %d bypass", q, q, ids.QueueNum),
+			fmt.Sprintf("        iifname { %s } oifname { %s } counter queue num %d bypass", q, q, IDSQueue),
 			"    }",
 			"    chain input {",
 			"        type filter hook input priority -10; policy accept;",
-			fmt.Sprintf("        iifname { %s } counter queue num %d bypass", q, ids.QueueNum),
+			fmt.Sprintf("        iifname { %s } counter queue num %d bypass", q, IDSQueue),
 			"    }",
 		)
 	} else {
 		*lines = append(*lines,
 			"    chain forward {",
 			"        type filter hook forward priority -10; policy accept;",
-			fmt.Sprintf("        counter queue num %d bypass", ids.QueueNum),
+			fmt.Sprintf("        counter queue num %d bypass", IDSQueue),
 			"    }",
 			"    chain input {",
 			"        type filter hook input priority -10; policy accept;",
-			fmt.Sprintf("        iifname != \"lo\" counter queue num %d bypass", ids.QueueNum),
+			fmt.Sprintf("        iifname != \"lo\" counter queue num %d bypass", IDSQueue),
 			"    }",
 		)
 	}
