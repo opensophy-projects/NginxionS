@@ -117,6 +117,7 @@ add_subdirectory(numeric_features_ut)
 add_subdirectory(model_features_ut)
 add_subdirectory(behavior_window_ut)
 add_subdirectory(source_ban_ut)
+add_subdirectory(mime_type_ut)
 
 #target_link_libraries(waap_clib pm buffers generic_rulebase ip_utilities connkey report_messaging compression_utils -lz)
 

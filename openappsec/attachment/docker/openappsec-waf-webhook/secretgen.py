@@ -15,13 +15,12 @@ API_SERVER = "https://kubernetes.default.svc"
 
 GENERATED_CERTS_FOLDER = "/certs/"
 
-config.load_incluster_config()
-
 def getToken():
 	with open(os.path.sep.join((SERVICE_PATH, "token")), "r") as f:
 		return f.read()
 
 def main():
+	config.load_incluster_config()
 	# First, generate keys
 	keygen.generate_keys("openappsec-waf-webhook-svc", os.environ["K8S_NAMESPACE"], GENERATED_CERTS_FOLDER)
 

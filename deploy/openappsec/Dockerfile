@@ -23,7 +23,7 @@
 ARG AGENT_RUNTIME=agent
 
 # ---------------------------------------------------------------- agent
-FROM docker.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS agent-build
+FROM docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS agent-build
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
 RUN apk add --no-cache build-base~=0.5 cmake~=4.3 git~=2.56 python3~=3.14 bash~=5.3 linux-headers~=7.2 \
         boost-dev~=1.84 openssl-dev~=3.5 pcre2-dev~=10.49 libxml2-dev~=2.13 gtest-dev~=1.18 curl-dev~=8.24 hiredis-dev~=1.3 redis~=8.8 \
@@ -51,7 +51,7 @@ RUN cmake -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INSTALL_PREFIX=build_out . 
     ls -la /out /out/nano-service-installers
 
 # the runtime of the agent (as the upstream image: /entry.sh and /nano-service-installers/*.sh)
-FROM docker.io/library/alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS agent
+FROM docker.io/library/alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS agent
 ENV OPENAPPSEC_NANO_AGENT=TRUE
 # no gdb (upstream: crash dumps by hand) and no brotli-dev (headers): the agent runs neither. No Python: the agent
 # converts the Snort signatures of a policy with scripts/snort_to_ips_local.mjs (Node.js of the image below).
@@ -74,7 +74,7 @@ RUN chmod +x /entry.sh /nano-service-installers/* && ln -s entry.sh cp-nano-agen
 
 # ---------------------------------------------------------------- shared storage and tuning (Go)
 # the same binaries and configs as their upstream images; modules are vendored under dependencies/
-FROM docker.io/library/golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS go-build
+FROM docker.io/library/golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS go-build
 # their libraries are raised in their go.mod over the ones of upstream (known vulnerabilities, docs/DEVSECOPS.md)
 ENV GOMODCACHE=/vendor CGO_ENABLED=0 GOOS=linux GOTOOLCHAIN=local
 

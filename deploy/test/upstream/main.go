@@ -60,5 +60,6 @@ func main() {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		fmt.Fprintf(w, "Hostname: train-upstream\nX-Real-Ip: %s\n", r.Header.Get("X-Real-Ip"))
 	})
-	log.Fatal(http.ListenAndServe(":80", handler))
+	// The training upstream is a plain HTTP origin behind the TLS proxy of the closed test stack; it is never exposed publicly.
+	log.Fatal(http.ListenAndServe(":80", handler)) // nosemgrep: go.lang.security.audit.net.use-tls.use-tls
 }

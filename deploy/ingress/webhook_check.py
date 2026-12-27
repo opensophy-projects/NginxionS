@@ -77,4 +77,49 @@ try:
     assert webhook_server.get_envoy_version_for_istio("1.32.0") == "1.40"
 finally:
     webhook_server.requests.get = original_get
-print("webhook ok:", len(patch), "patches")
+
+# #103: the CA patch of the webhook configuration is a plain dict and keeps every other webhook untouched.
+import tempfile  # noqa: E402
+
+import secretgen  # noqa: E402
+
+os.environ["K8S_NAMESPACE"] = "default"
+certs = tempfile.mkdtemp()
+with open(os.path.join(certs, "ca.crt"), "wb") as cert_file:
+    cert_file.write(b"test-ca")
+secretgen.GENERATED_CERTS_FOLDER = certs + "/"
+secretgen.keygen.generate_keys = lambda *args, **kwargs: None
+
+class FakeMeta:
+    name = "openappsec-waf.injector.cp"
+
+class FakeFound:
+    metadata = FakeMeta()
+    webhooks = [
+        {"name": "openappsec-waf.injector.cp", "clientConfig": {"caBundle": "old"}},
+        {"name": "other.webhook", "clientConfig": {"caBundle": "keep"}},
+    ]
+
+class FakeList:
+    items = [FakeFound()]
+
+patched = {}
+class FakeAdmissionApi:
+    def list_mutating_webhook_configuration(self):
+        return FakeList()
+    def patch_mutating_webhook_configuration(self, name, body, pretty=None):
+        patched["name"] = name
+        patched["body"] = body
+        return {"ok": True}
+
+class FakeApiClient:
+    def sanitize_for_serialization(self, obj):
+        return obj
+
+secretgen.client.AdmissionregistrationV1Api = lambda: FakeAdmissionApi()
+secretgen.client.ApiClient = lambda: FakeApiClient()
+secretgen.main()
+assert patched["name"] == "openappsec-waf.injector.cp", patched
+assert patched["body"]["webhooks"][0]["clientConfig"]["caBundle"] == base64.b64encode(b"test-ca").decode()
+assert patched["body"]["webhooks"][1]["clientConfig"]["caBundle"] == "keep"
+print("webhook ok:", len(patch), "patches; CA patch ok")
