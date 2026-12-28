@@ -637,7 +637,7 @@ flowchart LR
       - `Hosts/` — Хосты: одна таблица всех типов (`index.tsx`), ячейки (`Cells.tsx`), панель поиска и фильтров (`Toolbar.tsx`), строки (`rows.ts`), рекомендации (`Recommendations.tsx`), API (`api.ts`), сценарии работы с таблицей (`Hosts.test.tsx`)
       - `Access/Intro.tsx` — пояснение над Списками доступа
       - `WafAnalytics/` — Аналитика: единая панель (`Dashboard.tsx`), каталог метрик (`tabs.tsx`), графики EvilCharts (`EvilCharts.tsx`, `evilBrush.ts`), общие части (`common.tsx`), «Сейчас» (`Live.tsx`)
-      - `WafEvents/` — События: лента, фильтры (`filters.ts`), значки (`badges.tsx`), срок хранения (`Retention.tsx`)
+      - `WafEvents/` — События: лента, фильтры (`filters.ts`), значки (`badges.tsx`), срок хранения (`Retention.tsx`), автообновление с обратным отсчётом и кнопкой «Обновить сейчас» (`RefreshControl.tsx`)
       - `RequestLog/` — События → Запросы: журнал запросов и его фильтры (`Filters.tsx`)
       - `AuditLog/` — журнал аудита
       - `Crowdsec/` — Блокировки и CrowdSec: решения (`Decisions.tsx`), срабатывания (`Triggers.tsx`), графики метрик (`Metrics.tsx`), hub (`Hub.tsx`), блок-листы (`Blocklists.tsx`), настройки (`Settings.tsx`)

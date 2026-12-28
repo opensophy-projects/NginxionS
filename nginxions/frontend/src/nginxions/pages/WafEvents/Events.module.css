@@ -98,6 +98,53 @@
 	gap: 0.5rem;
 }
 
+/* auto refresh: switch, countdown and refresh button */
+.refresh {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.refreshCountdown {
+	min-width: 2.2em;
+	color: var(--foreground-muted);
+	font-size: 0.8125rem;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+.refreshButton {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--foreground-muted);
+}
+.refreshButton:hover:not(:disabled) {
+	background: var(--card-frame);
+	color: var(--foreground);
+}
+.refreshButton:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.refreshSpin {
+	animation: refreshSpin 1s linear infinite;
+}
+@keyframes refreshSpin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.refreshSpin {
+		animation: none;
+	}
+}
+
 /* table */
 .row {
 	cursor: pointer;

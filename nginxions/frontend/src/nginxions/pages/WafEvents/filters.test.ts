@@ -7,6 +7,7 @@ import {
 	filtersToParams,
 	filtersToQuery,
 	forKind,
+	switchTabParams,
 	withoutValue,
 	withValue,
 } from "./filters";
@@ -93,5 +94,76 @@ describe("filters of a kind", () => {
 			new URLSearchParams("period=custom&from=2026-11-05T00:00:00.000Z&to=2026-11-04T00:00:00.000Z"),
 		);
 		expect([f.from, f.to]).toEqual(["2026-11-04T00:00:00.000Z", "2026-11-05T00:00:00.000Z"]);
+	});
+});
+
+describe("filters of the Events tabs", () => {
+	const memoryStorage = () => {
+		const data = new Map<string, string>();
+		return {
+			getItem: (key: string) => data.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				data.set(key, value);
+			},
+		};
+	};
+
+	it("remembers the filters of each tab when switching between Agents, Requests and All", () => {
+		const storage = memoryStorage();
+		const agents = new URLSearchParams("kind=agents&period=7d&action=Prevent&host=app.example.com&q=select");
+		const requests = switchTabParams("agents", "requests", agents, storage);
+		expect(requests.get("kind")).toBe("requests");
+		expect(requests.get("period")).toBe("7d");
+		expect(requests.get("host")).toBe("app.example.com");
+		expect(requests.get("action")).toBeNull();
+		expect(requests.get("q")).toBeNull();
+		requests.set("status", "4xx");
+		requests.set("method", "POST");
+		const back = switchTabParams("requests", "agents", requests, storage);
+		expect(back.get("kind")).toBeNull();
+		expect(back.get("period")).toBe("7d");
+		expect(back.get("action")).toBe("Prevent");
+		expect(back.get("host")).toBe("app.example.com");
+		expect(back.get("q")).toBe("select");
+		expect(back.get("status")).toBeNull();
+		const again = switchTabParams("agents", "requests", back, storage);
+		expect(again.get("kind")).toBe("requests");
+		expect(again.get("status")).toBe("4xx");
+		expect(again.get("method")).toBe("POST");
+		expect(again.get("action")).toBeNull();
+		const all = switchTabParams("requests", "all", again, storage);
+		expect(all.get("kind")).toBe("all");
+		expect(all.get("period")).toBe("7d");
+		expect(all.get("host")).toBe("app.example.com");
+		expect(all.get("status")).toBeNull();
+		expect(all.get("method")).toBeNull();
+	});
+
+	it("keeps an empty saved state instead of inheriting the previous tab filters", () => {
+		const storage = memoryStorage();
+		switchTabParams("requests", "agents", new URLSearchParams("kind=requests"), storage);
+		const next = switchTabParams(
+			"agents",
+			"requests",
+			new URLSearchParams("kind=agents&period=7d&host=app.example.com&action=Prevent"),
+			storage,
+		);
+		expect(next.toString()).toBe("kind=requests");
+	});
+
+	it("a tab visited for the first time inherits period, host and address only", () => {
+		const storage = memoryStorage();
+		const next = switchTabParams(
+			"agents",
+			"all",
+			new URLSearchParams("kind=agents&period=30d&from=x&host=app.example.com&ip=203.0.113.7&action=Prevent"),
+			storage,
+		);
+		expect(next.get("kind")).toBe("all");
+		expect(next.get("period")).toBe("30d");
+		expect(next.get("from")).toBe("x");
+		expect(next.get("host")).toBe("app.example.com");
+		expect(next.get("ip")).toBe("203.0.113.7");
+		expect(next.get("action")).toBeNull();
 	});
 });

@@ -140,7 +140,15 @@ export const mockApi = () => {
 	localStorage.setItem("authentications", JSON.stringify([{ expires: "2099-01-01T00:00:00Z" }]));
 };
 
-export const Providers = ({ children, form = {} }: { children: ReactNode; form?: Record<string, unknown> }) => {
+export const Providers = ({
+	children,
+	form = {},
+	initialEntries,
+}: {
+	children: ReactNode;
+	form?: Record<string, unknown>;
+	initialEntries?: string[];
+}) => {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return (
 		<LocaleProvider>
@@ -148,7 +156,7 @@ export const Providers = ({ children, form = {} }: { children: ReactNode; form?:
 				<QueryClientProvider client={client}>
 					<AuthProvider>
 						<EasyModal.Provider>
-							<MemoryRouter>
+							<MemoryRouter initialEntries={initialEntries}>
 								<Formik initialValues={form} onSubmit={() => {}}>
 									{() => children}
 								</Formik>
@@ -162,10 +170,14 @@ export const Providers = ({ children, form = {} }: { children: ReactNode; form?:
 };
 
 /** renders inside the providers and lets the queries of the element answer */
-export const renderApp = async (element: ReactNode, form?: Record<string, unknown>) => {
+export const renderApp = async (element: ReactNode, form?: Record<string, unknown>, initialEntries?: string[]) => {
 	let result: ReturnType<typeof render> | undefined;
 	await act(async () => {
-		result = render(<Providers form={form}>{element}</Providers>);
+		result = render(
+			<Providers form={form} initialEntries={initialEntries}>
+				{element}
+			</Providers>,
+		);
 		await new Promise((resolve) => setTimeout(resolve, 30));
 	});
 	return result as ReturnType<typeof render>;

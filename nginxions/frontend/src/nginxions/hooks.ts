@@ -116,11 +116,12 @@ export const useCertTerms = (options = {}) =>
 	});
 
 /** a page of stored events; `follow`: refreshed every 5 s */
+export const EVENTS_FOLLOW_MS = 5000;
 export const useEvents = (query: EventQuery, follow: boolean, options = {}) =>
 	useQuery<EventsPage, Error>({
 		queryKey: ["nginxions-events", query],
 		queryFn: () => getEvents(query),
-		refetchInterval: follow ? 5000 : false,
+		refetchInterval: follow ? EVENTS_FOLLOW_MS : false,
 		placeholderData: (previous) => previous,
 		...options,
 	});

@@ -11,7 +11,7 @@ import { intl, T } from "src/locale";
 import { VIEW } from "src/modules/Permissions";
 import { showError } from "src/notifications";
 import { downloadEvents, type SecurityEvent } from "../../api";
-import { useEvents } from "../../hooks";
+import { EVENTS_FOLLOW_MS, useEvents } from "../../hooks";
 import { hostLabel, showRequestModal, statusTone } from "../../modals/RequestModal";
 import { showWafEventModal } from "../../modals/WafEventModal";
 import { useCan } from "../../rbac/hooks";
@@ -32,7 +32,6 @@ import {
 	actionsFor,
 	activeCount,
 	CLIENTS,
-	DEFAULT_FILTERS,
 	type EventFilters,
 	FILTERS_OF,
 	filtersFromParams,
@@ -47,9 +46,11 @@ import {
 	PERIODS,
 	SEVERITIES,
 	STATUS_CLASSES,
+	switchTabParams,
 	withoutValue,
 	withValue,
 } from "./filters";
+import { RefreshControl } from "./RefreshControl";
 import { RetentionPopover } from "./Retention";
 
 const t = (id: string, values?: Record<string, any>) => intl.formatMessage({ id }, values);
@@ -616,19 +617,14 @@ function EventRow({ event, onFilter }: { event: SecurityEvent; onFilter: (field:
 
 /**
  * The kinds of Events: the agents (open-appsec, CrowdSec), mTLS refusals, all of them, and every request of the hosts
- * (the request log, with the permission of Analytics). Another kind keeps the period, hosts and addresses.
+ * (the request log, with the permission of Analytics). Each kind remembers its filters (filters.ts switchTabParams).
  */
 function KindSwitch({ current }: { current: Kind | "requests" }) {
 	const can = useCan();
 	const [params, setParams] = useSearchParams();
 	const go = (kind: Kind | "requests") => {
-		const next = new URLSearchParams();
-		for (const key of ["period", "from", "to", "host", "ip"]) {
-			const v = params.get(key);
-			if (v) next.set(key, v);
-		}
-		if (kind !== DEFAULT_FILTERS.kind) next.set("kind", kind);
-		setParams(next, { replace: true });
+		if (kind === current) return;
+		setParams(switchTabParams(current, kind, params), { replace: true });
 	};
 	// agents, mTLS, requests (with the permission of Analytics), all
 	const kinds: (Kind | "requests")[] = KINDS.flatMap((k) =>
@@ -676,7 +672,7 @@ function WafEventsPage() {
 	const [cursors, setCursors] = useState<string[]>([]);
 	const before = cursors[cursors.length - 1];
 	const query = useMemo(() => filtersToQuery(filters), [filters]);
-	const { data, isLoading, isError, error, isFetching } = useEvents(
+	const { data, isLoading, isError, error, isFetching, refetch, dataUpdatedAt } = useEvents(
 		{ ...query, limit: PAGE_SIZE, before },
 		// newer events only matter on the first page
 		follow && !before,
@@ -748,18 +744,17 @@ function WafEventsPage() {
 			<div className={cn("card", hostStyles.tableCard)}>
 				<div className={hostStyles.summary}>
 					<KindSwitch current={filters.kind} />
-					{isFetching && <span className="spinner-border spinner-border-sm text-secondary" />}
-					<label className="form-check form-switch m-0">
-						<input
-							className="form-check-input"
-							type="checkbox"
-							checked={follow}
-							onChange={(e) => setFollow(e.target.checked)}
-						/>
-						<span className="form-check-label">
-							<T id="nginxions.waf.events.follow" />
-						</span>
-					</label>
+					<RefreshControl
+						follow={follow}
+						enabled={!before}
+						intervalMs={EVENTS_FOLLOW_MS}
+						updatedAt={dataUpdatedAt}
+						isFetching={isFetching}
+						onFollow={setFollow}
+						onRefresh={() => {
+							void refetch();
+						}}
+					/>
 				</div>
 				{isLoading ? (
 					<LoadingPage noLogo />

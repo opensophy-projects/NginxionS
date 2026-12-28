@@ -543,3 +543,53 @@ it("selects a page or all matching groups and confirms a learning-only decision"
 		]),
 	);
 });
+
+it("shows the countdown of the auto refresh of Events and refreshes them now", async () => {
+	changeLocale("en");
+	mockApi();
+	let requests = 0;
+	vi.mocked(fetch).mockImplementation(async (input) => {
+		const path = new URL(String(input), "http://localhost").pathname;
+		if (path.endsWith("/nginxions/events")) requests++;
+		return Response.json(answer(String(input)));
+	});
+	await renderApp(<WafEvents />);
+	const countdown = await screen.findByLabelText(/Next refresh in \d+s/);
+	expect(countdown).toHaveTextContent(/^\d+s$/);
+	expect(requests).toBe(1);
+	const refresh = screen.getByRole("button", { name: "Refresh now" });
+	await waitFor(() => expect(refresh).not.toBeDisabled());
+	fireEvent.click(refresh);
+	await waitFor(() => expect(requests).toBe(2));
+	await waitFor(() => expect(refresh).not.toBeDisabled());
+	// the switch of auto refresh keeps the manual button but hides the countdown while off
+	fireEvent.click(screen.getByRole("checkbox", { name: "Live" }));
+	expect(screen.queryByLabelText(/Next refresh in/)).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Refresh now" }));
+	await waitFor(() => expect(requests).toBe(3));
+});
+
+it("keeps each Events tab filters when switching between Agents, Requests and All", async () => {
+	changeLocale("en");
+	mockApi();
+	window.sessionStorage.clear();
+	const Where = () => <span data-testid="where">{useLocation().search}</span>;
+	await renderApp(
+		<>
+			<WafEvents />
+			<Where />
+		</>,
+		undefined,
+		["/waf/events?kind=agents&period=7d&action=Prevent&host=app.example.com"],
+	);
+	fireEvent.click(await screen.findByRole("button", { name: "Requests" }));
+	await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("kind=requests"));
+	expect(screen.getByTestId("where").textContent).toContain("period=7d");
+	expect(screen.getByTestId("where").textContent).toContain("host=app.example.com");
+	expect(screen.getByTestId("where").textContent).not.toContain("action=Prevent");
+	fireEvent.click(await screen.findByRole("button", { name: "Agents" }));
+	await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("action=Prevent"));
+	expect(screen.getByTestId("where").textContent).toContain("period=7d");
+	expect(screen.getByTestId("where").textContent).toContain("host=app.example.com");
+	expect(screen.getByTestId("where").textContent).not.toContain("kind=");
+});
