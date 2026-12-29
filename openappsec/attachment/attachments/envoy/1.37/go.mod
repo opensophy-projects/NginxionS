@@ -6,7 +6,7 @@ go 1.24.6
 // NOTICE: these lines could be generated automatically by "go mod tidy"
 require (
 	github.com/cncf/xds/go v0.0.0-20250501225837-2ac532fd4443
-	github.com/envoyproxy/envoy v1.37.0
+	github.com/envoyproxy/envoy v1.37.1
 	google.golang.org/protobuf v1.36.11
 )
 
