@@ -1,6 +1,50 @@
 #include "SourceBan.h"
 
+#include <fstream>
+
 using namespace std;
+
+namespace {
+
+// NginxionS: source bans of the agent are projected to the host edge (nftables/XDP) as one JSON object per line.
+// The file lives in the shared appsec-logs volume; the backend tails it and calls edge POST /bans. If the file is
+// not writable or no edge is present, the agent ban still works locally and the failure is silent.
+string jsonEscape(const string &value)
+{
+    string out;
+    out.reserve(value.size() + 8);
+    for (char c : value) {
+        switch (c) {
+            case '\\': out += "\\\\"; break;
+            case '"': out += "\\\""; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20) {
+                    out += ' ';
+                } else {
+                    out += c;
+                }
+        }
+    }
+    return out;
+}
+
+void writeBanEvent(const string &source, uint64_t ttlSeconds)
+{
+    // Fixed path inside the shared appsec-logs volume; never taken from the environment (CodeQL path-injection).
+    static const char *const kEventFile = "/var/log/nano_agent/nginxions-source-bans.jsonl";
+    ofstream out(kEventFile, ios::app);
+    if (!out) {
+        return;
+    }
+    out << "{\"src\":\"" << jsonEscape(source) << "\",\"ttlSeconds\":" << ttlSeconds
+        << ",\"source\":\"openappsec\"}\n";
+    out.flush();
+}
+
+} // namespace
 
 namespace Waap {
 namespace SourceBan {
@@ -49,6 +93,7 @@ bool SourceBanList::recordRefusal(const string &sourceKey, uint64_t now)
     }
     state.bannedUntil = now + m_banSeconds;
     state.refusals.clear();
+    writeBanEvent(sourceKey, m_banSeconds);
     if (m_sources.size() > m_maxSources) {
         sweep(now);
     }

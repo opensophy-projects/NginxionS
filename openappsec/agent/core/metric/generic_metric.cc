@@ -314,9 +314,13 @@ GenericMetric::respond(const MetricScrapeEvent &)
     vector<MetricCalc *> allowed_calcs;
     for (auto &calc : prometheus_calcs) {
         auto metric_calc_name = calc->getMetricDotName() != "" ? calc->getMetricDotName() : calc->getMetricName();
-        if (default_metrics.find(metric_calc_name) != default_metrics.end()) {
-            allowed_calcs.push_back(calc);
+        auto metric_full_name = metric_calc_name + "_" + metric_name;
+        // NginxionS: default_metrics holds both plain names and names combined with the metric name (e.g. cpuMaxSample_CPU usage)
+        if (default_metrics.find(metric_calc_name) == default_metrics.end() &&
+            default_metrics.find(metric_full_name) == default_metrics.end()) {
+            continue;
         }
+        allowed_calcs.push_back(calc);
     }
     if (allowed_calcs.empty()) return {};
 

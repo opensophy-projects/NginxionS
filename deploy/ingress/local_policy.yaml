@@ -1,0 +1,95 @@
+apiVersion: v1beta2
+policies:
+  default:
+    mode: prevent-learn
+    threatPreventionPractices: [default-threat-prevention-practice]
+    accessControlPractices: [default-access-control-practice]
+    customResponses: default-web-user-response
+    triggers: [default-log-trigger]
+    sourceIdentifiers: ""
+    trustedSources: ""
+    exceptions: [i0-deny]
+  specificRules:
+    - host: "watch.test"
+      mode: detect-learn
+      threatPreventionPractices: [default-threat-prevention-practice]
+      accessControlPractices: [default-access-control-practice]
+      customResponses: default-web-user-response
+      triggers: [default-log-trigger]
+      sourceIdentifiers: ""
+      trustedSources: ""
+      exceptions: []
+threatPreventionPractices:
+  - name: default-threat-prevention-practice
+    practiceMode: inherited
+    webAttacks:
+      overrideMode: inherited
+      minimumConfidence: high
+      maxUrlSizeBytes: 128
+      maxBodySizeKb: 1
+    intrusionPrevention:
+      overrideMode: inherited
+      maxPerformanceImpact: medium
+      minSeverityLevel: medium
+      minCveYear: 2016
+      highConfidenceEventAction: inherited
+      mediumConfidenceEventAction: inherited
+      lowConfidenceEventAction: detect
+    fileSecurity:
+      overrideMode: inherited
+      minSeverityLevel: medium
+      highConfidenceEventAction: inherited
+      mediumConfidenceEventAction: inherited
+      lowConfidenceEventAction: detect
+    snortSignatures:
+      overrideMode: inherited
+      configmap: []
+      files: []
+    schemaValidation:
+      overrideMode: inherited
+      configmap: []
+      files: []
+    antiBot:
+      overrideMode: inherited
+      injectedUris: []
+      validatedUris: []
+accessControlPractices:
+  - name: default-access-control-practice
+    practiceMode: inherited
+    rateLimit:
+      overrideMode: inherited
+      rules: []
+logTriggers:
+  - name: default-log-trigger
+    accessControlLogging:
+      allowEvents: false
+      dropEvents: true
+    appsecLogging:
+      detectEvents: true
+      preventEvents: true
+      allWebRequests: false
+    extendedLogging:
+      urlPath: true
+      urlQuery: true
+      httpHeaders: false
+      requestBody: false
+    additionalSuspiciousEventsLogging:
+      enabled: true
+      minSeverity: high
+      responseBody: false
+      responseCode: true
+    logDestination:
+      cloud: false
+      logToAgent: true
+      stdout:
+        format: json
+customResponses:
+  - name: default-web-user-response
+    mode: response-code-only
+    httpResponseCode: 403
+exceptions:
+  - name: i0-deny
+    action: drop
+    condition:
+      - key: url
+        value: "/i0-deny"

@@ -1,0 +1,13 @@
+_format_version: "3.0"
+services:
+- name: app
+  url: http://app:8000
+  routes:
+  - name: protected
+    paths: ["/"]
+    strip_path: false
+    preserve_host: true
+plugins:
+- name: open-appsec-waf-kong-plugin
+  route: protected
+  config: {}

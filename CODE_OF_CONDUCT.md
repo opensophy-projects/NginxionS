@@ -68,8 +68,10 @@
 ## 3. Архитектура NginxionS
 
 Два правила проекта: **всё управляется через GUI** и **ничего не зависит от облака** (интернет — только опция,
-которую включает администратор: ACME, обновления hub CrowdSec и т. п.). Правила разработки — в
-[CONTRIBUTING.md](CONTRIBUTING.md) и [CLAUDE.md](CLAUDE.md).
+которую включает администратор: ACME, обновления hub CrowdSec и т. п.). NginxionS развивается сразу как NGFW:
+NGINX — один из вариантов точки входа, CLI и GUI появятся позже, GUI можно будет отключить, а ядро, политики и
+защита работают локально без панели. Правила разработки — в [CONTRIBUTING.md](CONTRIBUTING.md) и [CLAUDE.md](CLAUDE.md),
+курс — в [docs/roadmap2.md](docs/roadmap2.md).
 
 ### Контейнеры
 
@@ -183,6 +185,7 @@ flowchart LR
 - **`.github/`**
   - `workflows/ci.yml` — CI: быстрые проверки на каждый push; полный прогон (сборка образов, закрытый контур, скан
     образов, DAST, отчёт безопасности, публикация на Docker Hub) на `work`, тегах, PR, `security/**`, `[full]`
+  - `workflows/ingress.yml` — отдельная сборка адаптеров, матрица I0 на настоящих прокси и контроллерах и задание `delivery` (проверка возвращённой из upstream поставки: Helm-чарты, CRD, admission webhook, Compose, Dockerfile, entrypoint, smoke webhook).
   - `workflows/nightly.yml` — каждую ночь: долгий фаззинг парсеров (`fuzz.test.mjs`, Lua File Security), опубликованный `develop` под длительной нагрузкой (`test-soak.sh`), отказы частей стека (`test-chaos.sh`), все группы smoke на одном стеке и интерфейс глазами пользователя (`gui-e2e.mjs`), отчёт о флейках последних прогонов CI (`flaky-report.mjs`)
   - `workflows/security-weekly.yml` — каждую неделю: ветка `security/<дата>` от `work`, полный CI на ней, issue с
     отчётом, удаление веток старше 8 недель
@@ -215,6 +218,17 @@ flowchart LR
 
 ### `deploy/` — запуск стека
 
+- **`ingress/`** — отдельный стенд совместимости I0 для NGFW.
+  - `Dockerfile` — сборка HTTP-адаптера и экспорт нативных модулей. `profiles.py` — версии, способы подключения и список заданий CI.
+  - `upstream.py` — снимки исходных деревьев и отчёт сравнения. `test_profiles.py` — проверки реестра и генерации ресурсов.
+  - `delivery.py` — проверки файлов поставки из форка: Helm-чарты, CRD, admission webhook, Compose, Dockerfile, entrypoint, маркеры облака. `test_delivery.py` — их тесты. `webhook_check.py` — smoke-проверка внедрения локального sidecar в образе webhook.
+  - `app.py` — контрольное приложение. `smoke.py` — запуск и проверка событий. `cluster.py` — контроллеры в Kind. `pods.py` — агент и прокси в одном Pod. `gateway.py` — манифесты Gateway API и проверка контроллеров.
+  - `nginxions-agent.env`, `local_policy.yaml` — настройки и контрольная политика агента.
+  - `nginx.conf`, `nginx-native.conf` — auth_request и динамический модуль. `forward-auth.yml` — Traefik.
+  - `envoy.yaml`, `envoy-native.yaml` — внешняя авторизация и Go-фильтр.
+  - `apisix-config.yaml`, `apisix.yaml` — автономная конфигурация и маршрут APISIX.
+  - `kong.yaml`, `kong-http.yaml` — Kong с нативным и HTTP-плагином. `schema.lua`, `handler.lua` — схема и обработчик HTTP-плагина.
+
 - `compose.yaml` — прод-стек: `nginxions`, `openappsec`, `control`, `crowdsec`, `clamav`, `postgres` и разовый `nginxions-init`
 - `compose.dev.yaml` — надстройка для разработки: dev-образ, синхронизация backend, генератор атак
 - `seccomp/` — `nginxions.json`: профиль seccomp всех сервисов стека — штатный профиль Docker без сокетов SCTP (NGINX2Root: ошибка ядра SCTP даёт root на хосте из контейнера); `README.md` — зачем, что сделать на хосте, как обновить
@@ -232,12 +246,13 @@ flowchart LR
 - **`update/`** — `nginxions-manual.timer` и `nginxions-manual.service` принимают разовые запросы панели на обновление. `nginxions-update.service` запускает хостовый обновлятор, `nginxions-update.timer` планирует ежедневную проверку
 - **`test/`** — закрытый контур, DAST, стенд обучения модели
   - `compose.airgap.yaml` — стек без выхода в интернет
+  - `compose.edge-bans.yaml` — монтирует каталог фейкового Unix-сокета edge в backend и tester для smoke-группы `sourceban`
   - `airgap-network.sh` — проверка TCP-изоляции внутренних сервисов из внешней сети стека
   - `compose.cluster.yaml` — несколько стеков на одной машине (`scripts/test-cluster.sh`): имена контейнеров с именем стека, без опубликованных портов, общая внутренняя сеть `cluster` с постоянными адресами
   - `compose.upgrade-legacy-control.yaml` — запуск старых образов с TCP-интерфейсом `control` на первом шаге теста обновления
   - `compose.upgrade-legacy-root.yaml` — запуск старых образов, которые работали от root, на первом шаге теста обновления
   - `smoke.sh` — сценарии проверки всех функций на этом стеке: общая часть (администратор, хост `test.local`), помощники `ensure_*` и запуск групп; каждая группа — в своём подпроцессе (упавшая не останавливает следующие), время и итог каждого шага — в `/state/smoke-steps.tsv`
-  - `smoke/` — группы smoke (`SMOKE_GROUPS`): `services.sh` (System → Services), `waf.sh` (WAF и обучение), `hosts.sh` (хосты, перенаправления, ACME, потоки, списки доступа), `rbac.sh`, `events.sh` (события, аналитика, уведомления, настройки), `pki.sh` (PKI и mTLS: отзыв, OCSP, короткоживущие, потоки), `certs.sh` (все операции раздела «Сертификаты»: ACME-серверы, свои сертификаты, ЦС, шаблоны, сертификаты PKI, ссылки, mTLS хоста, отказы mTLS одним событием), `crowdsec.sh` (CrowdSec и движки политики в AppSec, syslog), `migration.sh` (перенос из NPM)
+  - `smoke/` — группы smoke (`SMOKE_GROUPS`): `services.sh` (System → Services), `waf.sh` (WAF и обучение), `sourceban.sh` (source ban open-appsec → backend → `POST /bans` edge через фейковый сокет), `hosts.sh` (хосты, перенаправления, ACME, потоки, списки доступа), `rbac.sh`, `events.sh` (события, аналитика, уведомления, настройки), `pki.sh` (PKI и mTLS: отзыв, OCSP, короткоживущие, потоки), `certs.sh` (все операции раздела «Сертификаты»: ACME-серверы, свои сертификаты, ЦС, шаблоны, сертификаты PKI, ссылки, mTLS хоста, отказы mTLS одним событием), `crowdsec.sh` (CrowdSec и движки политики в AppSec, syslog), `migration.sh` (перенос из NPM)
   - `smoke/waf-exceptions.sh` — проверка расширенных условий исключений `x-nginxions` на живом агенте внутри группы `waf`
   - `ui-e2e.mjs` — интерфейс в настоящем браузере (Playwright) после smoke: каждая страница отрисовывается, без ошибок JavaScript и 5xx API, скриншоты в `reports/ui`
   - `gui-e2e.mjs` — интерфейс глазами пользователя (Playwright, тест стека `gui`): каждое действие в GUI (хосты, списки доступа, WAF, баны CrowdSec, редиректы, стримы, сайт по умолчанию, страница блокировки, PKI и mTLS с выпуском и отзывом сертификата доступа, пользователи и роли) проверяется по его результату на сайтах и в API, отчёт в `reports/gui`
@@ -285,8 +300,8 @@ flowchart LR
   - `CMakeLists.txt`, `cmake/`, `build_system/` — сборка и упаковка. `core/` — SDK, конфигурация, IPC, журналы и метрики.
   - `attachments/`, `components/`, `nodes/`, `events/` — взаимодействие с attachment, механизмы защиты, процессы агента и события.
   - `config/`, `examples/` — конфигурации агента и пример локальной политики. `external/` — библиотеки и упаковщик агента.
-- **`attachment/`** — модуль nginx для связи с агентом (`libngx_module.so` образа `nginxions`, контекст сборки
-  `attachment`; изменения бывшего патча NPMplus `attachment.patch`: только модуль nginx, zlib-ng)
+- **`attachment/`** — адаптеры open-appsec. Сборка NginxionS по умолчанию использует nginx и zlib-ng.
+  - `attachments/nano_attachment/` — библиотека IPC, `attachments/edge/` — общий HTTP-адаптер, `attachments/envoy/` и `attachments/kong/` — нативные фильтры.
   - `attachments/nginx/` — модуль nginx. `core/` — общие библиотеки IPC и компрессии. `nodes/`, `config/`, `build_system/`, `cmake/`, `external/` — вспомогательный код, конфигурации, сборка и зависимости.
 - **`smartsync-shared-files/`** — shared storage (Go): файлы обучения и `decisions.data`; пути REST API не выходят
   за корень хранилища (`fileSystemDB_nginxions_test.go`)
@@ -312,7 +327,8 @@ flowchart LR
 - `uninstall.sh` — удаление ресурсов установленного стека с отдельным подтверждением удаления Docker
 - `install-lib.sh` — общие функции установки, удаления и работы с пакетами Docker
 - `offline-bundle.sh` — архив для офлайн-установки с образами, Compose и инструкцией
-- `test-airgap.sh` — тест закрытого контура: поднимает стек без интернета и прогоняет `smoke.sh` (все группы или `SMOKE_GROUPS`), затем проверки после него
+- `test-airgap.sh` — тест закрытого контура: поднимает стек без интернета и прогоняет `smoke.sh` (все группы или `SMOKE_GROUPS`), затем проверки после него; для группы `sourceban` поднимает фейковый edge (`fake-edge.mjs`)
+- `fake-edge.mjs` — минимальный фейковый HTTP API nginxions-edge на Unix-сокете для smoke-группы `sourceban` (`GET/POST /bans`, `DELETE /bans/{ip}` с журналом запросов)
 - `test-installed-broker.sh` — проверка установленного стека в CI через хостовый брокер, включая изоляцию проектов и восстановление управления после остановки сокета
 - `ci-stack.sh` — один тест стека CI по имени (`smoke-waf`, `smoke-crowdsec`, `smoke-core`, `gui`, `waf-score`, `upgrade`, `chaos`, `cluster`, `dast`): матрица `stack` в `ci.yml` гонит их параллельно на своих машинах
 - `ci-level.mjs` (+ `ci-level.test.mjs`) — глубина прогона CI по событию, сообщению коммита и изменённым файлам: `fast`/`full`/`extended`, какие тесты стека (`[smoke:waf]`, `[dast]`…), нужен ли CodeQL C++ и Go (инкрементальный скан)
@@ -330,6 +346,8 @@ flowchart LR
 - `test-lua.sh`, `lua/` — тесты Lua-модулей nginx (File Security) на LuaJIT с подставным nginx: вердикты clamd, критичность, архивы, документы Office, файлы без имени, эмуляция угроз
 - `audit-logs.mjs` — разбор логов тестового стека: ошибки и предупреждения контейнеров, debug-логов агента и nginx сводятся к сигнатурам и сверяются с `deploy/test/log-allowlist.tsv`; новые — в отчёт CI
 - `test-go.sh` — `go vet` и `go test` Go-сервисов агента (`openappsec/`) в Go-образе их Dockerfile, покрытие для отчёта
+- `test-edge.sh` — `go vet` и `go test` модуля `edge/` (NGFW edge-контроллер) в том же Go-образе без сети
+- `test-edge-privileged.sh` — привилегированные интеграционные тесты edge в отдельном контейнере: `AF_PACKET`-захват на loopback, зоны/forward/NAT/default-drop между netns, apply/confirm/rollback и баны
 - `check-i18n.mjs` — проверка CI: у каждой строки `en` есть `ru`, в разметке нет текста мимо переводов
 - `crowdsec-hub-snapshot.sh` — снимок hub CrowdSec для серверов без интернета
 - `gen-world-map.mjs` — генерация `worldMap.json` (контуры стран для карты Аналитики)
@@ -393,6 +411,8 @@ flowchart LR
 
 ### `docs/` — документация
 
+- `INGRESS.md` — сверка с upstream, протоколы, версии и воспроизведение проверок I0.
+
 - `MIGRATION.md` — перенос с Nginx Proxy Manager, NPMplus и open-appsec-npm
 - `OFFLINE.md` — скачивание, проверка и установка офлайн-бандла
 - `RELEASES.md` — выпуск стабильных версий, проверка обновлений и хостовый обновлятор
@@ -412,6 +432,7 @@ flowchart LR
   рабочие точки, разбор результата прогона
 - `ROADMAP.md` — план разработки по фазам
 - `roadmap2.md` — план развития балансировки, управления несколькими серверами и сетевой защиты NGFW
+- `MODULES.md` — модульные пакеты защиты, профили, режимы `off/learn/monitor/prevent` и CLI `nginxions`
 - `ROADMAP-NGINXIONS.md` — порядок работ над моделью и переносом в open-appsec: тренинг «фаззинг»-набора, доработка
   модели, перенос функционала NginxionS в оригинальный open-appsec (с интеграциями оригинала), потом NGFW
 - `OPENAPSEC-PORT.md` — классификация 56 коммитов NginxionS в `openappsec/agent`: что в upstream, что в продукт,
@@ -419,7 +440,7 @@ flowchart LR
 - `LEARNING-RESEARCH.md` — исследование обучения агента open-appsec (перед фазой 8)
 - `tutor.md` — черновик статьи об open-appsec
 - `adr/` — архитектурные решения: `0001-network.md`, `0007-rbac.md`, `0008-waf-policy.md`, `0009-pki-mtls.md`,
-  `0010-crowdsec.md`, `0011-learning.md`, `0012-nodes.md`
+  `0010-crowdsec.md`, `0011-learning.md`, `0012-nodes.md`, `0013-ngfw-edge.md`
 
 ### `nginxions/` — образ nginxions (NPMplus + NginxionS)
 
@@ -454,7 +475,10 @@ flowchart LR
   - `internal/`, `routes/`, `lib/`, `models/`, `templates/` — код NPMplus: логика хостов, маршруты API, шаблоны конфигов nginx; наши крючки помечены `NginxionS:`
   - **`nginxions/`** — модули NginxionS
     - `routes.js` — все маршруты `/api/nginxions/*`
+    - `cli.js` — CLI `nginxions`: модули, профили, режимы, обучение, валидация конфигурации, управление `edge`
+    - `edge-client.js`, `edge-client.test.js` — клиент Unix-сокета `nginxions-edge` для команд `nginxions edge ...` и его тесты
     - `settings.js` — настройки NginxionS в таблице `nginxions_setting`
+    - `modules/` — каталог пакетов защиты (`catalog.js`), конфигурация и проверка (`store.js`), предпросмотр nftables (`nftables.js`), тесты (`store.test.js`)
     - `rename.js` — перевод базы времён названия NPMOS (таблицы `npmos_*`, имена миграций и встроенных объектов) на имена NginxionS при запуске
     - **`test/`** — `postgres.js`: тесты SQL на PostgreSQL (`events/postgres.test.js`, `waf/postgres.test.js`): у каждого файла тестов своя база рядом с базой `DB_POSTGRES_NAME`, мигрированная как при запуске; идут при `NGINXIONS_TEST_POSTGRES=1` (в CI — сервис postgres), без базы пропускаются. `access-list-schema.test.js` проверяет схемы запросов создания и изменения списков доступа.
     - `rate-limit.js` — ограничение частоты запросов на маршрутах, которые отдают секреты или входят от имени другого пользователя (скачивание сертификата, вход за пользователя)
@@ -496,6 +520,8 @@ flowchart LR
       - `community.js` — подключение и синхронизация CrowdSec Community Blocklist через CAPI v3
       - `community.test.js` — проверки исключений, обновления и отключения облачного списка с сохранением локальных блокировок
       - `lists.js` — разбор и проверка списков IP и CIDR
+    - **`integrations/`** — опциональные интеграции с внешними движками (не входят в ядро и не запускаются по умолчанию)
+      - `crowdsec/edge-sync.js`, `crowdsec/edge-sync.test.js` — opt-in мост решений CrowdSec LAPI в nginxions-edge (`POST/DELETE /bans` по Unix-сокету, включается `NGINXIONS_INTEGRATION_CROWDSEC_EDGE=1`): TTL, дедупликация, CIDR, сохранение чужих банов и тесты
     - **`events/`** — события и аналитика
       - `ingest.js` — фоновый приём: лог агента open-appsec, лог запросов nginx, обслуживание таблиц
       - `tail.js` — чтение того, что агент дописал в лог с прошлого раза
@@ -567,6 +593,7 @@ flowchart LR
       - `engines.js` — движки практики, которые выполняет AppSec CrowdSec (`antiBot`: проверка браузера; `schemaValidation`: запросы по OpenAPI): appsec-config `nginxions/policy` из правил политики, для агента они выключены
       - `schemas.js` — файлы OpenAPI для `schemaValidation`: загрузка, проверка, копирование в данные CrowdSec
       - `files.js` — File Security практики (ClamAV): правила по хостам для nginx, запуск clamd, сигнатуры, находки → события
+      - `source-bans.js`, `source-bans.test.js` — ядро L7 → edge: события source ban нашего open-appsec из общего тома appsec-logs → `POST /bans` edge (причина `openappsec:`, TTL, без CrowdSec)
       - `syslog.js` — ретранслятор syslog/CEF: серверы триггера журнала, которые агент не обслуживает сам (несколько, по имени, IPv6), получают сообщения через NginxionS на 127.0.0.1
       - **`ips/`** — `vpatch.js` (правило виртуального патча CrowdSec → сигнатуры IPS агента: зоны запроса → контексты IPS, значения → data/pcre)
       - **`objects/`** — `model.js` (объекты политики в терминах v1beta2 и проверка «нет молчаливых полей»), `store.js` (хранение и сборка политики), `api.js` (объекты, политика по умолчанию, предпросмотр, импорт), `format.js` (v1beta2 для агента, v1beta1 для импорта и экспорта), `compare.js` (сравнение применённой агентом конфигурации с политикой), `simulate.js` (пробный прогон изменения на недавних событиях WAF), `contract.js` (политики контрактного теста с агентом: встроенные объекты, примеры, политика со всеми видами объектов), `schema-v1beta2.json` (схема политики), `examples/` (примеры политик open-appsec для тестов)
@@ -610,7 +637,7 @@ flowchart LR
       - `Hosts/` — Хосты: одна таблица всех типов (`index.tsx`), ячейки (`Cells.tsx`), панель поиска и фильтров (`Toolbar.tsx`), строки (`rows.ts`), рекомендации (`Recommendations.tsx`), API (`api.ts`), сценарии работы с таблицей (`Hosts.test.tsx`)
       - `Access/Intro.tsx` — пояснение над Списками доступа
       - `WafAnalytics/` — Аналитика: единая панель (`Dashboard.tsx`), каталог метрик (`tabs.tsx`), графики EvilCharts (`EvilCharts.tsx`, `evilBrush.ts`), общие части (`common.tsx`), «Сейчас» (`Live.tsx`)
-      - `WafEvents/` — События: лента, фильтры (`filters.ts`), значки (`badges.tsx`), срок хранения (`Retention.tsx`)
+      - `WafEvents/` — События: лента, фильтры (`filters.ts`), значки (`badges.tsx`), срок хранения (`Retention.tsx`), автообновление с обратным отсчётом и кнопкой «Обновить сейчас» (`RefreshControl.tsx`)
       - `RequestLog/` — События → Запросы: журнал запросов и его фильтры (`Filters.tsx`)
       - `AuditLog/` — журнал аудита
       - `Crowdsec/` — Блокировки и CrowdSec: решения (`Decisions.tsx`), срабатывания (`Triggers.tsx`), графики метрик (`Metrics.tsx`), hub (`Hub.tsx`), блок-листы (`Blocklists.tsx`), настройки (`Settings.tsx`)

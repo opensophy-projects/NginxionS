@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: docker.io/library/postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+        image: docker.io/library/postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: nginxions
           POSTGRES_PASSWORD: nginxions-tests
@@ -203,6 +203,10 @@ jobs:
       - name: Go services of the agent (vet, tests)
         # shared storage and tuning (built into nginxions-openappsec) and smartsync, in the Go image of its Dockerfile
         run: scripts/test-go.sh
+      - name: Edge control plane (vet, tests)
+        run: scripts/test-edge.sh
+      - name: Edge privileged integration (netns/nft/XDP/Suricata/open-appsec bans)
+        run: scripts/test-edge-privileged.sh
       - name: converter of Snort signatures of the agent (JavaScript = Python of upstream)
         run: node --test openappsec/agent/nodes/http_transaction_handler/package/snort_to_ips_local.test.mjs
       - name: Lua modules in nginx (File Security), with LuaJIT
@@ -431,12 +435,12 @@ jobs:
             [ -f "$f" ] && node scripts/sarif-accepted.mjs "trivy-$img" "$f" "upload/trivy-$img.sarif"
           done
           true
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/trivy-nginxions.sarif') != ''
         with:
           sarif_file: upload/trivy-nginxions.sarif
           category: trivy-nginxions
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/trivy-nginxions-openappsec.sarif') != ''
         with:
           sarif_file: upload/trivy-nginxions-openappsec.sarif
@@ -449,12 +453,12 @@ jobs:
           mkdir -p upload
           echo '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Trivy","informationUri":"https://github.com/aquasecurity/trivy","rules":[]}},"results":[]}]}' \
             > upload/retired.sarif
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/retired.sarif') != ''
         with:
           sarif_file: upload/retired.sarif
           category: trivy-npmos
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('upload/retired.sarif') != ''
         with:
           sarif_file: upload/retired.sarif

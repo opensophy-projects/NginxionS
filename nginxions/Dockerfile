@@ -354,14 +354,17 @@ RUN git config --global advice.detachedHead false && \
     pip install --no-cache-dir --upgrade --require-hashes -r /tmp/certbot-requirements.txt && \
     rm /tmp/certbot-requirements.txt && \
     \
-    wget -q -t 5 -T 30 https://raw.githubusercontent.com/tomwassenberg/certbot-ocsp-fetcher/refs/heads/main/certbot-ocsp-fetcher -O - | sed "s|/live||g" > /usr/local/bin/certbot-ocsp-fetcher.sh && \
-    wget -q -t 5 -T 30 https://raw.githubusercontent.com/vasilevich/nginxbeautifier/5cee8db2a505f2a253e24691399c828c043071fc/index.js -O /usr/local/bin/nginxbeautifier && \
-    wget -q -t 5 -T 30 https://raw.githubusercontent.com/vasilevich/nginxbeautifier/5cee8db2a505f2a253e24691399c828c043071fc/nginxbeautifier.js -O /usr/local/bin/nginxbeautifier.js && \
+    fetch() { url="$1"; out="$2"; n=0; while [ "$n" -lt 8 ]; do n=$((n + 1)); wget -q -T 30 "$url" -O "$out" && return 0; sleep $((n * 3)); done; return 1; } && \
+    fetch https://raw.githubusercontent.com/tomwassenberg/certbot-ocsp-fetcher/refs/heads/main/certbot-ocsp-fetcher /tmp/certbot-ocsp-fetcher.sh && \
+    sed "s|/live||g" /tmp/certbot-ocsp-fetcher.sh > /usr/local/bin/certbot-ocsp-fetcher.sh && rm -f /tmp/certbot-ocsp-fetcher.sh && \
+    fetch https://raw.githubusercontent.com/vasilevich/nginxbeautifier/5cee8db2a505f2a253e24691399c828c043071fc/index.js /usr/local/bin/nginxbeautifier && \
+    fetch https://raw.githubusercontent.com/vasilevich/nginxbeautifier/5cee8db2a505f2a253e24691399c828c043071fc/nginxbeautifier.js /usr/local/bin/nginxbeautifier.js && \
     \
     ln -s /usr/local/nginx/sbin/nginx /usr/local/bin/nginx && \
     ln -s /app/password-reset.js /usr/local/bin/password-reset.js && \
     ln -s /app/sqlite-vaccum.js /usr/local/bin/sqlite-vaccum.js && \
     ln -s /app/index.js /usr/local/bin/index.js && \
+    ln -s /app/nginxions/cli.js /usr/local/bin/nginxions && \
     \
     chmod +x /usr/local/bin/*
 

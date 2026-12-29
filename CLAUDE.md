@@ -1,10 +1,14 @@
 # NginxionS — правила разработки
 
-NginxionS — форк NPMplus с встроенными open-appsec (ML-WAF) и CrowdSec. План: `docs/ROADMAP.md`.
+NginxionS — форк NPMplus с встроенными open-appsec (ML-WAF) и CrowdSec, развиваемый сразу как основа NGFW. План: `docs/ROADMAP.md`, курс на NGFW — `docs/roadmap2.md`.
+
+## Курс на NGFW
+
+NginxionS развивается сразу как **NGFW** (межсетевой экран следующего поколения): NGINX — один из вариантов точки входа, а не единственный прокси; план — `docs/roadmap2.md`, состояние интеграций — `docs/INGRESS.md`. CLI и GUI будут позже: сначала локальное ядро, политики и адаптеры, работающие без панели; GUI становится необязательной панелью, которую можно отключить. Новые возможности не должны требовать облака, а правила и защита должны работать локально и без GUI. Два правила ниже — для существующего стека и будущего GUI.
 
 ## Два главных правила
 
-1. **Всё управляется через GUI NginxionS.** Любая новая возможность включается и настраивается в интерфейсе. Если для неё нужно править compose, запускать `cscli`/`open-appsec-ctl` или редактировать файлы руками — задача не закончена. Что пока осталось в env, перечислено в `docs/ENV-INVENTORY.md`, и там же указано, когда это уходит в GUI.
+1. **Всё управляется через GUI NginxionS (пока он есть).** Любая новая возможность включается и настраивается в интерфейсе. Если для неё нужно править compose, запускать `cscli`/`open-appsec-ctl` или редактировать файлы руками — задача не закончена. Что пока осталось в env, перечислено в `docs/ENV-INVENTORY.md`, и там же указано, когда это уходит в GUI. В перспективе NGFW GUI можно отключить, а управление вести локальным CLI и декларативной политикой.
 2. **Local-first: никакой зависимости от облака.** Без интернета всё работает. Обращение наружу (ACME, обновления, hub CrowdSec, Gravatar…) — только опция, которую включает администратор, и она всегда с таймаутом. Недоступный внешний сервис не должен блокировать запуск. Проверяется тестом `scripts/test-airgap.sh`; каждая фаза добавляет сценарии в `deploy/test/smoke.sh`.
 
 ## Структура
@@ -13,7 +17,7 @@ NginxionS — форк NPMplus с встроенными open-appsec (ML-WAF) и
 |---|---|---|
 | `nginxions/` | NPMplus (git subtree, upstream `ZoeyVid/NPMplus`) + наши изменения | см. «Изменения в upstream-коде» |
 | `nginxions/backend/nginxions/`, `nginxions/frontend/src/nginxions/` | Наш код (модули NginxionS) | Новый код — сюда |
-| `openappsec/` | Исходники агента NginxionS: open-appsec `agent/`, `attachment/`, `smartsync-shared-files/`, `smartsync-tuning/`, `smartsync/` (git subtree, upstream `openappsec/*`) | Свой код агента; изменения upstream-файлов — с меткой `NginxionS:`, как в `nginxions/` |
+| `openappsec/` | Исходники агента NginxionS: open-appsec `agent/`, `attachment/`, `smartsync-shared-files/`, `smartsync-tuning/`, `smartsync/` (git subtree, upstream `openappsec/*`) | Свой код агента; изменения upstream-файлов — с меткой `NginxionS:`, как в `nginxions/`. Файлы поставки upstream (Helm, CRD, webhook, Compose, Dockerfile) возвращены и очищены от облака |
 | `deploy/` | `compose.yaml` (прод: `nginxions`, `openappsec`, `crowdsec`, `clamav`, `postgres` + разовый `nginxions-init`), `compose.dev.yaml`, `.env` (версии), `init/`, `openappsec/` (образ `nginxions-openappsec`), `test/` | |
 | `docs/` | План, ADR, инвентаризация env | |
 
@@ -32,9 +36,11 @@ NginxionS — форк NPMplus с встроенными open-appsec (ML-WAF) и
 
 Из `nginxions/` удалены файлы NPMplus, которые NginxionS не использует: `caddy/`, `compose.yaml`, `ech-cron-cloudflare-example.sh`, `renovate.json`, `.github/`; во frontend — страницы, которые заменили страницы NginxionS (`pages/Dashboard`, `pages/AuditLog`, `pages/Certificates`, `pages/Nginx/*`), окна `HTTPCertificateModal`, `DNSCertificateModal`, `PermissionsModal`, хуки `useAuditLogs`, `useHostReport` и функции API только для них. `nginxions/README.md` заменён описанием каталога; `patches/attachment.patch` внесён в код `openappsec/attachment`. Если при обновлении NPMplus они вернутся конфликтом «modify/delete», удаляйте их снова (`git rm`).
 
-Из `openappsec/` удалено то, что агент NginxionS не собирает и не запускает: `agent/deployment/` (примеры деплоя), `agent/examples/juiceshop/` (примеры шлюзов: nginx, swag, kong, envoy, apisix), `agent/build_system/apisix/`, `agent/build_system/charts/`, `agent/build_system/docker/Dockerfile` (образ — `deploy/openappsec/Dockerfile`), установщики без исходников (intelligence, CrowdSec auxiliary), готовые бинарники `agent/external/yajl` (примеры и тесты), `attachment/docker/` (kong, envoy, webhook), `attachment/attachments/{envoy,kong,nano_attachment}`, `smartsync*/build/` (их Dockerfile), `smartsync-tuning/internal/app/tuningdomain/v1` (не собирался). При `git subtree pull` они возвращаются конфликтом «modify/delete» — удаляйте снова.
+Из `openappsec/` удалено только то, что относится к облаку или собрано из бинарников без исходников: `agent/deployment/docker-compose/nginx-proxy-manager-centrally-managed` (управление через облачную консоль), предсобранные установщики `agent/build_system/docker/install-cp-agent-intelligence-service.sh` и `install-cp-crowdsec-aux.sh` (интеллект-сервис и вспомогательный CrowdSec вендора агента; NginxionS запускает CrowdSec со своим баунсером), готовые бинарники `agent/external/yajl` (примеры и тесты), `smartsync*/build/` (их Dockerfile), `smartsync-tuning/internal/app/tuningdomain/v1` (не собирался). Всё остальное из upstream возвращено и живёт в дереве: `agent/deployment/` (примеры Compose, кроме облачного centrally-managed), `agent/examples/juiceshop/`, `agent/build_system/apisix/`, `agent/build_system/charts/` (оба Helm-чарта), `agent/build_system/docker/Dockerfile`, `attachment/docker/` (kong, envoy, webhook), лицензии и README upstream. Эти файлы очищены от облака (метка `NginxionS:`): в примерах нет `AGENT_TOKEN`, `--token`, `--fog`, `cloud: true`; чарты по умолчанию `appsec.mode: standalone` и запускают агента с `--hybrid-mode`; webhook внедряет sidecar с `--hybrid-mode`; `entry.sh` отклоняет `--token` и `--fog`. Образ NginxionS по-прежнему собирается `deploy/openappsec/Dockerfile` (не `agent/build_system/docker/Dockerfile`), а `attachment/CMakeLists.txt` подключает `docker` (цели упаковки образов upstream) и оставляет `nodes` выключенным: `nodes/packaging.cmake` вызывает `python3` на этапе конфигурации, которого нет в сборочных стадиях. При `git subtree pull` сверяйте конфликты «modify/delete» с [реестром I0](docs/INGRESS.md). Сохраняйте `attachment/attachments/{nginx,envoy,kong,nano_attachment,edge}`, локальные изменения IPC и CMake, `deploy/ingress/` и тесты. Для новых способов подключения обновляйте реестр и матрицу CI; поставку (чарты, CRD, webhooks, Compose, Dockerfile, entrypoint) проверяет `deploy/ingress/delivery.py` в задании `delivery` workflow `ingress.yml`.
 
-В ветке `rfrns` лежат справочные снимки исходных репозиториев. При обновлении `openappsec/` сохраняйте лицензии, уведомления и инструкции встроенных библиотек. Справочные материалы upstream (`README.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md` в корне каждого из пяти компонентов и PDF аудита агента) доступны по коммитам из `deploy/openappsec/sources.env`. Кэш контрольных сумм в `smartsync-tuning/dependencies/openappsec.io/*/vendor/cache/` удалён. Версии локальных Go-модулей и их контрольные суммы заданы в `go.mod` и `go.sum`.
+Новые вещи NginxionS развивает сразу под NGFW (план — `docs/roadmap2.md`): интерфейс (GUI) и CLI — не единственный путь управления; GUI появится/сохранится как необязательная панель и сможет отключаться, ядро и правила должны работать без неё.
+
+Полные справочные снимки и сравнение с Git-деревом получают через `python3 deploy/ingress/upstream.py ../i0-sources --archives`. При обновлении `openappsec/` сохраняйте лицензии, уведомления и инструкции встроенных библиотек. Справочные материалы upstream (`README.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md` в корне каждого из пяти компонентов и PDF аудита агента) доступны по коммитам из `deploy/openappsec/sources.env`. Кэш контрольных сумм в `smartsync-tuning/dependencies/openappsec.io/*/vendor/cache/` удалён. Версии локальных Go-модулей и их контрольные суммы заданы в `go.mod` и `go.sum`.
 
 ## Обновление NPMplus
 
@@ -61,6 +67,9 @@ scripts/test-go.sh
 # shell, compose
 shellcheck -S warning scripts/*.sh deploy/*/*.sh
 docker compose -f deploy/compose.yaml config -q
+# поставка open-appsec из форка: Helm-чарты и CRD, admission webhook, Compose, Dockerfile, entrypoint, маркеры облака
+python3 -m unittest discover -s deploy/ingress
+python3 deploy/ingress/delivery.py --helm path/to/helm --shellcheck path/to/shellcheck --docker
 # закрытый контур (нужны образы nginxions и nginxions-crowdsec, см. ниже)
 scripts/test-airgap.sh
 ```

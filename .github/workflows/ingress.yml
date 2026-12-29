@@ -1,0 +1,228 @@
+name: Ingress compatibility
+
+on:
+  push:
+    branches: [rfrns, work]
+    paths:
+      - openappsec/**
+      - training/generations/**
+      - deploy/ingress/**
+      - deploy/openappsec/**
+      - .github/workflows/ingress.yml
+  pull_request:
+    paths:
+      - openappsec/**
+      - training/generations/**
+      - deploy/ingress/**
+      - deploy/openappsec/**
+      - .github/workflows/ingress.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingress-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare original trees and export the pinned reference code
+        run: python3 deploy/ingress/upstream.py "$RUNNER_TEMP/i0-sources" --archives
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-upstream
+          path: |
+            ${{ runner.temp }}/i0-sources/comparison.json
+            ${{ runner.temp }}/i0-sources/*.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  delivery:
+    # the returned delivery files of upstream: charts and CRDs, admission webhooks, Compose, Dockerfiles, entrypoint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pinned helm, shellcheck and the YAML parser
+        run: |
+          curl -fsSL --retry 3 https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz -o helm.tgz
+          echo 'fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179  helm.tgz' | sha256sum -c -
+          curl -fsSL --retry 3 https://github.com/koalaman/shellcheck/releases/download/v0.10.0/shellcheck-v0.10.0.linux.x86_64.tar.xz -o shellcheck.tar.xz
+          echo '6c881ab0698e4e6ea235245f22832860544f17ba386442fe7e9d629f8cbedf87  shellcheck.tar.xz' | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf helm.tgz -C "$RUNNER_TEMP/bin" --strip-components=1 linux-amd64/helm
+          tar -xJf shellcheck.tar.xz -C "$RUNNER_TEMP/bin" --strip-components=1 shellcheck-v0.10.0/shellcheck
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          python3 -c 'import yaml' 2> /dev/null || sudo apt-get install -y -qq python3-yaml
+      - name: Unit tests of the ingress registry and the delivery checks
+        run: python3 -m unittest discover -s deploy/ingress
+      - name: Helm charts, CRDs, admission webhooks, Compose, Dockerfiles, entrypoint
+        run: python3 deploy/ingress/delivery.py --docker
+      - name: Admission webhook image and the injection of the local agent
+        run: |
+          docker buildx build --load -t i0-webhook:local openappsec/attachment/docker/openappsec-waf-webhook
+          docker run --rm -v "$PWD/deploy/ingress/webhook_check.py:/tmp/webhook_check.py:ro" \
+            i0-webhook:local python3 /tmp/webhook_check.py
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      profiles: ${{ steps.inventory.outputs.profiles }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: inventory
+        run: |
+          echo "profiles=$(python3 deploy/ingress/profiles.py)" >> "$GITHUB_OUTPUT"
+          python3 -m unittest discover -s deploy/ingress
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build and test the bridge, Kong LuaJIT wrapper and Envoy Go filter
+        run: |
+          docker buildx build --load -t i0-edge:local -f deploy/ingress/Dockerfile openappsec/attachment
+          docker buildx build --target plugins --output type=local,dest=plugins -f deploy/ingress/Dockerfile openappsec/attachment
+          # Buildx creates its local output root with mode 0700. A different UID
+          # loads the read-only bundle in the proxy containers.
+          chmod 0755 plugins
+          tar -cf plugins.tar plugins
+      - name: Build the agent from this commit
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: deploy/openappsec
+          build-contexts: |
+            openappsec=openappsec
+            control=nginxions/backend/nginxions/control
+          tags: i0-agent:local
+          load: true
+          cache-from: type=gha,scope=openappsec-amd64
+      - run: docker save i0-agent:local i0-edge:local -o images.tar
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ingress-amd64
+          path: |
+            images.tar
+            plugins.tar
+          retention-days: 3
+          if-no-files-found: error
+
+  integration:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(needs.build.outputs.profiles) }}
+    env:
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ingress-amd64
+      - run: |
+          docker load -i images.tar
+          tar -xpf plugins.tar
+          python3 deploy/ingress/profiles.py --check-bundle plugins
+      - name: Build the pinned upstream attachment against matching NGINX headers
+        if: matrix.profile == 'nginx-native'
+        run: |
+          archive=$(python3 deploy/ingress/upstream.py "$RUNNER_TEMP/i0-source" --reference-attachment)
+          mkdir "$RUNNER_TEMP/i0-attachment"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/i0-attachment"
+          docker buildx build --target reference-plugins --output type=local,dest=reference \
+            -f deploy/ingress/Dockerfile "$RUNNER_TEMP/i0-attachment"
+          cp -a plugins/nginx plugins/debian reference/
+          chmod 0755 reference
+      - name: Build matching musl attachment
+        if: contains(fromJSON('["nginx-musl","swag-native","ingress-nginx-native"]'), matrix.profile)
+        run: |
+          version=$(PYTHONPATH=deploy/ingress python3 -c 'import os, profiles; print(profiles.MUSL[os.environ["PROFILE"]])')
+          docker buildx build --target musl-plugins --build-arg "VERSION=$version" \
+            --output "type=local,dest=plugins/musl/$version" -f deploy/ingress/Dockerfile openappsec/attachment
+          chmod 0755 plugins/musl "plugins/musl/$version"
+          python3 deploy/ingress/profiles.py --check-bundle plugins
+      - name: Get pinned Ingress NGINX Helm chart
+        if: matrix.profile == 'ingress-nginx-native'
+        run: |
+          curl -fsSL --retry 3 https://github.com/kubernetes/ingress-nginx/releases/download/helm-chart-4.14.1/ingress-nginx-4.14.1.tgz -o controller.tgz
+          echo 'a6737f43131ed85ab818f7f368d51da91755d7456e08e84c82802aa3885f37b9  controller.tgz' | sha256sum -c -
+      - name: Create the disposable Kubernetes cluster
+        if: startsWith(matrix.profile, 'gateway-') || contains(fromJSON('["ingress-nginx","istio","envoy-gateway","ingress-nginx-native","traefik-ingress","kong-k8s","apisix-k8s"]'), matrix.profile)
+        run: |
+          curl -fsSL --retry 3 https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind
+          echo '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind' | sha256sum -c -
+          chmod +x ./kind
+          if [[ "$PROFILE" == gateway-cilium ]]; then
+            ./kind create cluster --name i0 --config=- <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          networking:
+            disableDefaultCNI: true
+            kubeProxyMode: "none"
+          EOF
+          else
+            ./kind create cluster --name i0 --wait 120s
+          fi
+      - name: Install standard Gateway API resources
+        if: startsWith(matrix.profile, 'gateway-')
+        run: |
+          curl -fsSL --retry 3 https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/standard-install.yaml -o gateway-api.yaml
+          echo '73b91b77f6be023a8c92c969fc664e5bd3b1a28aea59eac9ebc904607354dad2  gateway-api.yaml' | sha256sum -c -
+          kubectl --context kind-i0 apply --server-side -f gateway-api.yaml
+          kubectl --context kind-i0 wait --for=condition=Established --timeout=90s -f gateway-api.yaml
+      - name: Get the Istio release charts
+        if: matrix.profile == 'istio' || matrix.profile == 'gateway-istio'
+        run: |
+          curl -fsSL --retry 3 https://github.com/istio/istio/releases/download/1.28.2/istio-1.28.2-linux-amd64.tar.gz -o istio.tgz
+          echo 'c3dce641b92213c0de4dedcc43c760ab94b9f74fe23e6c3c0ae562e5fffba222  istio.tgz' | sha256sum -c -
+          tar -xzf istio.tgz istio-1.28.2/manifests/charts
+      - name: Exercise policy, origin and agent events through the selected ingress
+        run: |
+          args=()
+          if [[ "$PROFILE" == nginx-native ]]; then
+            args+=(--reference-bundle reference)
+          fi
+          python3 deploy/ingress/smoke.py "$PROFILE" "${args[@]}"
+      - name: Diagnose the controller
+        if: failure() && hashFiles('kind') != ''
+        run: |
+          kubectl --context kind-i0 get pods,svc -A
+          if [[ "$PROFILE" == gateway-* ]]; then
+            kubectl --context kind-i0 get gatewayclasses,gateway.gateway.networking.k8s.io,httproutes -A -o yaml || true
+          fi
+          kubectl --context kind-i0 get events -A --sort-by=.lastTimestamp | tail -50
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ingress-profile-${{ matrix.profile }}
+          path: logs/
+          retention-days: 3
+
+  coverage:
+    needs: [build, integration]
+    if: always() && !cancelled() && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ingress-profile-*
+          path: evidence
+      - name: Require evidence for each registered profile
+        run: python3 deploy/ingress/profiles.py --summary evidence >> "$GITHUB_STEP_SUMMARY"

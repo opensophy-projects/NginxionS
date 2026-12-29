@@ -207,3 +207,54 @@ export const forKind = (f: EventFilters, kind: Kind): EventFilters => {
 	next.action = next.action.filter((a) => actions.includes(a));
 	return next;
 };
+
+export type EventsTab = Kind | "requests";
+const TAB_PARAMS_PREFIX = "nginxions.events.tab.";
+const SHARED_KEYS = ["period", "from", "to", "host", "ip"] as const;
+type StorageLike = Pick<Storage, "getItem" | "setItem">;
+const tabStorage = (): StorageLike | undefined => {
+	try {
+		return typeof window !== "undefined" ? window.sessionStorage : undefined;
+	} catch {
+		return undefined;
+	}
+};
+
+/**
+ * Remembers the filters of the tab we leave and gives the filters of the tab we open, so switching between Agents,
+ * mTLS, All and Requests does not reset them. A tab visited for the first time keeps the period, the hosts and the
+ * addresses of the current one, as before.
+ */
+export const switchTabParams = (
+	current: EventsTab,
+	target: EventsTab,
+	params: URLSearchParams,
+	storage: StorageLike | undefined = tabStorage(),
+): URLSearchParams => {
+	const saved = new URLSearchParams(params);
+	saved.delete("kind");
+	try {
+		storage?.setItem(TAB_PARAMS_PREFIX + current, saved.toString());
+	} catch {
+		// private mode or a full sessionStorage: switching tabs still works, just without remembering
+	}
+	let stored: string | null = null;
+	try {
+		stored = storage?.getItem(TAB_PARAMS_PREFIX + target) ?? null;
+	} catch {
+		stored = null;
+	}
+	let next: URLSearchParams;
+	if (stored !== null) {
+		next = new URLSearchParams(stored);
+	} else {
+		next = new URLSearchParams();
+		for (const key of SHARED_KEYS) {
+			const value = params.get(key);
+			if (value) next.set(key, value);
+		}
+	}
+	next.delete("kind");
+	if (target !== DEFAULT_FILTERS.kind) next.set("kind", target);
+	return next;
+};

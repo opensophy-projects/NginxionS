@@ -9113,8 +9113,17 @@
 	"nginxions.waf.events.matched-parameter": {
 		"defaultMessage": "Parameter"
 	},
+	"nginxions.waf.events.next-refresh": {
+		"defaultMessage": "Next refresh in {seconds}s"
+	},
 	"nginxions.waf.events.proxy-ip": {
 		"defaultMessage": "Proxy IP"
+	},
+	"nginxions.waf.events.refresh": {
+		"defaultMessage": "Refresh now"
+	},
+	"nginxions.waf.events.refresh-in": {
+		"defaultMessage": "{seconds}s"
 	},
 	"nginxions.waf.events.request": {
 		"defaultMessage": "Request"

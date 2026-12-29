@@ -4,7 +4,7 @@
 //   - what the package no longer has is removed; rows of this server that are not managed are never touched;
 //   - a host whose domain a host of this server already serves is left out and told (two servers of one name break
 //     nginx);
-//   - then nginx: each managed host is configured and checked (nginx -t), nginx is reloaded once. A host nginx
+//   - then nginx: each managed host is configured and checked (nginx -t), nginx is reloaded once on success. A host nginx
 //     refused is in the result: the caller (member.js) applies the package before again.
 import db from "../../db.js";
 import internalCertificate from "../../internal/certificate.js";
@@ -34,7 +34,10 @@ export const configureHosts = async (ids) => {
 				),
 			),
 		);
-		await internalNginx.bulkGenerateConfigs(proxyModel, "proxy_host", ready, { skipReload: true });
+		const results = await internalNginx.bulkGenerateConfigs(proxyModel, "proxy_host", ready, { skipReload: true });
+		// configure() moves refused files to .err. Reloading now would serve
+		// a partial package until member.sync() restores the previous one.
+		if (results.some((meta) => meta.nginx_online === false)) return;
 	}
 	await internalNginx.reload();
 };

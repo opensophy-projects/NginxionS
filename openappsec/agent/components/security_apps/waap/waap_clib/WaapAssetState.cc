@@ -2,6 +2,7 @@
 
 // #define WAF2_LOGGING_ENABLE (does performance impact)
 #include "WaapAssetState.h"
+#include "MimeTypeUtil.h"
 #include "WaapHyperscanEngine.h"
 #include "Signatures.h"
 #include "Waf2Regex.h"
@@ -865,6 +866,16 @@ WaapAssetState::apply(
     }
 
     dbgTrace(D_WAAP_SAMPLE_SCAN) << "WaapAssetState::apply('" << line << "'): passed the cache check.";
+
+    if (line.length() > 10 && Waap::MimeType::isBenignMimeTypeWithParameters(line)) {
+        dbgTrace(D_WAAP_SAMPLE_SCAN)
+            << "WaapAssetState::apply('" << line << "'): benign MIME type with parameters - ignoring.";
+        if (shouldCache) {
+            m_cleanValuesCache.insert(CacheKey(line, scanStage, isBinaryData, splitType.ok() ? *splitType : ""));
+        }
+        res.clear();
+        return false;
+    }
 
     const std::set<std::string>* ignored_keywords = &m_Signatures->global_ignored_keywords;
     const std::set<std::string>* ignored_patterns = &m_Signatures->global_ignored_patterns;

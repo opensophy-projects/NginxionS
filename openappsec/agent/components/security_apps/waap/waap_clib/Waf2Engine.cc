@@ -1583,6 +1583,20 @@ Waf2Transaction::decideAfterHeaders()
         return false;
     }
 
+    // NginxionS: a source that the agent banned is refused before the request body is read, on the same path as
+    // the other early blocks. The ban is checked here as well as in decideFinal because a request refused for its
+    // URL or headers never reaches decideFinal.
+    {
+        I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
+        if (Waap::SourceBan::SourceBanList::instance().isBanned(getSourceIdentifier(), now)) {
+            dbgTrace(D_WAAP) << "Waf2Transaction::decideAfterHeaders(): the source is banned: " <<
+                getSourceIdentifier();
+            return true;
+        }
+    }
+
     m_isHeaderOverrideScanRequired = true;
     m_overrideStateByPractice[AUTONOMOUS_SECURITY_DECISION] = getOverrideState(sitePolicy);
 
@@ -1602,6 +1616,19 @@ Waf2Transaction::decideAfterHeaders()
         realPoolName,
         UNKNOWN_TYPE
     );
+
+    // NginxionS: an attack refused at the header/URL stage is counted for the source ban too (URL query attacks
+    // are blocked here and never reach decideFinal). Only real attacks are counted, as in decideFinal.
+    if (shouldBlock && isSuspicious()) {
+        I_TimeGet *timer = Singleton::Consume<I_TimeGet>::by<WaapComponent>();
+        const uint64_t now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::seconds>(timer->getMonotonicTime()).count());
+        if (Waap::SourceBan::SourceBanList::instance().recordRefusal(
+                getSourceIdentifier(), now)) {
+            dbgTrace(D_WAAP) << "Waf2Transaction::decideAfterHeaders(): the source is banned: " <<
+                getSourceIdentifier();
+        }
+    }
 
     return shouldBlock;
 }

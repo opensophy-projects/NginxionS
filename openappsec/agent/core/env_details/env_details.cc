@@ -29,7 +29,11 @@ checkExistence(const string &path, bool is_dir)
 // LCOV_EXCL_START Reason: can't use on the pipline environment
 EnvDetails::EnvDetails() : Component("EnvDetails")
 {
-    if (doesFileExist("/.dockerenv")) env_type = EnvType::DOCKER;
+    // A containerd sidecar using a mounted local policy has no Docker marker.
+    const auto sidecar = getenv("NGINXIONS_LOCAL_SIDECAR");
+    if (doesFileExist("/.dockerenv") || (sidecar != nullptr && string(sidecar) == "true")) {
+        env_type = EnvType::DOCKER;
+    }
     token = retrieveToken();
     agent_namespace = retrieveNamespace();
     if (!token.empty()) {

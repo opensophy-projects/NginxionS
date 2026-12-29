@@ -24,6 +24,7 @@ import { Country, FILTER_KEYS, t } from "../WafAnalytics/common";
 import { FilterChips } from "../WafAnalytics/index";
 import eventStyles from "../WafEvents/Events.module.css";
 import { PERIODS, type Period } from "../WafEvents/filters";
+import { RefreshControl } from "../WafEvents/RefreshControl";
 import { RetentionPopover } from "../WafEvents/Retention";
 import { RequestFilters } from "./Filters";
 import logStyles from "./RequestLog.module.css";
@@ -35,6 +36,7 @@ const PERIOD_MS: Record<Exclude<Period, "custom">, number> = {
 	"30d": 30 * 86400e3,
 };
 const PAGE = 100;
+const FOLLOW_MS = 15000;
 
 /** period, range and filters of the address (the same names as the other kinds of Events and Analytics) */
 function useRequestParams() {
@@ -99,11 +101,12 @@ export function RequestLogView({ kinds }: { kinds: React.ReactNode }) {
 		period === "custom"
 			? { from, ...(to ? { to } : {}) }
 			: { from: new Date(Date.now() - PERIOD_MS[period]).toISOString() };
+	const auto = follow && !before && !(period === "custom" && to);
 	const query = useQuery({
 		queryKey: ["nginxions-request-log", period, from, to, filters, before],
 		queryFn: () => getRequestLog({ ...filters, ...range(), limit: PAGE, ...(before ? { before } : {}) }),
 		// newer requests come in while following the first page (not for a closed range of dates)
-		refetchInterval: follow && !before && !(period === "custom" && to) ? 15000 : false,
+		refetchInterval: auto ? FOLLOW_MS : false,
 		placeholderData: (previous) => previous,
 	});
 	const data = query.data;
@@ -162,18 +165,17 @@ export function RequestLogView({ kinds }: { kinds: React.ReactNode }) {
 			<div className={cn("card", hostStyles.tableCard)}>
 				<div className={hostStyles.summary}>
 					{kinds}
-					{query.isFetching && <span className="spinner-border spinner-border-sm text-secondary" />}
-					<label className="form-check form-switch m-0">
-						<input
-							className="form-check-input"
-							type="checkbox"
-							checked={follow}
-							onChange={(e) => setFollow(e.target.checked)}
-						/>
-						<span className="form-check-label">
-							<T id="nginxions.waf.events.follow" />
-						</span>
-					</label>
+					<RefreshControl
+						follow={follow}
+						enabled={!before && !(period === "custom" && to)}
+						intervalMs={FOLLOW_MS}
+						updatedAt={query.dataUpdatedAt}
+						isFetching={query.isFetching}
+						onFollow={setFollow}
+						onRefresh={() => {
+							void query.refetch();
+						}}
+					/>
 				</div>
 				{query.isLoading ? (
 					<LoadingPage noLogo />

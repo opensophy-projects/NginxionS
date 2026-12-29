@@ -9,6 +9,12 @@
 Обратный прокси на nginx со встроенной защитой: WAF на машинном обучении, CrowdSec, свой центр сертификации
 и mTLS, аналитика трафика и роли. Всё настраивается в одном интерфейсе и работает без облака.
 
+NginxionS развивается сразу как основа **NGFW** (межсетевого экрана следующего поколения): NGINX — один из
+вариантов точки входа, а не единственный прокси, а локальный стек можно ставить и за пределами Kubernetes.
+CLI и GUI появятся позже; GUI останется необязательной панелью, которую можно отключить, а ядро, правила и
+защита работают локально и без неё. План — [docs/roadmap2.md](docs/roadmap2.md), состояние интеграций —
+[docs/INGRESS.md](docs/INGRESS.md).
+
 [![CI](https://github.com/opensophy-projects/NginxionS/actions/workflows/ci.yml/badge.svg?branch=work)](https://github.com/opensophy-projects/NginxionS/actions/workflows/ci.yml)
 [![Security](https://github.com/opensophy-projects/NginxionS/actions/workflows/security-weekly.yml/badge.svg)](https://github.com/opensophy-projects/NginxionS/actions/workflows/security-weekly.yml)
 [![Docker](https://img.shields.io/badge/docker-opensophy%2Fnginxions-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/opensophy/nginxions)

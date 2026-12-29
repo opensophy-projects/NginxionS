@@ -1,3 +1,14 @@
-# NginxionS: the nginx attachment only; the envoy, kong and nano attachments of upstream are removed (NginxionS
-# protects nginx only, CLAUDE.md "Удалено из upstream")
-add_subdirectory(nginx)
+# The existing NginxionS image builds the NGINX module only.
+set(ATTACHMENT_TYPE "nginx" CACHE STRING "nginx, nano, kong or envoy")
+if(ATTACHMENT_TYPE STREQUAL "nginx")
+    add_subdirectory(nginx)
+elseif(ATTACHMENT_TYPE MATCHES "^(nano|kong|envoy)$")
+    add_subdirectory(nano_attachment)
+    if(ATTACHMENT_TYPE STREQUAL "kong")
+        add_subdirectory(kong)
+    elseif(ATTACHMENT_TYPE STREQUAL "envoy")
+        add_subdirectory(envoy)
+    endif()
+else()
+    message(FATAL_ERROR "Unknown ATTACHMENT_TYPE: ${ATTACHMENT_TYPE}")
+endif()

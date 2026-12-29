@@ -1,0 +1,30 @@
+{
+  "mode": "prevent",
+  "defaultAction": "drop",
+  "zones": {
+    "wan": { "interfaces": ["eth0"] },
+    "dmz": { "interfaces": ["eth1"] },
+    "lan": { "interfaces": ["eth2"] }
+  },
+  "rules": [
+    { "name": "web-in", "from": "wan", "to": "dmz", "protocol": "tcp", "ports": ["80", "443"], "action": "accept" },
+    { "name": "lan-to-wan", "from": "lan", "to": "wan", "protocol": "any", "action": "accept" },
+    { "name": "lan-to-dmz", "from": "lan", "to": "dmz", "protocol": "any", "action": "accept" }
+  ],
+  "nat": {
+    "masquerade": [
+      { "from": "lan", "to": "wan", "source": "192.168.0.0/16" }
+    ],
+    "portForwards": [
+      { "name": "web", "from": "wan", "to": "dmz", "protocol": "tcp", "ports": ["443"], "destIp": "10.10.1.10", "destPort": "443" }
+    ]
+  },
+  "egress": {
+    "defaultAction": "drop",
+    "rules": [
+      { "name": "web-out", "from": "lan", "to": "wan", "protocol": "tcp", "ports": ["80", "443"], "action": "accept" },
+      { "name": "dns-out", "from": "lan", "to": "wan", "protocol": "udp", "ports": ["53"], "action": "accept" },
+      { "name": "no-smtp", "from": "lan", "to": "wan", "protocol": "tcp", "ports": ["25"], "action": "drop" }
+    ]
+  }
+}
