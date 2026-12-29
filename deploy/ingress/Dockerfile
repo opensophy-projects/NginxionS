@@ -1,5 +1,5 @@
 # Build context: openappsec/attachment. CI targets linux/amd64.
-FROM docker.io/library/golang:1.25.11-bookworm@sha256:49be5c3f5f2b766e5ba74e0bb690fea4fa03ebf5df8fe94665d42dfa727acf31 AS tools
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d0734662b38262ef9459e5e277c06ecc8764b0e0fe423832aad928f1be565a65 AS tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
         cmake=3.25.* zlib1g-dev=1:1.2.* libbrotli-dev=1.0.* libluajit-5.1-dev=2.1.* luajit=2.1.* && \
     rm -r /var/lib/apt/lists/*
