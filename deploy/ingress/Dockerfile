@@ -59,8 +59,8 @@ RUN make -j2 && cmake -S /src -B /build/nginx -DNGINX_SOURCE_DIR=/nginx -DCMAKE_
     cmake --build /build/nginx --target install -j2
 # Match the controller and Alpine NGINX ABIs. The glibc module cannot be
 # loaded by musl, even when the NGINX versions match.
-FROM alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b AS musl
-RUN apk add --no-cache build-base~=0.5 cmake~=4.2 pkgconf~=2.5 linux-headers~=7.0 \
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS musl
+RUN apk add --no-cache build-base~=0.5 cmake~=4.3 pkgconf~=3.0 linux-headers~=7.2 \
     brotli-dev~=1.2 zlib-ng-dev~=2.3 openssl-dev~=3.5 pcre2-dev~=10.49 zlib-dev~=1.4
 COPY . /src
 WORKDIR /nginx
