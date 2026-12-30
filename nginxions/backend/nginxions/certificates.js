@@ -310,6 +310,26 @@ export const assertNotInterfaceCert = async (id) => {
 	}
 };
 
+/**
+ * A certificate used by a host is not deleted: its files go, while the host keeps them in its nginx config, and
+ * every later nginx -t / reload fails (DAST, Schemathesis: DELETE of a host or an access list then answered 500).
+ * The mTLS CAs trusted by a host are kept here too.
+ * @param {number} id
+ */
+export const assertCertificateNotUsed = async (id) => {
+	const { byCert, byMtlsCa } = await hostUsage();
+	const used = [...(byCert[Number(id)] || []), ...(byMtlsCa[Number(id)] || [])];
+	if (used.length) {
+		const places = used
+			.slice(0, 5)
+			.map((host) => `${String(host.type).replace("_", "-")} #${host.id}${host.name ? ` (${host.name})` : ""}`)
+			.join(", ");
+		throw new errs.ValidationError(
+			`This certificate is in use by ${places}: remove it from the host or choose another certificate first`,
+		);
+	}
+};
+
 export const parseQuery = (query) => {
 	const source = list(query.source).filter((s) => SOURCES.includes(s));
 	const status = list(query.status).filter((s) => STATUSES.includes(s));

@@ -216,6 +216,9 @@ registry=$($CURL "$ADMIN/api/nginxions/certificates?q=own-$R.certs.test" | json)
 echo "$registry" | grep -q "\"name\":\"Certsown$R\"" || fail "the registry does not list it: $registry"
 echo "$registry" | grep -q '"used_by":\[{' || fail "the registry does not say which host uses it: $registry"
 
+step "Certificates: a certificate used by a host is not deleted (DAST: deleting it broke every later nginx reload)"
+expect "$(code_of -X DELETE "$ADMIN/api/nginx/certificates/$own_id")" 400 "delete a certificate used by a host"
+
 step "Certificates: the built-in self-signed certificate is listed as used by the panel"
 $CURL "$ADMIN/api/nginxions/certificates?source=file" | json | grep -q '"kind":"dummy"' || fail "no built-in certificate"
 

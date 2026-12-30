@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { domainToASCII, fileURLToPath } from "node:url";
@@ -19,6 +20,22 @@ import internalProxyHostAccessList from "./proxy-host-access-list.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// NginxionS: writes, tests and reloads of the shared nginx configuration run one at a time. Concurrent requests of
+// the API (DAST, Schemathesis with 4 workers, several administrators) could see a half-written config, rename the
+// config of another request as broken or fail nginx -t on a file just being replaced (500s under load). Reentrant
+// for nested calls of the same async flow (configure -> reload, bulkGenerateConfigs -> configure).
+const configContext = new AsyncLocalStorage();
+let configQueue = Promise.resolve();
+const withConfigLock = (fn) => {
+	if (configContext.getStore()) return fn();
+	const run = configQueue.then(() => configContext.run(true, fn));
+	configQueue = run.then(
+		() => undefined,
+		() => undefined,
+	);
+	return run;
+};
 
 const internalNginx = {
 	/**
@@ -505,5 +522,12 @@ const internalNginx = {
 		return results;
 	},
 };
+
+// Every operation of the shared configuration is serialized (reentrant for nested calls in the same flow).
+for (const name of ["configure", "deleteConfig", "generateConfig", "test", "reload", "bulkGenerateConfigs"]) {
+	const method = internalNginx[name];
+	internalNginx[name] = (...args) => withConfigLock(() => method.apply(internalNginx, args));
+}
+internalNginx.withLock = withConfigLock;
 
 export default internalNginx;

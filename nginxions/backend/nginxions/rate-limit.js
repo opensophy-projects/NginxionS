@@ -14,7 +14,20 @@ const perClient = {
 };
 
 // Panel and service API routes share a ceiling before reaching session or token authorization.
-export const panelLimiter = rateLimit({ ...perClient, limit: 1200 });
+// NginxionS: a request without any credential must still answer 401 under the limit (not 429): DAST,
+// Schemathesis ignored_auth expects 401/403 and saw the limit answer for a PUT without a session.
+const noCredential = (req) => !req.signedCookies?.["__Host-Http-token"] && !req.get("authorization");
+
+export const panelLimiter = rateLimit({
+	...perClient,
+	limit: 1200,
+	handler: (req, res, _next, options) => {
+		if (noCredential(req)) {
+			return res.status(401).json({ error: { code: 401, message: "Unauthorized" } });
+		}
+		return res.status(options.statusCode).send(options.message);
+	},
+});
 
 export const sensitiveLimiter = rateLimit({ ...perClient, limit: 30 });
 
