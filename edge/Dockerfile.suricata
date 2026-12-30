@@ -1,6 +1,6 @@
 # Optional Suricata IDS/IPS build of nginxions-edge. Use only when the ids-ips integration is explicitly wanted;
 # the core edge image (Dockerfile) has no Suricata dependency.
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -tags suricata -trimpath -ldflags='-s -w' -o /out/nginxions-edge ./cmd/nginxions-edge
