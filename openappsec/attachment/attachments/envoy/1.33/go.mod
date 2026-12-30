@@ -10,7 +10,7 @@ require (
 	google.golang.org/protobuf v1.36.1
 )
 
-require github.com/go-chi/chi/v5 v5.1.0
+require github.com/go-chi/chi/v5 v5.4.0
 
 require (
 	github.com/envoyproxy/protoc-gen-validate v1.0.2 // indirect
