@@ -57,39 +57,41 @@ const internalSetting = {
 						await writeFile("/data/html/index.html", row.meta.html, { encoding: "utf8" });
 					}
 
-					// Configure nginx
-					return internalNginx
-						.deleteConfig("default")
-						.then(() => {
-							return internalNginx.generateConfig("default", row);
-						})
-						.then(() => {
-							return internalNginx.test();
-						})
-						.then(() => {
-							return internalNginx.reload();
-						})
-						.then(() => {
-							return row;
-						})
-						.catch((err) => {
-							// NginxionS: the error goes back to the request (it was an unhandled rejection: the answer was
-							// 200 while the default site was gone) and says why
-							return internalNginx
-								.deleteConfig("default")
-								.then(() => {
-									return internalNginx.test();
-								})
-								.then(() => {
-									return internalNginx.reload();
-								})
-								.then(() => {
-									// I'm being slack here I know..
-									throw new errs.ValidationError(
-										`Could not reconfigure Nginx: ${err?.message || err}`,
-									);
-								});
-						});
+					// Configure nginx (one transaction with the other writers of the nginx configs)
+					return internalNginx.withLock(() =>
+						internalNginx
+							.deleteConfig("default")
+							.then(() => {
+								return internalNginx.generateConfig("default", row);
+							})
+							.then(() => {
+								return internalNginx.test();
+							})
+							.then(() => {
+								return internalNginx.reload();
+							})
+							.then(() => {
+								return row;
+							})
+							.catch((err) => {
+								// NginxionS: the error goes back to the request (it was an unhandled rejection: the answer was
+								// 200 while the default site was gone) and says why
+								return internalNginx
+									.deleteConfig("default")
+									.then(() => {
+										return internalNginx.test();
+									})
+									.then(() => {
+										return internalNginx.reload();
+									})
+									.then(() => {
+										// I'm being slack here I know..
+										throw new errs.ValidationError(
+											`Could not reconfigure Nginx: ${err?.message || err}`,
+										);
+									});
+							}),
+					);
 				}
 				return row;
 			});
